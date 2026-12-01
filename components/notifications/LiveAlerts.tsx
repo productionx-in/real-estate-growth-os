@@ -14,11 +14,11 @@ import { loudest, soundFor, type AlertSoundKind, type LeadAlertSettings } from '
 import { playSound, unlockSoundOnInteraction } from '@/lib/notifications/sounds'
 import { cn } from '@/lib/utils/cn'
 
-interface Alert { id: string; kind: AlertSoundKind; title: string; body: string; leadId: string | null; phone: string | null; createdAt: string }
+interface Alert { id: string; kind: AlertSoundKind; link?: string | null; title: string; body: string; leadId: string | null; phone: string | null; createdAt: string }
 type Shown = Alert & { leaving?: boolean }
 
 const POLL_MS = 15_000
-const STAY_MS: Record<AlertSoundKind, number> = { newLead: 12_000, reminder: 15_000, followUp: 12_000, win: 9_000 }
+const STAY_MS: Record<AlertSoundKind, number> = { newLead: 12_000, reminder: 15_000, followUp: 12_000, win: 9_000, update: 10_000 }
 const MAX_VISIBLE = 3
 const SEEN_KEY = 'repx.alerts.seen'
 
@@ -27,6 +27,7 @@ const LOOK: Record<AlertSoundKind, { icon: typeof UserPlus; label: string; tint:
   win: { icon: Trophy, label: 'Well done', tint: 'bg-warning text-warning-foreground' },
   reminder: { icon: BellRing, label: 'Not contacted yet', tint: 'bg-warning text-warning-foreground' },
   followUp: { icon: CalendarClock, label: 'Follow-up', tint: 'bg-success text-success-foreground' },
+  update: { icon: BellRing, label: 'Update', tint: 'bg-brand text-brand-foreground' },
 }
 
 function seenBefore(id: string): boolean {
@@ -102,6 +103,7 @@ export function LiveAlerts({ orgId, orgSlug, settings }: { orgId: string; orgSlu
   const open = (a: Alert) => {
     markRead(a.id); remove(a.id)
     if (a.leadId) router.push(`/${orgSlug}/leads/${a.leadId}`)
+    else if (a.link) router.push(`/${orgSlug}/${a.link}`)
   }
 
   if (!settings.enabled || alerts.length === 0) return null
