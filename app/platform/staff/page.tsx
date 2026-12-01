@@ -1,5 +1,6 @@
-// app/platform/staff/page.tsx — staff accounts and roles (Platform Owner only). Adding someone gives an existing
-// RE account a staff role; they must enrol an authenticator app before any console page opens.
+// app/platform/staff/page.tsx — staff accounts and roles (Platform Owner only). Adding someone e-mails them a one-time
+// setup link (new or never-signed-in accounts); they choose a password, then enrol an authenticator app before any
+// console page opens. "Resend invite" issues a fresh link while they have not signed in.
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { getConsoleAccess } from '@/lib/auth/platform'
@@ -31,8 +32,8 @@ export default async function StaffPage() {
               <Td className="font-medium">{s.email}</Td>
               <Td>{ROLE_LABEL[s.role as StaffRole] ?? s.role}</Td>
               <Td>{s.mfa ? <Badge tone="success">Set up</Badge> : <Badge tone="warning">Not yet</Badge>}</Td>
-              <Td className={s.is_active ? '' : 'text-muted'}>{s.is_active ? 'Active' : 'Deactivated'}</Td>
-              <Td><StaffControls id={s.id} role={s.role} active={s.is_active} self={s.user_id === access.userId} founding={s.founding} /></Td>
+              <Td className={s.is_active ? '' : 'text-muted'}>{!s.is_active ? 'Deactivated' : s.invited ? <Badge tone="warning">Invited — setup not finished</Badge> : 'Active'}</Td>
+              <Td><StaffControls id={s.id} role={s.role} active={s.is_active} invited={s.invited} self={s.user_id === access.userId} founding={s.founding} /></Td>
             </tr>
           ))}
         </tbody>

@@ -11,6 +11,7 @@ import { PRODUCT_NAME } from '@/lib/brand'
 import { ROLE_LABELS } from '@/lib/auth/permissions'
 import { ORG_TYPE_HINT, ORG_TYPE_LABEL, resolveWorkspaceDestination, type OrgType, type WorkspaceChoice } from '@/lib/workspace/select'
 import { canCreateOrganisation } from '@/lib/workspace/create'
+import { portalOf } from '@/lib/auth/portal'
 import { Badge } from '@/components/ui'
 import { SignOutButton } from '@/components/auth/SignOutButton'
 import { SupportBubble } from '@/components/support/SupportBubble'
@@ -45,12 +46,11 @@ export default async function SelectOrgPage({ searchParams }: { searchParams: Pr
     .filter((m) => m.organisation?.slug)
     .map((m) => ({ slug: m.organisation!.slug, name: m.organisation!.name, type: m.organisation!.type as OrgType, role: m.role ?? 'readonly' }))
 
+  // RE staff: the internal console is separate from customer workspaces (lib/auth/portal.ts) — always the console.
+  if ((await portalOf(createServiceClient(), user.id)) === 'staff') redirect('/platform')
   const preferred = sp.type === 'channel_partner' || sp.type === 'developer' ? sp.type : null
   const decision = resolveWorkspaceDestination(workspaces, sp.redirectTo ?? sp.next, preferred)
   if (decision.kind === 'redirect') redirect(decision.to)
-  // RE staff: the internal console is separate from customer workspaces (platform_users, never org_members).
-  const { data: staffRow } = await createServiceClient().from('platform_users').select('id').eq('user_id', user.id).eq('is_active', true).maybeSingle()
-  if (decision.kind === 'none' && staffRow) redirect('/platform')
   const canCreate = await canCreateOrganisation(user.id)
 
   return (
@@ -108,11 +108,6 @@ export default async function SelectOrgPage({ searchParams }: { searchParams: Pr
             </>
           )}
 
-          {staffRow && (
-            <Link href="/platform" className="mt-5 flex items-center justify-between rounded-xl border border-default p-3.5 text-[14px] font-medium hover:border-brand hover:text-brand">
-              RE console (staff) <ArrowRight aria-hidden className="size-4" />
-            </Link>
-          )}
           <div className="mt-6 border-t border-default pt-4">
             {canCreate ? (
               <>

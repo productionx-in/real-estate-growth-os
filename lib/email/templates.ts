@@ -183,6 +183,34 @@ const RENDERERS: Record<string, (p: Payload, ctx: RenderContext) => Promise<Rend
     }
   },
 
+  // A new RE staff member's one-time setup link. Re-checked at delivery: skipped once they have signed in or were
+  // deactivated. The link is stored only encrypted.
+  async 'staff.invite'(p, { db }) {
+    const { data: s } = await db.from('platform_users').select('user_id, is_active').eq('id', str(p.platformUserId)).maybeSingle()
+    if (!s || !s.is_active) return { skip: 'The staff member was removed or deactivated.' }
+    const { data: u } = await db.auth.admin.getUserById(s.user_id)
+    if ((u?.user?.factors ?? []).some((f: { status: string }) => f.status === 'verified')) return { skip: 'They have already finished setting up.' }
+    let link: string
+    try { link = decryptCredential(str(p.linkEnc)) } catch { throw new TemplateError('permanent', 'The setup link could not be decrypted; resend the invitation.') }
+    const app = appUrl()
+    const inviter = str(p.inviterName)
+    return {
+      subject: 'You have been added to the RE team',
+      ...renderEmail({
+        preheader: 'Set your password to open the RE console.',
+        heading: 'Welcome to the RE team',
+        paragraphs: [
+          `${inviter ? `${inviter} added you` : 'You have been added'} to the RE console as **${str(p.role) || 'staff'}**.`,
+          'Choose your password with the button below. The link works once and expires soon; if it has expired, ask a Platform Owner to resend the invitation.',
+          'Next you will scan a QR code with an authenticator app (Google Authenticator, Microsoft Authenticator or 1Password). The console asks for its 6-digit code each time you sign in.',
+          ...(app ? [`From then on, sign in at ${app}/staff (the RE team sign-in, not the client sign-in).`] : []),
+        ],
+        cta: { label: 'Set your password', url: link },
+        reason: 'Sent because a Platform Owner added this address to the RE team. If you did not expect it, ignore this e-mail.',
+      }),
+    }
+  },
+
   // To RE’s Platform Owners when e-mails are held (configuration) or failed. Counts only — no customer data.
   'staff.email_health'(p) {
     const app = appUrl()

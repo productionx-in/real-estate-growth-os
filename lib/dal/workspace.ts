@@ -1,6 +1,7 @@
 // lib/dal/workspace.ts
 // Robust workspace and tenant resolution for Server Components.
 // Validates session, loads organization, verifies membership, and provides tenant context.
+import { portalOf } from '@/lib/auth/portal'
 import { cache } from 'react'
 import { redirect } from 'next/navigation'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
@@ -72,7 +73,7 @@ export const getVerifiedWorkspace = cache(async (orgSlug: string): Promise<Verif
   }
 
   // 2. Profile and all memberships (for the workspace switcher), in parallel.
-  const [{ data: existingProfile }, { data: allMemberships }] = await Promise.all([
+  const [{ data: existingProfile }, { data: allMemberships }, portal] = await Promise.all([
     service
       .from('profiles')
       .select('id, full_name, avatar_url, phone')
@@ -89,7 +90,10 @@ export const getVerifiedWorkspace = cache(async (orgSlug: string): Promise<Verif
       `)
       .eq('member.auth_user_id', user.id)
       .order('joined_at', { ascending: true }),
+    portalOf(service, user.id).catch(() => 'client' as const),
   ])
+  // RE staff accounts never open customer workspaces (lib/auth/portal.ts).
+  if (portal === 'staff') redirect('/platform')
   let profile = existingProfile
 
   // 3. Ensure a profile exists for this user (a brand-new profile has no memberships, so step 4 sends them on).
