@@ -364,7 +364,8 @@ async function main() {
       const before = (await sub(orgB)).current_period_end
       assert.equal((await cfHook(subscriptionPaymentWebhook(mrow.provider_mandate_id, retryId, `${RUN}m2`, 14160, true))).status, 200)
       assert.equal((await inv(renewal.id)).status, 'paid')
-      assert.equal(Math.round(((await sub(orgB)).current_period_end - before) / 86_400_000), 30, 'renewed for a month from the old end')
+      const monthLater = new Date(before); monthLater.setUTCMonth(monthLater.getUTCMonth() + 1)
+      assert.equal(Math.round(((await sub(orgB)).current_period_end - before) / 86_400_000), Math.round((monthLater - before) / 86_400_000), 'renewed for a calendar month from the old end')
       assert.equal((await one('SELECT status FROM public.payment_mandate_charges WHERE id=$1', [ch.id])).status, 'succeeded')
       // Cancellation: provider told first; pending charges cancelled; a stranger's cancel is refused.
       assert.equal((await mandates.cancelMandate(db, resolver, { orgId: orgA, mandateId: mrow.id, userId: owner.id, source: 'customer', reason: 'x' })).status, 404)
