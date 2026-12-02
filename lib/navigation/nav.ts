@@ -15,12 +15,18 @@ export interface NavLink {
   href: string
   /** Only the exact path counts as "here" (the workspace home). */
   exact?: boolean
+  /** Other sections this link stands for (Projects & Inventory is also "here" on /inventory). */
+  also?: string[]
 }
 
 export interface NavGroup {
   /** Omitted for the first group: the everyday pages need no heading. */
   title?: string
   items: NavLink[]
+  /** Folded away until opened (the sidebar remembers the choice; it opens itself when you are on one of its pages). */
+  collapsible?: boolean
+  /** Pinned to the foot of the sidebar (Settings, Help). */
+  bottom?: boolean
 }
 
 export type OrgType = 'developer' | 'channel_partner'
@@ -50,7 +56,6 @@ export function navGroups(orgSlug: string, role: MemberRole = 'sales_exec', orgT
   const projects = L('projects', 'Projects', '/projects')
   const inventory = L('inventory', 'Inventory', '/inventory')
   const documents = L('documents', 'Document templates', '/documents')
-  const analytics = L('analytics', 'Analytics', '/analytics')
   const team = L('team', 'Team', '/team')
   // Teams (20260097): leaders, members, projects and team comparison, for the people who run or lead teams.
   const teams = L('teams', 'Teams', '/teams')
@@ -58,8 +63,6 @@ export function navGroups(orgSlug: string, role: MemberRole = 'sales_exec', orgT
   const rewards = L('rewards', 'Rewards', '/rewards')
   // Points, targets, missions, achievements and the team leaderboard (lib/performance/*), for everyone who sells.
   const performance = L('performance', 'Performance', '/performance')
-  // Channel partner network: owners, admins and managers of either side (the page and API check again).
-  const partners = L('partners', 'Partner network', '/partners')
   // Agencies: resale and rental listings from owners (everyone in the agency; owner details are filtered by role).
   const listings = L('listings', 'Listings', '/listings')
   // Marketing campaigns to lead segments: owners, admins and managers (the pages and API check again).
@@ -67,50 +70,53 @@ export function navGroups(orgSlug: string, role: MemberRole = 'sales_exec', orgT
   // Loan, cost-sheet, affordability and area calculators with the workspace's defaults (Settings → Calculators).
   const calculators = L('calculators', 'Calculators', '/calculators')
   const agency = orgType === 'channel_partner'
-  const adminLinks = [L('settings', 'Settings', '/settings'), L('billing', 'Plan & billing', '/billing'), L('audit', 'Audit log', '/audit-log'), L('support', 'Support access', '/support-access')]
+
+  // The slim rail (revision brief P1.5): seven places for people who run the business, four for people who sell,
+  // everything else one tap away under "More". Team, Integrations, Plan & billing, Audit log and Support access live
+  // in the searchable Settings hub instead of the rail. Pages and APIs still authorise on the server.
+  const projectsInventory: NavLink = disabledModules.includes('projects')
+    ? inventory
+    : { ...projects, label: 'Projects & Inventory', also: [at('/inventory')] }
+  const reports = L('analytics', 'Reports', '/analytics')
+  const partnersHub = L('partners', 'Partners', '/partners')
+  const salesBookings = L('sales', 'Sales & bookings', '/sales')
+  const routing = L('routing', 'Lead routing', '/routing')
+  const speed = L('speed', 'Speed to lead', '/speed-to-lead')
+  const settings = L('settings', 'Settings', '/settings')
+  const help = L('help', 'Help & support', '/help')
+  const more = (items: NavLink[]): NavGroup => ({ title: 'More', collapsible: true, items })
+  const foot = (items: NavLink[]): NavGroup => ({ bottom: true, items })
 
   let groups: NavGroup[]
   if (role === 'readonly') {
-    groups = [{ items: [home, ...(agency ? [listings] : []), projects, inventory, documents, analytics] }]
-  } else if (role === 'sales_exec') {
+    groups = [{ items: [home, ...(agency ? [listings] : []), projectsInventory, documents, reports] }, foot([help])]
+  } else if (role === 'sales_exec' || role === 'team_lead') {
+    // Frontline: the calling desk, their leads, what's available, and today's visits.
     groups = [
-      { items: [home, today, L('leads', 'My leads', '/leads'), calendar, visits, inbox, performance, rewards] },
-      { title: 'Selling', items: [L('sales', 'Sales', '/sales'), ...(agency ? [listings] : []), inventory, calculators] },
-    ]
-  } else if (role === 'team_lead') {
-    groups = [
-      { items: [home, today, L('leads', 'Team leads', '/leads'), calendar, visits, inbox, performance, rewards, teams] },
-      { title: 'Selling', items: [L('sales', 'Sales', '/sales'), ...(agency ? [listings] : []), inventory, calculators] },
+      { items: [home, today, L('leads', role === 'team_lead' ? 'Team leads' : 'My leads', '/leads'), inventory, visits] },
+      more([calendar, inbox, L('sales', 'Sales', '/sales'), ...(agency ? [listings] : []), calculators, performance, ...(role === 'team_lead' ? [teams] : [])]),
+      foot([help]),
     ]
   } else if (role === 'post_sales') {
     groups = [
       { items: [home, L('leads', 'Booked customers', '/leads'), calendar, inbox] },
       { title: 'Customers', items: [L('sales', 'Bookings', '/sales'), documents, projects, inventory] },
+      foot([help]),
     ]
   } else if (orgType === 'channel_partner') {
     groups = [
-      { items: [home, today, L('leads', 'Referred leads', '/leads'), calendar, visits, inbox, listings, L('sales', 'Deals & commissions', '/sales'), partners, campaigns, performance, rewards, calculators] },
-      { title: 'Agency', items: [teams, team, ...(isAdmin(role) ? adminLinks : [])] },
-    ]
-  } else if (role === 'manager') {
-    groups = [
-      { items: [home, today, L('leads', 'Leads', '/leads'), calendar, visits, inbox] },
-      { title: 'Sales', items: [L('sales', 'Sales', '/sales'), partners, campaigns, L('routing', 'Lead routing', '/routing'), L('speed', 'Speed to lead', '/speed-to-lead')] },
-      { title: 'Portfolio', items: [projects, inventory, documents, calculators] },
-      { title: 'Insights', items: [performance, rewards, teams, analytics, team] },
+      { items: [home, today, L('leads', 'Referred leads', '/leads'), listings, visits, partnersHub, reports] },
+      more([calendar, inbox, L('sales', 'Deals & commissions', '/sales'), campaigns, calculators, performance, rewards, teams, ...(isAdmin(role) ? [] : [team])]),
+      foot([...(isAdmin(role) ? [settings] : []), help]),
     ]
   } else {
+    // Owners, admins and managers of a developer.
     groups = [
-      { items: [home, today, L('leads', 'Leads', '/leads'), calendar, visits, inbox] },
-      { title: 'Sales', items: [L('sales', 'Sales & partners', '/sales'), partners, campaigns, L('routing', 'Lead routing', '/routing'), L('speed', 'Speed to lead', '/speed-to-lead')] },
-      { title: 'Portfolio', items: [projects, inventory, documents, calculators] },
-      { title: 'Insights', items: [performance, rewards, teams, analytics] },
-      { title: 'Workspace', items: [L('integrations', 'Integrations', '/integrations'), team, ...adminLinks] },
+      { items: [home, today, L('leads', 'Leads', '/leads'), projectsInventory, visits, partnersHub, reports] },
+      more([calendar, inbox, salesBookings, campaigns, routing, speed, documents, calculators, performance, rewards, teams, ...(isAdmin(role) ? [] : [team])]),
+      foot([...(isAdmin(role) ? [settings] : []), help]),
     ]
   }
-
-  // Everyone can reach RE support from their workspace (cases they open; owners and admins see all of the org's).
-  groups[groups.length - 1].items.push(L('help', 'Help & support', '/help'))
 
   return groups
     .map((g) => ({
@@ -126,19 +132,26 @@ export function navGroups(orgSlug: string, role: MemberRole = 'sales_exec', orgT
 /** Is this link the page being viewed? The longest matching link wins, so /leads/new lights up Leads only. */
 export function isActiveLink(link: NavLink, pathname: string): boolean {
   if (link.exact) return pathname === link.href
-  return pathname === link.href || pathname.startsWith(`${link.href}/`)
+  return [link.href, ...(link.also ?? [])].some((h) => pathname === h || pathname.startsWith(`${h}/`))
 }
 
-/** Phone tab bar: at most four destinations (plus "More", which opens the full menu), in this order of use. */
+/** Phone tab bar: at most four destinations (plus "More", which opens the full menu), in this order of use.
+ *  People who sell get Today, Leads, Inventory and Visits (with a + Lead button); everyone else starts from Home. */
 const TAB_PRIORITY: NavKey[] = ['home', 'today', 'leads', 'inbox', 'visits', 'projects', 'inventory', 'analytics']
+const FRONTLINE_TABS: NavKey[] = ['today', 'leads', 'inventory', 'visits']
 
-export function tabLinks(groups: NavGroup[]): NavLink[] {
+export function tabLinks(groups: NavGroup[], role?: MemberRole): NavLink[] {
   const all = groups.flatMap((g) => g.items)
-  return TAB_PRIORITY.map((k) => all.find((i) => i.key === k)).filter((i): i is NavLink => !!i).slice(0, 4)
+  const order = role && isFrontline(role) ? [...FRONTLINE_TABS, ...TAB_PRIORITY] : TAB_PRIORITY
+  const seen = new Set<NavKey>()
+  return order.map((k) => all.find((i) => i.key === k)).filter((i): i is NavLink => !!i && !seen.has(i.key) && !!seen.add(i.key)).slice(0, 4)
 }
 
 /** Short labels for the tab bar (the full label is the accessible name). */
 export const TAB_LABELS: Partial<Record<NavKey, string>> = { leads: 'Leads', inbox: 'Inbox', visits: 'Visits' }
+
+/** People who sell (calling desk first, + Lead in the phone bar). */
+export const isFrontline = (role: MemberRole) => role === 'sales_exec' || role === 'team_lead'
 
 /** Who may add a lead by hand (mirrors the check on /leads/new and POST /api/leads). */
 export const canCreateLead = (role: MemberRole) => canCreateLeads(role)
