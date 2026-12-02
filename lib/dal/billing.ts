@@ -16,6 +16,8 @@ export interface BillingPlan {
   monthlyPaise: number
   annualPaise: number
   seatPaise: number
+  /** Months an extra user is charged on annual billing (Console → Pricing; 10 by default). */
+  annualSeatMonths: number
 }
 
 export interface BillingInvoice {
@@ -69,13 +71,14 @@ export async function getBillingOverview(orgId: string): Promise<BillingOverview
 
   // Plans this workspace can buy: the current, priced version of each plan for its company type.
   const { data: planRows } = await db.from('subscription_plans')
-    .select('code, name, versions:subscription_plan_versions(included_seats, base_price_monthly_cents, base_price_annual_cents, additional_seat_price_cents, is_current)')
+    .select('code, name, versions:subscription_plan_versions(included_seats, base_price_monthly_cents, base_price_annual_cents, additional_seat_price_cents, is_current, pricing_model, annual_seat_months)')
     .eq('is_active', true).eq('target_org_type', org?.type ?? 'developer')
-  type PlanRow = { code: string; name: string; versions: { included_seats: number; base_price_monthly_cents: number; base_price_annual_cents: number; additional_seat_price_cents: number; is_current: boolean }[] }
-  const plans: BillingPlan[] = ((planRows ?? []) as PlanRow[]).flatMap((p) => {
+  type PlanRow = { code: string; name: string; versions: { included_seats: number; base_price_monthly_cents: number; base_price_annual_cents: number; additional_seat_price_cents: number; is_current: boolean; pricing_model?: string; annual_seat_months?: number }[] }
+  const plans: BillingPlan[] = ((planRows ?? []) as unknown as PlanRow[]).flatMap((p) => {
     const v = p.versions.find((x) => x.is_current)
-    if (!v || !(v.base_price_monthly_cents > 0) || !(v.base_price_annual_cents > 0)) return []
-    return [{ code: p.code, name: p.name, includedSeats: v.included_seats, monthlyPaise: Number(v.base_price_monthly_cents), annualPaise: Number(v.base_price_annual_cents), seatPaise: Number(v.additional_seat_price_cents) }]
+    // Purchasable when it has a price for at least one billing cycle (Console → Pricing; a cycle priced 0 isn't offered).
+    if (!v || v.pricing_model === 'quote' || !(v.base_price_monthly_cents > 0 || v.base_price_annual_cents > 0)) return []
+    return [{ code: p.code, name: p.name, includedSeats: v.included_seats, monthlyPaise: Number(v.base_price_monthly_cents), annualPaise: Number(v.base_price_annual_cents), seatPaise: Number(v.additional_seat_price_cents), annualSeatMonths: Number(v.annual_seat_months ?? 10) }]
   })
 
   let planName = 'Current plan'
@@ -129,7 +132,7 @@ export async function getBillingOverview(orgId: string): Promise<BillingOverview
 
 export type BillingAction =
   | { action: 'trial'; plan: string }
-  | { action: 'plan'; plan: string; cycle: 'monthly' | 'annual' }
+  | { action: 'plan'; plan: string; cycle: 'monthly' | 'annual'; discountCode?: string | null }
   | { action: 'seats'; seats: number }
   | { action: 'renewal' }
 
@@ -146,12 +149,12 @@ export async function runBillingAction(orgId: string, actorProfileId: string, a:
   const call = a.action === 'trial'
     ? db.rpc('billing_start_trial', { p_org: orgId, p_plan_code: a.plan, p_actor_profile: actorProfileId })
     : a.action === 'plan'
-    ? db.rpc('billing_issue_plan_invoice', { p_org: orgId, p_plan_code: a.plan, p_cycle: a.cycle, p_actor_profile: actorProfileId })
+    ? db.rpc('billing_issue_plan_invoice', { p_org: orgId, p_plan_code: a.plan, p_cycle: a.cycle, p_actor_profile: actorProfileId, p_discount_code: a.discountCode?.trim() || null })
     : a.action === 'seats'
     ? db.rpc('billing_issue_seat_invoice', { p_org: orgId, p_seats: a.seats, p_actor_profile: actorProfileId })
     : db.rpc('billing_issue_renewal_invoice', { p_org: orgId, p_actor_profile: actorProfileId })
   const { data, error } = await call
-  if (error) return { success: false, error: friendly(error.message), status: /already|opens|only|no such|no seat|no price|between/.test(error.message) ? 409 : 500 }
+  if (error) return { success: false, error: friendly(error.message), status: /already|opens|only|no such|no seat|no price|between|discount|not offered/.test(error.message) ? 409 : 500 }
   return { success: true, data: { id: data as string } }
 }
 

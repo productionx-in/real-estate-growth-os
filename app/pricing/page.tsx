@@ -1,15 +1,16 @@
-// app/pricing/page.tsx — Public pricing: plans, ROI calculator, what is included, FAQ.
+// app/pricing/page.tsx — Public pricing: plans from Console → Pricing, ROI calculator, what is included, FAQ.
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { ONBOARDING_FEE_INR, PRICES_PUBLISHED, formatInr } from '@/lib/marketing/pricing'
 import { MarketingShell } from '@/components/marketing/MarketingShell'
 import { PricingPlans } from '@/components/marketing/PricingPlans'
+import { pricingView } from '@/lib/marketing/pricing-view'
 import { RoiCalculator } from '@/components/marketing/RoiCalculator'
 
 export const metadata: Metadata = {
   title: { absolute: `Pricing and packages — ${PRODUCT_NAME}` },
-  description: 'RE plans for Indian real estate developers: a 90-day paid pilot, Growth (2 projects, 15 seats), Pro Multi-Project (4 projects, 25 seats) and Archive Hold. 0% markup pass-through and full data export on every plan.',
+  description: 'RE plans for Indian real estate developers: a 90-day paid pilot, Growth, Pro Multi-Project and Archive Hold, with 0% markup pass-through and full data export.',
   alternates: { canonical: '/pricing' },
 }
 
@@ -29,7 +30,11 @@ const FAQ = [
   { q: 'We are a channel-partner agency working with a developer on RE. Do we pay?', a: 'Yes — each agency has its own workspace and its own plan (RE for Agencies), and your buyers stay yours. A developer partnering with you does not pay for your workspace, and you do not pay for theirs.' },
 ]
 
-export default function PricingPage() {
+// Plans and prices come from Console → Pricing; refreshed when they are saved, and at least every 5 minutes.
+export const revalidate = 300
+
+export default async function PricingPage() {
+  const view = await pricingView()
   return (
     <MarketingShell>
       <section className="mx-auto max-w-6xl px-4 sm:px-6 pt-14 pb-16">
@@ -38,7 +43,7 @@ export default function PricingPage() {
           <h1 className="mt-2 text-[36px] sm:text-[44px] font-extrabold tracking-tight leading-tight">Plans that grow with your projects</h1>
           <p className="mt-4 text-[17px] text-[var(--foreground-muted)]">A base for your team plus a band for the projects you are selling. Start with a paid pilot on one project; keep your records on Archive Hold between launches.</p>
         </div>
-        <div className="mt-12"><PricingPlans /></div>
+        <div className="mt-12"><PricingPlans view={view} /></div>
       </section>
 
       <section aria-labelledby="included-heading" className="bg-[var(--background)] border-y border-[var(--border)]">
