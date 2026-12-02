@@ -23,7 +23,7 @@ export function CustomerSignIn({ notice }: { notice?: React.ReactNode }) {
       homeHref="/"
       onPasswordSignIn={async (email, password) => {
         const { error } = await createClient().auth.signInWithPassword({ email, password })
-        if (error) throw new Error(error.message === 'Invalid login credentials' ? 'That email and password don’t match. Try again or reset your password.' : error.message)
+        if (error) throw new Error(error.message === 'Invalid login credentials' ? 'That email and password don’t match. Try again or reset your password.' : /banned/i.test(error.message) ? 'This login is switched off. If it is the demo, ask RE to turn demo access on.' : error.message)
         await checkPortal('client')
         setEntering(true)
         router.push(safeRedirectPath(params.get('redirectTo'), '/select-org'))

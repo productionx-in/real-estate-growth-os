@@ -79,7 +79,13 @@ async function attempt(db: Db, row: Row, worker: string): Promise<SendResult> {
   const config = getEmailConfig()
   if (config.problems.length) return fail('config', config.problems.join(' '))
 
-  // 2. Render for this row's organisation.
+  // 2. Nothing is ever sent from the showcase demo workspace (sample buyers and visitors' test addresses).
+  if (row.org_id) {
+    const { data: o } = await db.from('organisations').select('is_demo').eq('id', row.org_id).maybeSingle()
+    if (o?.is_demo) return fail('skipped', 'Demo workspace: e-mail is not sent.')
+  }
+
+  // 3. Render for this row's organisation.
   let rendered
   try {
     rendered = await renderTemplate(row.template, row.payload ?? {}, { db, orgId: row.org_id })
@@ -89,7 +95,7 @@ async function attempt(db: Db, row: Row, worker: string): Promise<SendResult> {
   }
   if ('skip' in rendered) return fail('skipped', rendered.skip)
 
-  // 3. Send, with the outbox key as the provider's idempotency key. Buyer-facing e-mail goes from the workspace's own
+  // 4. Send, with the outbox key as the provider's idempotency key. Buyer-facing e-mail goes from the workspace's own
   // verified domain when it has one (20260103); otherwise from RE’s configured sender.
   const own = rendered.fromOwn && row.org_id ? await orgSender(db, row.org_id).catch(() => null) : null
   const result = await getEmailAdapter().sendEmail({
