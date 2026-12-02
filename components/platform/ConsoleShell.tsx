@@ -182,7 +182,7 @@ export function ConsoleShell({ groups, userLabel, roleLabel, children }: {
           <p className="truncate text-[16px] font-semibold md:text-[18px]">{groups.length ? pageTitle(groups, pathname) : 'Verify it’s you'}</p>
           <div className="ml-auto flex items-center gap-1"><ThemeToggle /><UserMenu userLabel={userLabel} roleLabel={roleLabel} /></div>
         </header>
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 md:px-8 md:py-8">{children}</main>
+        <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 overflow-x-clip px-4 py-6 md:px-8 md:py-8">{children}</main>
       </div>
     </div>
   )

@@ -3,6 +3,7 @@
 // before touching data (the routes also check the role and MFA first). Sales never reads customer CRM tables;
 // support reads customer-opened cases only — customer business data still needs a customer-approved support grant.
 // Every write is recorded in platform_audit_logs.
+import { announce, emailSupportTeam } from '@/lib/notifications/announce'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -313,19 +314,27 @@ export async function getCaseForStaff(db: Db, actor: Actor, id: string) {
 
 export async function staffReply(db: Db, actor: Actor & { label: string }, id: string, body: string, internal: boolean) {
   if (!can(actor.role, 'supportWrite')) return fail('Not permitted.', 403)
-  const { data: c } = await db.from('support_cases').select('id, status').eq('id', id).maybeSingle()
+  const { data: c } = await db.from('support_cases').select('id, status, org_id, subject, opened_by_profile').eq('id', id).maybeSingle()
   if (!c) return fail('Case not found.', 404)
   if (c.status === 'closed') return fail('This case is closed.', 409)
   const { error } = await db.from('support_case_messages').insert({ case_id: id, author_kind: 'staff', author_user: actor.userId, author_label: `${actor.label} (RE support)`, body, internal })
   if (error) return fail('Could not save the reply.', 400)
   await db.from('support_cases').update({ updated_at: new Date().toISOString(), status: internal ? c.status : 'waiting_on_customer' }).eq('id', id)
+  // The customer who opened the case hears about the reply at once (bell, banner with a sound, push and e-mail).
+  if (!internal && c.opened_by_profile) {
+    await announce({
+      orgId: c.org_id, to: { profileId: c.opened_by_profile }, key: `support_reply:${id}:${Date.now()}`,
+      notification: { type: 'support', title: 'RE support replied', body: `On “${c.subject}”. Open it to read and reply.`, path: (slug) => `/${slug}/help` },
+      email: { kind: 'support_reply', args: (orgName, slug) => ({ orgName, subject: c.subject, urlPath: `/${slug}/help` }) },
+    }, db as never)
+  }
   await audit(db, actor, internal ? 'support.case_note_added' : 'support.case_replied', 'support_cases', id)
   return { success: true as const, data: { id } }
 }
 
 export async function updateCase(db: Db, actor: Actor, id: string, change: { status?: string; priority?: string; assigneeUserId?: string | null }) {
   if (!can(actor.role, 'supportWrite')) return fail('Not permitted.', 403)
-  const { data: c } = await db.from('support_cases').select('id').eq('id', id).maybeSingle()
+  const { data: c } = await db.from('support_cases').select('id, status, org_id, subject, opened_by_profile').eq('id', id).maybeSingle()
   if (!c) return fail('Case not found.', 404)
   if (change.assigneeUserId) {
     const { data: t } = await db.from('platform_users').select('role').eq('user_id', change.assigneeUserId).eq('is_active', true).maybeSingle()
@@ -338,6 +347,14 @@ export async function updateCase(db: Db, actor: Actor, id: string, change: { sta
   const { error } = await db.from('support_cases').update(patch).eq('id', id)
   if (error) return fail('Invalid change.', 400)
   await audit(db, actor, 'support.case_updated', 'support_cases', id, change)
+  if (change.status && change.status !== c.status && ['resolved', 'closed', 'in_progress'].includes(change.status) && c.opened_by_profile) {
+    const word = change.status === 'in_progress' ? 'being worked on' : change.status
+    await announce({
+      orgId: c.org_id, to: { profileId: c.opened_by_profile }, key: `support_update:${id}:${change.status}:${Date.now()}`,
+      notification: { type: 'support', title: `Your support case is ${word}`, body: `“${c.subject}”`, path: (slug) => `/${slug}/help` },
+      ...(change.status === 'in_progress' ? {} : { email: { kind: 'support_update' as const, args: (orgName: string, slug: string) => ({ orgName, subject: c.subject, status: word, urlPath: `/${slug}/help` }) } }),
+    }, db as never)
+  }
   return { success: true as const, data: { id } }
 }
 
@@ -364,6 +381,8 @@ export async function openCase(db: Db, orgId: string, member: { profileId: strin
   if (error) return fail('Some details are not valid.', 400)
   await db.from('support_case_messages').insert({ case_id: data.id, author_kind: 'customer', author_user: member.userId, author_label: member.label, body: input.body })
   await db.from('org_audit_logs').insert({ org_id: orgId, actor_kind: 'member', actor_user_id: member.userId, actor_profile_id: member.profileId, actor_label: member.label, action: 'support.case_opened', target_type: 'support_cases', target_id: data.id, metadata: { subject: input.subject } })
+  const { data: o } = await db.from('organisations').select('name').eq('id', orgId).maybeSingle()
+  await emailSupportTeam(db as never, { orgId, key: `support_staff:opened:${data.id}`, args: { orgName: o?.name ?? 'A workspace', subject: input.subject, event: 'opened', who: member.label, priority: input.priority ?? 'normal', urlPath: `/platform/support/${data.id}` } })
   return { success: true as const, data: { id: data.id as string } }
 }
 
@@ -374,6 +393,8 @@ export async function customerReply(db: Db, orgId: string, member: { profileId: 
   const { error } = await db.from('support_case_messages').insert({ case_id: id, author_kind: 'customer', author_user: member.userId, author_label: member.label, body })
   if (error) return fail('Could not send the message.', 400)
   await db.from('support_cases').update({ status: c.status === 'resolved' || c.status === 'waiting_on_customer' ? 'open' : c.status, updated_at: new Date().toISOString() }).eq('id', id)
+  const { data: o } = await db.from('organisations').select('name').eq('id', orgId).maybeSingle()
+  await emailSupportTeam(db as never, { orgId, key: `support_staff:replied:${id}:${Date.now()}`, args: { orgName: o?.name ?? 'A workspace', subject: c.subject, event: 'replied', who: member.label, priority: 'normal', urlPath: `/platform/support/${id}` } })
   return { success: true as const, data: { id } }
 }
 
