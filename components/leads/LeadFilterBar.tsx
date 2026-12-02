@@ -4,12 +4,9 @@
 // bookmarked, shared or saved as a view. The server re-validates and applies them (lib/leads/view-filters).
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ChevronDown, Search, X } from 'lucide-react'
-import { Button, Input, Select } from '@/components/ui'
-import {
-  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { cn } from '@/lib/utils/cn'
+import { Search, X } from 'lucide-react'
+import { Button, Input } from '@/components/ui'
+import { MultiFilterPill, SingleFilterPill } from '@/components/ui/filter-pill'
 import { STATUS_LABELS, STATUS_ORDER } from '@/lib/leads/transitions'
 import {
   CREATED, FOCI, PRIORITIES, SOURCES, SOURCE_LABELS, isEmpty, toLeadSearch,
@@ -17,49 +14,6 @@ import {
 } from '@/lib/leads/view-filters'
 
 export interface FilterOption { id: string; label: string }
-
-function MultiFilter<T extends string>({ label, options, labels, value, onChange }: {
-  label: string
-  options: readonly T[]
-  labels: Record<T, string>
-  value: T[] | undefined
-  onChange: (next: T[] | undefined) => void
-}) {
-  // Ticks collect while the menu is open and apply once when it closes (one page load, no lost ticks).
-  const [draft, setDraft] = useState<T[] | null>(null)
-  const chosen = draft ?? value ?? []
-  const summary = chosen.length === 0 ? label : chosen.length === 1 ? labels[chosen[0]] : `${label} · ${chosen.length}`
-  return (
-    <DropdownMenu
-      onOpenChange={(open) => {
-        if (open) { setDraft(value ?? []); return }
-        if (draft && draft.join() !== (value ?? []).join()) onChange(draft.length ? options.filter((o) => draft.includes(o)) : undefined)
-        setDraft(null)
-      }}
-    >
-      <DropdownMenuTrigger asChild>
-        <Button size="sm" variant="secondary" className={cn(chosen.length > 0 && 'border-brand text-brand')}>
-          {summary}
-          <ChevronDown aria-hidden />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-h-80 overflow-y-auto">
-        {options.map((o) => (
-          <DropdownMenuCheckboxItem
-            key={o}
-            checked={chosen.includes(o)}
-            onCheckedChange={(on) => setDraft((d) => {
-              const cur = d ?? value ?? []
-              return on ? [...cur, o] : cur.filter((c) => c !== o)
-            })}
-          >
-            {labels[o]}
-          </DropdownMenuCheckboxItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
 
 const PRIORITY_LABELS = { high: 'High', medium: 'Medium', low: 'Low' } as const
 
@@ -97,21 +51,14 @@ export function LeadFilterBar({ orgSlug, filters, layout, viewId, projects, memb
     // eslint-disable-next-line react-hooks/exhaustive-deps -- apply reads the latest filters on each render
   }, [q])
 
+  // Every filter is the same pill (components/ui/filter-pill.tsx): label when unset, the choice when set.
   const select = (value: string | undefined, onChange: (v: string | undefined) => void, label: string, options: FilterOption[]) => (
-    <Select
-      aria-label={label}
-      value={value ?? ''}
-      onChange={(e) => onChange(e.target.value || undefined)}
-      className={cn('h-8 w-auto max-w-48 text-[12px]', value && 'border-brand text-brand')}
-    >
-      <option value="">{label}</option>
-      {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-    </Select>
+    <SingleFilterPill label={label} value={value} onChange={onChange} options={options} />
   )
 
   return (
     <div className="mb-4 flex flex-wrap items-center gap-2">
-      <div className="relative w-full sm:w-56">
+      <div className="relative w-full sm:w-60">
         <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-subtle" />
         <Input
           type="search"
@@ -120,13 +67,13 @@ export function LeadFilterBar({ orgSlug, filters, layout, viewId, projects, memb
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') apply({ q: q.trim() || undefined }) }}
-          className="h-8 pl-8 text-[12px]"
+          className="h-9 rounded-full pl-8 text-[12px] sm:h-8"
         />
       </div>
 
-      <MultiFilter label="Status" options={STATUS_ORDER} labels={STATUS_LABELS} value={filters.status} onChange={(v) => apply({ status: v })} />
-      <MultiFilter label="Source" options={SOURCES} labels={SOURCE_LABELS} value={filters.source} onChange={(v) => apply({ source: v })} />
-      <MultiFilter label="Priority" options={PRIORITIES} labels={PRIORITY_LABELS} value={filters.priority} onChange={(v) => apply({ priority: v })} />
+      <MultiFilterPill label="Status" options={STATUS_ORDER} labels={STATUS_LABELS} value={filters.status} onChange={(v) => apply({ status: v })} />
+      <MultiFilterPill label="Source" options={SOURCES} labels={SOURCE_LABELS} value={filters.source} onChange={(v) => apply({ source: v })} />
+      <MultiFilterPill label="Priority" options={PRIORITIES} labels={PRIORITY_LABELS} value={filters.priority} onChange={(v) => apply({ priority: v })} />
       {projects.length > 0 && select(filters.project, (v) => apply({ project: v }), 'Any project', projects)}
       {tags.length > 0 && select(filters.tag, (v) => apply({ tag: v }), 'Any tag', tags.map((t) => ({ id: t, label: t })))}
       {canFilterAssignee && select(filters.assignee, (v) => apply({ assignee: v }), 'Anyone', [
@@ -134,7 +81,7 @@ export function LeadFilterBar({ orgSlug, filters, layout, viewId, projects, memb
       ])}
       {select(filters.created, (v) => apply({ created: v as LeadFilters['created'] }), 'Any time',
         Object.entries(CREATED).map(([id, label]) => ({ id, label: `Added: ${label.toLowerCase()}` })))}
-      {select(filters.focus, (v) => apply({ focus: v as LeadFilters['focus'] }), 'Needs attention…',
+      {select(filters.focus, (v) => apply({ focus: v as LeadFilters['focus'] }), 'Needs attention',
         Object.entries(FOCI).map(([id, label]) => ({ id, label })))}
 
       {!isEmpty(filters) && (
