@@ -9,18 +9,20 @@ import { PageShell } from '@/components/layout/PageShell'
 import { getVerifiedWorkspace } from '@/lib/dal/workspace'
 import { getMyDay } from '@/lib/dal/follow-ups'
 import { TodayList } from '@/components/today/TodayList'
+import { CallingDesk } from '@/components/today/CallingDesk'
 
 export const metadata: Metadata = { title: 'Today' }
 export const dynamic = 'force-dynamic'
 
 interface PageProps {
   params: Promise<{ orgSlug: string }>
-  searchParams: Promise<{ view?: string }>
+  searchParams: Promise<{ view?: string; mode?: string }>
 }
 
 export default async function TodayPage({ params, searchParams }: PageProps) {
   const { orgSlug } = await params
-  const { view } = await searchParams
+  const { view, mode } = await searchParams
+  const desk = mode !== 'list'
   const { org, role, profile, isManager } = await getVerifiedWorkspace(orgSlug)
   if (role === 'readonly') redirect(`/${orgSlug}`)
 
@@ -45,6 +47,13 @@ export default async function TodayPage({ params, searchParams }: PageProps) {
         </div>
       ) : undefined}
     >
+      <div className="mb-4 flex gap-2 text-[13px]">
+        <Link href={`/${orgSlug}/today${team ? '' : '?view=mine'}`} aria-current={desk ? 'page' : undefined} className={`rounded-full border px-3 py-1.5 ${desk ? 'border-brand bg-brand-light text-brand font-semibold' : 'border-default text-muted'}`}>Calling desk</Link>
+        <Link href={`/${orgSlug}/today?mode=list${team ? '' : '&view=mine'}`} aria-current={!desk ? 'page' : undefined} className={`rounded-full border px-3 py-1.5 ${!desk ? 'border-brand bg-brand-light text-brand font-semibold' : 'border-default text-muted'}`}>List</Link>
+      </div>
+      {desk && total > 0 ? (
+        <CallingDesk orgSlug={orgSlug} waiting={day.waiting} overdue={day.overdue} today={day.today} />
+      ) : (
       <div className="max-w-3xl space-y-5">
         {sections.map((s) => (
           <section key={s.key} aria-labelledby={`today-${s.key}`} className="bg-[var(--surface)] border border-[var(--border)] rounded-xl px-4 pt-4 pb-1">
@@ -61,6 +70,7 @@ export default async function TodayPage({ params, searchParams }: PageProps) {
           </section>
         ))}
       </div>
+      )}
     </PageShell>
   )
 }

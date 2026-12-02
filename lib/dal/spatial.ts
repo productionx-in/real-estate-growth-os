@@ -88,6 +88,14 @@ export async function mapCostSettings(map: { orgId: string; showPrices: boolean 
   return { gstPct: c.gstPct, stampDutyPct: c.stampDutyPct, registrationPct: c.registrationPct, charges: c.charges }
 }
 
+/** The project's site coordinates for a shared map, when set. */
+export async function mapSiteLocation(map: { projectId: string }) {
+  const { createServiceClient } = await import('@/lib/supabase/server')
+  const { data } = await createServiceClient().from('projects').select('latitude, longitude').eq('id', map.projectId).maybeSingle()
+  const lat = Number(data?.latitude), lng = Number(data?.longitude)
+  return Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null
+}
+
 export interface LeadSpatial {
   units: { unitId: string; unitNumber: string; projectId: string; projectName: string; status: string; source: string }[]
   partner: { name: string; lockedUntil: string; active: boolean } | null

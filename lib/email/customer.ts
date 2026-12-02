@@ -7,7 +7,7 @@ import { renderEmail } from '@/lib/email/layout'
 export type CustomerEmailKind = 'welcome' | 'trial_ending' | 'trial_ended' | 'invoice_issued' | 'payment_received' | 'payment_failed' | 'workspace_state'
   | 'plan_active' | 'member_joined' | 'daily_member' | 'daily_manager' | 'weekly_manager'
   | 'plot_map_activated' | 'plot_map_action_needed' | 'plot_map_published' | 'plot_map_delayed'
-  | 'trial_extended' | 'support_reply' | 'support_update' | 'member_added' | 'modules_changed' | 'support_staff'
+  | 'trial_extended' | 'support_reply' | 'support_update' | 'member_added' | 'modules_changed' | 'support_staff' | 'executive_brief'
 
 export interface Rendered { subject: string; html: string; text: string }
 
@@ -212,6 +212,16 @@ export const customerEmails = {
       heading: `Your support case is ${o.status}`,
       paragraphs: [`Your case **“${o.subject}”** for ${o.orgName} is now **${o.status}**.`, 'If something still isn’t right, reply on the case and it reopens.'],
       cta: { label: 'Open the case', url: o.url },
+    }),
+
+  // The 9 PM executive brief (lib/jobs/executive-brief.ts): five lines for the owner, no logging in needed.
+  executive_brief: (o: { orgName: string; dateLabel: string; lines: string[]; url: string }) =>
+    out(`${o.orgName} today: ${o.lines[0] ?? 'your daily brief'}`, {
+      preheader: o.lines.slice(0, 2).join(' · '),
+      heading: `Today at ${o.orgName}`,
+      paragraphs: [`**${o.dateLabel}**`, ...o.lines.map((l) => `• ${l}`)],
+      cta: { label: 'Open RE', url: o.url },
+      footnote: 'Your nightly brief at 9 PM. Turn it off in Settings → Profile → Daily e-mails.',
     }),
 
   member_added: (o: { orgName: string; name: string; role: string; url: string }) =>

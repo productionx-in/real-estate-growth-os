@@ -20,6 +20,8 @@ export const ALERTS = {
   account: { label: 'News about our account (owners and admins)', hint: 'A trial extended, a module switched on or off.', urgent: false },
   support: { label: 'RE support replies to my case', hint: 'And when the case is resolved or closed.', urgent: true },
   team: { label: 'Someone joins our team (owners and admins)', hint: 'When an invitation is accepted.', urgent: false },
+  daily_brief: { label: 'The 9 PM brief of my workspace’s day (owners)', hint: 'Five numbers: new leads, answered in 5 minutes, visits, holds and bookings, overdue follow-ups.', urgent: false },
+  hold_expiring: { label: 'A unit I put on hold is about to be released', hint: 'Two hours before the hold ends.', urgent: true },
 } as const
 export type AlertType = keyof typeof ALERTS
 

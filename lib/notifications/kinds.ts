@@ -14,6 +14,8 @@ export const NOTIFICATION_KINDS: Record<string, KindStyle> = {
   sla_breach: { label: 'Response overdue', emoji: '🚨', icon: 'siren', tone: 'danger', action: 'Open lead' },
   follow_up_due: { label: 'Follow-up due', emoji: '📞', icon: 'phone', tone: 'info', action: 'Follow up' },
   follow_up_overdue: { label: 'Follow-up overdue', emoji: '⚠️', icon: 'alert', tone: 'danger', action: 'Follow up' },
+  daily_brief: { label: 'Today’s brief', emoji: '🌙', icon: 'bell', tone: 'brand', action: 'Open dashboard' },
+  hold_expiring: { label: 'Hold ending soon', emoji: '⏳', icon: 'hourglass', tone: 'warning', action: 'Open inventory' },
   document_viewed: { label: 'Document opened', emoji: '👀', icon: 'eye', tone: 'success', action: 'Open lead' },
   plot_map: { label: 'Plot map', emoji: '🗺️', icon: 'map', tone: 'info', action: 'View map' },
   achievement: { label: 'Celebration', emoji: '🏆', icon: 'trophy', tone: 'success', action: 'See achievements' },
@@ -45,6 +47,8 @@ export function notificationHref(orgSlug: string, n: { type: string; lead_id: st
   if (n.type === 'account') return `/${orgSlug}/billing`
   if (n.type === 'support') return `/${orgSlug}/help`
   if (n.type === 'team') return `/${orgSlug}/team`
+  if (n.type === 'hold_expiring') return `/${orgSlug}/inventory`
+  if (n.type === 'daily_brief') return `/${orgSlug}`
   return `/${orgSlug}/leads`
 }
 

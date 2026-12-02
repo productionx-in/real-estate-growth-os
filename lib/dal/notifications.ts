@@ -78,7 +78,7 @@ export async function getLiveAlerts(orgId: string, viewer: { profileId: string; 
   const { data, error } = await service.from('notifications')
     .select('id, type, title, body, lead_id, data, created_at')
     .eq('org_id', orgId).eq('recipient_profile_id', viewer.profileId).is('read_at', null)
-    .in('type', ['lead_new', 'lead_assigned', 'lead_unassigned', 'lead_uncontacted', 'sla_nudge', 'follow_up_due', 'achievement', 'account', 'support', 'team'])
+    .in('type', ['lead_new', 'lead_assigned', 'lead_unassigned', 'lead_uncontacted', 'sla_nudge', 'follow_up_due', 'achievement', 'account', 'support', 'team', 'hold_expiring'])
     .gt('created_at', floor.toISOString())
     .order('created_at', { ascending: false }).limit(10)
   if (error) return null
@@ -87,7 +87,7 @@ export async function getLiveAlerts(orgId: string, viewer: { profileId: string; 
     const d = (n.data && typeof n.data === 'object' ? n.data : {}) as { event?: unknown }
     const kind = bannerKind(n.type, typeof d.event === 'string' ? d.event : null)
     if (!kind) continue
-    const link = n.type === 'account' ? 'billing' : n.type === 'support' ? 'help' : n.type === 'team' ? 'team' : null
+    const link = n.type === 'account' ? 'billing' : n.type === 'support' ? 'help' : n.type === 'team' ? 'team' : n.type === 'hold_expiring' ? 'inventory' : null
     out.push({ id: n.id, kind, link, title: n.title, body: n.body, leadId: n.lead_id, phone: null, createdAt: n.created_at })
     if (out.length === 5) break
   }
