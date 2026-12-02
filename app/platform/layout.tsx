@@ -61,5 +61,6 @@ export default async function PlatformLayout({ children }: { children: React.Rea
     },
   ].filter((g) => g.items.length > 0)
 
-  return <><ConsoleShell groups={groups} userLabel={access.label} roleLabel={roleLabel}>{children}</ConsoleShell><Toaster /></>
+  const { data: me } = await createServiceClient().from('profiles').select('avatar_url').eq('auth_user_id', access.userId).maybeSingle()
+  return <><ConsoleShell groups={groups} userLabel={access.label} roleLabel={roleLabel} avatarUrl={me?.avatar_url ?? null}>{children}</ConsoleShell><Toaster /></>
 }

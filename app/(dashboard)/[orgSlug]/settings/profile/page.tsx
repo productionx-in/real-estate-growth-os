@@ -6,6 +6,7 @@ import { SettingsCard, SettingsHeader } from '@/components/settings/SettingsSect
 import { ProfileForm } from '@/components/settings/ProfileForm'
 import { ProfilePhoto } from '@/components/settings/ProfilePhoto'
 import { AppearancePicker } from '@/components/settings/AppearancePicker'
+import { RioOpacityPicker } from '@/components/settings/RioOpacityPicker'
 import type { MemberRole } from '@/types/database'
 
 export const metadata: Metadata = { title: 'Profile · Settings' }
@@ -25,6 +26,9 @@ export default async function ProfileSettingsPage({ params }: { params: Promise<
       </SettingsCard>
       <SettingsCard title="Appearance" description="Saved in this browser.">
         <AppearancePicker />
+      </SettingsCard>
+      <SettingsCard title="Rio, the help bubble" description="How visible Rio is in the corner. See-through settings turn solid when you hover or open it. Saved in this browser.">
+        <RioOpacityPicker />
       </SettingsCard>
     </div>
   )
