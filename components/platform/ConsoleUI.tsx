@@ -22,7 +22,7 @@ export function PageHeader({ title, description, actions }: { title: string; des
 /** Pill tabs; the URL carries the filter. `count` is shown when given. */
 export function FilterTabs({ label, tabs }: { label: string; tabs: { href: string; label: string; count?: number; active: boolean; tone?: 'danger' }[] }) {
   return (
-    <nav aria-label={label} className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+    <nav aria-label={label} className="flex flex-wrap gap-1.5 pb-1">
       {tabs.map((t) => (
         <Link key={t.href} href={t.href} aria-current={t.active ? 'page' : undefined}
           className={cn('inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium transition-colors duration-150',
