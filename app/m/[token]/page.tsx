@@ -7,6 +7,7 @@ import { openSharedLayout } from '@/lib/dal/plot-layouts'
 import { AutoRefresh } from '@/components/plots/AutoRefresh'
 import { cleanPartnerCode, cleanShareToken, mapCostSettings, mapSiteLocation } from '@/lib/dal/spatial'
 import { SiteLocation } from '@/components/plots/SiteLocation'
+import { PublicSatellite } from '@/components/plots/PublicSatellite'
 import { MapViewBeacon } from '@/components/plots/MapViewBeacon'
 
 export const dynamic = 'force-dynamic'
@@ -43,6 +44,7 @@ export default async function SharedPlotMapPage({ params, searchParams }: { para
         <PlotMap mode="public" viewBox={map.viewBox} geometry={map.geometry} plots={map.plots} showPrices={map.showPrices}
           contact={{ phone: map.contactPhone, projectName: map.projectName, orgName: map.orgName }} image={map.image} enquiryToken={token} northDeg={map.northDeg}
           tracking={{ cp, v }} costSettings={calc ?? undefined} />
+        {map.geoCorners && !embed && <PublicSatellite viewBox={map.viewBox} shapes={map.geometry.shapes} plots={map.plots} corners={map.geoCorners} />}
         {site && !embed && <SiteLocation lat={site.lat} lng={site.lng} name={map.projectName} />}
         <p className="text-[11px] text-subtle">Availability is shown for information and can change at any time. A plot is yours only once the developer confirms your booking.</p>
       </div>
