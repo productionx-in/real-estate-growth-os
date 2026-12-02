@@ -2,21 +2,22 @@
 // organisation-wide reports are for roles that see every lead. Every query is scoped by organisation; archived leads
 // are excluded (public.leads is the view of live leads).
 import { createServiceClient } from '@/lib/supabase/server'
+import type { ReportRange } from '@/lib/reports/range'
 import { buildCatalogue, type Catalogue, type RBooking, type RLead, type RVisit } from '@/lib/reports/catalogue'
 
-export const CATALOGUE_PERIODS = { '7d': 7, '30d': 30, '90d': 90, '365d': 365 } as const
-export type CataloguePeriod = keyof typeof CATALOGUE_PERIODS
 const MAX_LEADS = 50_000
 const CHUNK = 500
 
-export async function getCatalogue(orgId: string, period: CataloguePeriod, now = new Date()): Promise<Catalogue & { capped: boolean; from: string; to: string }> {
+/** The leads created in the range (All time: since the workspace's first lead) and what happened to them. */
+export async function getCatalogue(orgId: string, range: ReportRange): Promise<Catalogue & { capped: boolean; from: string; to: string }> {
   const db = createServiceClient()
-  const from = new Date(now.getTime() - CATALOGUE_PERIODS[period] * 86_400_000)
+  const now = range.to
   const leads: RLead[] = []
   for (let offset = 0; offset < MAX_LEADS; offset += 1000) {
-    const { data } = await db.from('leads').select('id, source, status, assigned_to, created_at, first_action_at')
-      .eq('org_id', orgId).gte('created_at', from.toISOString()).lte('created_at', now.toISOString())
-      .order('created_at').range(offset, offset + 999)
+    let q = db.from('leads').select('id, source, status, assigned_to, created_at, first_action_at')
+      .eq('org_id', orgId).lte('created_at', now.toISOString())
+    if (range.from) q = q.gte('created_at', range.from.toISOString())
+    const { data } = await q.order('created_at').range(offset, offset + 999)
     leads.push(...((data ?? []) as RLead[]))
     if (!data || data.length < 1000) break
   }
@@ -30,6 +31,9 @@ export async function getCatalogue(orgId: string, period: CataloguePeriod, now =
     ])
     visits.push(...((v ?? []) as RVisit[])); bookings.push(...((b ?? []) as RBooking[]))
   }
+  // All time: the daily series shows the latest 400 days at most (the totals cover everything).
+  const first = leads[0] ? new Date(leads[0].created_at) : now
+  const from = range.from ?? new Date(Math.max(first.getTime(), now.getTime() - 399 * 86_400_000))
   return { ...buildCatalogue(leads, visits, bookings, { from, to: now }), capped: leads.length >= MAX_LEADS, from: from.toISOString(), to: now.toISOString() }
 }
 

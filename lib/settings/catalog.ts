@@ -43,6 +43,7 @@ export const SETTINGS: SettingsGroup[] = [
       { key: 'billing', label: 'Plan & billing', description: 'Your plan, seats, invoices and payments.', path: '/billing', audience: 'admins', keywords: ['invoice', 'subscription', 'seats', 'payment', 'gst'] },
       { key: 'report-settings', label: 'Report settings', description: 'When your financial year and week start, for report periods.', path: '/settings/reports', audience: 'admins', keywords: ['financial year', 'fiscal year', 'fy', 'quarter', 'week', 'april', 'reports'] },
       { key: 'archive', label: 'Archive', description: 'Deleted leads, kept for 30 days — restore anything deleted by mistake.', path: '/settings/archive', audience: 'admins', keywords: ['deleted', 'restore', 'undo', 'recycle bin', 'trash'] },
+      { key: 'export', label: 'Data export', description: 'Download a complete backup of the workspace (owner only).', path: '/settings/export', audience: 'admins', keywords: ['export', 'backup', 'download', 'data', 'zip', 'csv', 'json', 'take my data', 'portability'] },
       { key: 'audit', label: 'Audit log', description: 'Who changed what in the workspace.', path: '/audit-log', audience: 'admins', keywords: ['history', 'activity', 'log'] },
       { key: 'support', label: 'Support access', description: 'Let RE support look at your workspace for a limited time.', path: '/support-access', audience: 'admins', keywords: ['help', 'grant', 'support'] },
     ],
