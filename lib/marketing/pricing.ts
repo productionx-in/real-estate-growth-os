@@ -22,8 +22,10 @@ export interface PlanFeature {
 }
 
 export interface PublicPlan {
-  id: 'leads' | 'agencies' | 'enterprise'
+  id: 'pilot' | 'growth' | 'pro' | 'archive' | 'agencies'
   name: string
+  /** Projects and seats the tier is sized for, e.g. "2 projects · 15 seats". */
+  limits: string | null
   audience: string
   monthlyInr: number | null
   annualInr: number | null
@@ -36,72 +38,120 @@ export interface PublicPlan {
   cta: string
 }
 
+/**
+ * Developer tiers (revision brief P2.9): a hybrid base plus a project band. No amounts until the founder approves
+ * them — every tier is "talk to us" (monthlyInr null). Agencies keep their own plan (AGENCY_PLAN), shown apart.
+ */
 export const PUBLIC_PLANS: PublicPlan[] = [
   {
-    id: 'agencies',
-    name: 'RE for Agencies',
-    audience: 'Channel-partner agencies and brokerages',
-    monthlyInr: 4999,
-    annualInr: 49990,
-    includedUsers: 5,
-    extraUserInr: 600,
+    id: 'pilot',
+    name: '90-Day Paid Pilot',
+    limits: '1 project · your sales team',
+    audience: 'Prove it on one live project before you commit',
+    monthlyInr: null, annualInr: null, includedUsers: null, extraUserInr: null,
     requestPlanCode: 'starter',
-    companyType: 'channel_partner',
+    companyType: 'developer',
     highlight: false,
     features: [
-      { text: 'Every lead source in one inbox' },
-      { text: 'Instant assignment with in-app alerts' },
-      { text: 'Follow-up reminders' },
-      { text: 'Register buyers with partner developers' },
-      { text: 'Your own independent workspace — your leads stay yours' },
+      { text: 'Set up with you: inventory, lead sources, routing and training' },
+      { text: 'A success target agreed up front' },
+      { text: 'Everything in Growth for one project' },
+      { text: 'Moves straight into Growth or Pro, with all your data' },
     ],
     cta: 'Talk to us',
   },
   {
-    id: 'leads',
-    name: 'RE Leads',
-    audience: 'Developers running Meta, Google and portal campaigns',
-    monthlyInr: 12000,
-    annualInr: 120000,
-    includedUsers: 10,
-    extraUserInr: 900,
+    id: 'growth',
+    name: 'Growth',
+    limits: '2 projects · 15 seats',
+    audience: 'Developers selling one or two live projects',
+    monthlyInr: null, annualInr: null, includedUsers: null, extraUserInr: null,
     requestPlanCode: 'growth',
     companyType: 'developer',
     highlight: true,
     features: [
-      { text: 'Website forms, walk-ins, CSV import and API; Meta, Google, WhatsApp and portals when connected' },
-      { text: 'Rule-based routing by project, source and campaign' },
-      { text: 'Fair rotation with lead share, daily limits and on-duty' },
-      { text: 'Returning buyers go back to the same salesperson' },
-      { text: 'Instant assignment alerts' },
-      { text: 'Manager view: who got each lead, and why' },
-      { text: 'CSV import and guided setup' },
-      { text: 'Follow-up reminders and escalation when a lead is not contacted in time' },
-      { text: 'Speed-to-lead report' },
-      { text: 'Share projects with partner agencies and review their buyer registrations' },
+      { text: 'Live plot and flat inventory with holds and bookings' },
+      { text: '1-tap calling desk with callbacks and the last notes on screen' },
+      { text: 'Cost sheets with PLC, loaded from live units' },
+      { text: 'Zero-login channel-partner links with timestamped receipts' },
+      { text: 'Routing, fair rotation, follow-up reminders and escalation' },
+      { text: 'Website forms, CSV and API; Meta and Google lead forms when connected' },
+      { text: 'Reports with date ranges and MIS export' },
     ],
     cta: 'Book a demo',
   },
   {
-    id: 'enterprise',
-    name: 'Enterprise',
-    audience: '100+ salespeople, several cities',
-    monthlyInr: null,
-    annualInr: null,
-    includedUsers: null,
-    extraUserInr: null,
+    id: 'pro',
+    name: 'Pro Multi-Project',
+    limits: '4 projects · 25 seats',
+    audience: 'Developers running several projects and teams',
+    monthlyInr: null, annualInr: null, includedUsers: null, extraUserInr: null,
     requestPlanCode: 'enterprise',
     companyType: 'developer',
     highlight: false,
     features: [
-      { text: 'Everything in RE Leads' },
-      { text: 'Multiple business units and cities' },
-      { text: 'API access and data export' },
-      { text: 'Named success manager' },
+      { text: 'Everything in Growth' },
+      { text: 'Teams with their own leaders and projects' },
+      { text: 'Share projects with partner agencies and review their registrations' },
+      { text: 'Performance, leaderboards and rewards' },
+      { text: 'Interactive plot maps linked to inventory (per project)' },
     ],
-    cta: 'Contact sales',
+    cta: 'Talk to us',
+  },
+  {
+    id: 'archive',
+    name: 'Archive Hold',
+    limits: 'Between launches',
+    audience: 'Projects sold out, next launch not yet live',
+    monthlyInr: null, annualInr: null, includedUsers: null, extraUserInr: null,
+    requestPlanCode: 'starter',
+    companyType: 'developer',
+    highlight: false,
+    features: [
+      { text: 'Every lead, booking and document kept, read-only' },
+      { text: 'Full workspace export at any time' },
+      { text: 'Switch back to Growth or Pro when the next project launches' },
+    ],
+    cta: 'Talk to us',
   },
 ]
+
+/** Channel-partner agencies: their own workspace and plan, shown below the developer tiers. */
+export const AGENCY_PLAN: PublicPlan = {
+  id: 'agencies',
+  name: 'RE for Agencies',
+  limits: null,
+  audience: 'Channel-partner agencies and brokerages',
+  monthlyInr: null, annualInr: null, includedUsers: null, extraUserInr: null,
+  requestPlanCode: 'starter',
+  companyType: 'channel_partner',
+  highlight: false,
+  features: [
+    { text: 'Every lead source in one inbox' },
+    { text: 'Follow-up reminders' },
+    { text: 'Register buyers with partner developers' },
+    { text: 'Your own independent workspace — your leads stay yours' },
+  ],
+  cta: 'Talk to us',
+}
+
+/** Every package a prospect can ask about (demo form, Rio). */
+export const REQUEST_PLANS: PublicPlan[] = [...PUBLIC_PLANS, AGENCY_PLAN]
+
+/** Trust commitments shown on /pricing (founder's wording, revision brief P2.9). */
+export const TRUST_BADGES = [
+  { title: '0% markup pass-through', body: 'Meta’s WhatsApp message charges, and telephony where you use it, are passed through at cost. Nothing is added on top.' },
+  { title: 'Permanent 1-click full data export', body: 'The workspace owner can download every record as CSV and JSON at any time, on every plan.' },
+  { title: 'Your data, separated in the database', body: 'Each company’s data is isolated by row-level security, not just hidden in the app.' },
+] as const
+
+/**
+ * The draft reference price behind the ROI calculator (docs/product-strategy/BUSINESS_MODEL.md). Never shown while
+ * prices are unpublished; replace with the approved Growth figures when they are published.
+ */
+export const ROI_REFERENCE_PLAN: PublicPlan = {
+  ...PUBLIC_PLANS[1], monthlyInr: 12000, annualInr: 120000, includedUsers: 10, extraUserInr: 900,
+}
 
 export const ONBOARDING_FEE_INR = 25000
 
@@ -145,7 +195,7 @@ const clamp = (v: number, lo: number, hi: number) => (Number.isFinite(v) ? Math.
  * Illustrative only: values recovered ad spend (cost per lead × leads rescued), not revenue.
  * Never claims closed sales — the site states this next to the calculator.
  */
-export function estimateRoi(input: RoiInput, plan: PublicPlan = PUBLIC_PLANS.find((p) => p.id === 'leads')!): RoiResult {
+export function estimateRoi(input: RoiInput, plan: PublicPlan = ROI_REFERENCE_PLAN): RoiResult {
   const spend = clamp(input.monthlySpendInr, 0, 1e9)
   const leads = clamp(input.monthlyLeads, 0, 1e7)
   const leak = clamp(input.leakagePct, 0, 100) / 100

@@ -3,7 +3,7 @@ import Link from 'next/link'
 import type { Metadata } from 'next'
 import { CalendarCheck, FileBarChart, PlayCircle } from 'lucide-react'
 import { PRODUCT_NAME } from '@/lib/brand'
-import { PUBLIC_PLANS, type PublicPlan } from '@/lib/marketing/pricing'
+import { REQUEST_PLANS, type PublicPlan } from '@/lib/marketing/pricing'
 import { MarketingShell } from '@/components/marketing/MarketingShell'
 import { DemoRequestForm } from '@/components/marketing/DemoRequestForm'
 import { INTERESTS, type InterestId } from '@/lib/marketing/interests'
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 const EXPECT = [
   { icon: PlayCircle, title: '20-minute walkthrough', body: 'A lead arriving from Meta, routed by your rules, and on a salesperson’s screen in seconds.' },
   { icon: FileBarChart, title: 'Free lead-leakage audit', body: 'Run it yourself in a minute — or share last month’s export and we walk you through it on the call.', href: '/leakage-audit', cta: 'Run the free audit' },
-  { icon: CalendarCheck, title: 'A pilot plan, if it fits', body: 'A 30-day pilot with a target agreed up front. No long contract to start.' },
+  { icon: CalendarCheck, title: 'A pilot plan, if it fits', body: 'A 90-day paid pilot on one project, with a target agreed up front. No long contract to start.' },
 ]
 
 export const dynamic = 'force-dynamic'
@@ -33,7 +33,7 @@ export default async function DemoPage({ searchParams }: { searchParams: Promise
   const { plan, interest: rawInterest } = await searchParams
   const interest: InterestId = INTERESTS.some((i) => i.id === rawInterest) ? (rawInterest as InterestId) : 'demo'
   const h = HEADINGS[interest]
-  const initialPlan: PublicPlan['id'] = PUBLIC_PLANS.some((p) => p.id === plan) ? (plan as PublicPlan['id']) : 'leads'
+  const initialPlan: PublicPlan['id'] = REQUEST_PLANS.some((p) => p.id === plan) ? (plan as PublicPlan['id']) : 'growth'
 
   return (
     <MarketingShell>
