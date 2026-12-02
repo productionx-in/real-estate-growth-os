@@ -71,7 +71,7 @@ async function main() {
     await test('partner code: agency owners/admins only; stable; developers have none', async () => {
       refused(await P.ensurePartnerCode(agency, agMgr.id), 403)
       code = ok(await P.ensurePartnerCode(agency, agAdmin.id))
-      assert.match(code, /^RGP-[2-9A-HJKMNP-Z]{10}$/)
+      assert.match(code, /^RE-[2-9A-HJKMNP-Z]{10}$/)
       assert.equal(ok(await P.ensurePartnerCode(agency, agAdmin.id)), code, 'same code on repeat')
       refused(await P.ensurePartnerCode(agency, devAdmin.id), 403, undefined, 'a member of another organisation')
       refused(await P.ensurePartnerCode(dev, devAdmin.id), 409, /only agencies/i)
@@ -81,7 +81,7 @@ async function main() {
     await test('request: developer owners/admins only; an unknown code reveals nothing; no duplicate open partnership', async () => {
       refused(await P.requestPartnership(dev, devMgr.id, code), 403)
       refused(await P.requestPartnership(agency, agAdmin.id, code2), 409, /only developers/i)
-      refused(await P.requestPartnership(dev, devAdmin.id, 'RGP-ZZZZZZZZZZ'), 404, /no agency with that partner code/i)
+      refused(await P.requestPartnership(dev, devAdmin.id, 'RE-ZZZZZZZZZZ'), 404, /no agency with that partner code/i)
       p1 = ok(await P.requestPartnership(dev, devAdmin.id, code))
       refused(await P.requestPartnership(dev, devAdmin.id, code), 409, /already have a partnership/i)
       assert.equal(await audits(dev, 'partner.requested'), 1)

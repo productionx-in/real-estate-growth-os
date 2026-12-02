@@ -283,6 +283,8 @@ export async function seedWorkspaceDemoData(orgId: string, profileId?: string) {
         notes: lead.notes,
       })
     }
+    // Units seeded as Booked / On Hold get their booking and hold records, so every count agrees (20260120).
+    await service.rpc('reconcile_unit_records' as never, { p_org: orgId } as never)
   } catch (err) {
     console.error('Warning: Failed to seed demo data (ignoring to allow org creation):', err)
   }

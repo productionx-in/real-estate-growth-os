@@ -86,7 +86,12 @@ export interface Booking {
   org_id: string
   project_id: string
   inventory_id: string
-  lead_id: string
+  /** Null only for a booking reconciled from inventory status without a known buyer (source 'reconciled'). */
+  lead_id: string | null
+  /** 'app' | 'partner' | 'reconciled' (20260120). */
+  source?: string
+  approved_by?: string | null
+  token_reference?: string | null
   blocking_id: string | null
   channel_partner_id: string | null
   booking_number: string
@@ -163,3 +168,6 @@ export interface Deal {
   lead?: { id?: string; name: string; phone?: string; email?: string } | null
   project?: { id?: string; name: string } | null
 }
+
+/** A unit on hold now, with its buyer and expiry (unit_holds, 20260120). */
+export interface ActiveHold { id: string; unitNumber: string; projectName: string; leadId: string | null; leadName: string | null; expiresAt: string | null; source: string }

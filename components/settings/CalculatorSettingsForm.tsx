@@ -5,8 +5,17 @@ import { useRouter } from 'next/navigation'
 import { Plus, X } from 'lucide-react'
 import { Alert, Button, Field, Input, Select } from '@/components/ui'
 import { CALC_LIMITS, type CalculatorSettings } from '@/lib/calculators/settings'
+import { DEFAULT_PLC, type PlcRules } from '@/lib/calculators/plc'
 
-const NUMBERS: { key: keyof Omit<CalculatorSettings, 'charges'>; label: string; hint: string; step: string }[] = [
+const PLC_FIELDS: { key: keyof PlcRules; label: string; hint: string }[] = [
+  { key: 'cornerPerArea', label: 'Corner PLC (₹ per sq ft / sq yd)', hint: 'Units marked as corner.' },
+  { key: 'eastFacingPerArea', label: 'East-facing PLC', hint: 'East, North-East and South-East.' },
+  { key: 'northFacingPerArea', label: 'North-facing PLC', hint: 'North, North-East and North-West.' },
+  { key: 'floorRisePerFloorPerArea', label: 'Floor rise per floor', hint: 'Added for each floor from the floor below.' },
+  { key: 'floorRiseFrom', label: 'Floor rise starts from floor', hint: 'e.g. 2: floors 2 and up carry floor rise.' },
+]
+
+const NUMBERS: { key: keyof Omit<CalculatorSettings, 'charges' | 'plc'>; label: string; hint: string; step: string }[] = [
   { key: 'loanRatePct', label: 'Home-loan interest rate (% a year)', hint: 'A typical rate from the banks you work with.', step: '0.05' },
   { key: 'tenureYears', label: 'Loan tenure (years)', hint: '1–35.', step: '1' },
   { key: 'downPaymentPct', label: 'Down payment (%)', hint: 'Usually 10–25%.', step: '1' },
@@ -56,6 +65,17 @@ export function CalculatorSettingsForm({ orgId, initial }: { orgId: string; init
         {value.charges.length < CALC_LIMITS.charges && (
           <Button type="button" variant="secondary" size="sm" onClick={() => setValue({ ...value, charges: [...value.charges, { label: 'New charge', kind: 'fixed', amount: 0 }] })}><Plus className="size-4" aria-hidden="true" /> Add a charge</Button>
         )}
+      </fieldset>
+      <fieldset className="space-y-2">
+        <legend className="text-[13px] font-semibold text-foreground">Preferential location charges (PLC)</legend>
+        <p className="text-[12px] text-muted">Added per unit when a quote is shared from inventory, using each unit’s corner flag, facing and floor. ₹ per area unit; leave 0 to skip.</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {PLC_FIELDS.map((f) => (
+            <Field key={f.key} label={f.label} hint={f.hint}>
+              <Input type="number" inputMode="decimal" min={0} value={value.plc?.[f.key] ?? 0} onChange={(e) => setValue({ ...value, plc: { ...DEFAULT_PLC, ...value.plc, [f.key]: Number(e.target.value) || 0 } })} />
+            </Field>
+          ))}
+        </div>
       </fieldset>
       {message && <Alert tone={message.tone}>{message.text}</Alert>}
       <Button type="submit" loading={busy}>Save calculator settings</Button>

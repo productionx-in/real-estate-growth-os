@@ -2,6 +2,7 @@
 // Data Access Layer for Stage 5: Sales & Channel Partner Operations.
 // Strictly tenant-isolated via org_id.
 
+import type { ActiveHold } from '@/lib/sales/types'
 import { createServiceClient } from '@/lib/supabase/server'
 import type {
   SiteVisit,
@@ -317,72 +318,42 @@ export async function createBooking(params: {
   bookingAmountReceived: number
   paymentPlan?: 'construction_linked' | 'time_linked' | 'down_payment' | 'custom'
   remarks?: string | null
+  /** The member making the booking (profiles.id); recorded as the approver. */
+  actorProfileId?: string
+  /** UTR / cheque / receipt number for the token received. */
+  tokenReference?: string | null
+  source?: 'app' | 'partner'
 }): Promise<{ success: boolean; data?: Booking; error?: string }> {
   const service = createServiceClient()
 
   try {
-    // 1. Verify unit status
-    const { data: unit, error: unitErr } = await service
-      .from('inventory_items')
-      .select('id, status, super_built_up_area')
-      .eq('id', params.inventoryId)
-      .eq('org_id', params.orgId)
-      .single()
-
-    if (unitErr || !unit) {
-      return { success: false, error: 'Inventory unit not found or access denied' }
+    // 1–4. One transaction (book_unit_atomic, 20260120): lock the unit, create the booking (buyer, token, approver),
+    // mark the unit Booked, convert any hold or blocking on it, and move the lead to Booked.
+    const { data: profile } = params.actorProfileId
+      ? { data: { id: params.actorProfileId } }
+      : { data: null }
+    if (!profile) return { success: false, error: 'Who is booking is required' }
+    const { data: rpcData, error: rpcErr } = await service.rpc('book_unit_atomic' as never, {
+      p_inventory_id: params.inventoryId,
+      p_lead_id: params.leadId,
+      p_actor: profile.id,
+      p_base_price: params.basePrice,
+      p_additional: params.additionalCharges || 0,
+      p_token_amount: params.bookingAmountReceived,
+      p_token_reference: params.tokenReference ?? null,
+      p_payment_plan: params.paymentPlan || 'construction_linked',
+      p_remarks: params.remarks || null,
+      p_channel_partner_id: params.channelPartnerId || null,
+      p_source: params.source ?? 'app',
+    } as never)
+    if (rpcErr) {
+      const raced = rpcErr.code === '23505'
+      const msg = raced ? 'This unit was just booked by someone else. Refresh to see the booking.' : rpcErr.message.replace(/^book: /, '')
+      return { success: false, error: msg.charAt(0).toUpperCase() + msg.slice(1) }
     }
-
-    // Unit must be either 'available' or 'blocked' (if converting from a blocking)
-    if (unit.status !== 'available' && unit.status !== 'blocked') {
-      return {
-        success: false,
-        error: `Cannot book unit. Current unit status is ${unit.status}`,
-      }
-    }
-
-    const bookingNumber = generateBookingNumber()
-    const additional = params.additionalCharges || 0
-    const totalAmount = params.basePrice + additional
-
-    // 2. Insert Booking
-    const { data: booking, error: bookErr } = await service
-      .from('bookings')
-      .insert({
-        org_id: params.orgId,
-        project_id: params.projectId,
-        inventory_id: params.inventoryId,
-        lead_id: params.leadId,
-        blocking_id: params.blockingId || null,
-        channel_partner_id: params.channelPartnerId || null,
-        booking_number: bookingNumber,
-        status: 'confirmed',
-        base_price: params.basePrice,
-        additional_charges: additional,
-        total_amount: totalAmount,
-        booking_amount_received: params.bookingAmountReceived,
-        payment_plan: params.paymentPlan || 'construction_linked',
-        remarks: params.remarks || null,
-      })
-      .select('*')
-      .single()
-
-    if (bookErr) return { success: false, error: bookErr.message }
-
-    // 3. Mark unit status as 'booked'
-    await service
-      .from('inventory_items')
-      .update({ status: 'booked', updated_at: new Date().toISOString() })
-      .eq('id', params.inventoryId)
-      .eq('org_id', params.orgId)
-
-    // 4. If converted from blocking, update blocking status
-    if (params.blockingId) {
-      await service
-        .from('inventory_blockings')
-        .update({ status: 'converted_to_booking', updated_at: new Date().toISOString() })
-        .eq('id', params.blockingId)
-    }
+    const booking = rpcData as unknown as Booking
+    if (!booking || booking.org_id !== params.orgId) return { success: false, error: 'Inventory unit not found or access denied' }
+    const totalAmount = Number(booking.total_amount)
 
     // 5. If channel partner attached, generate commission record
     if (params.channelPartnerId) {
@@ -585,4 +556,17 @@ export async function getDeals(
 
   const { data } = await query.order('created_at', { ascending: false })
   return (data || []) as unknown as Deal[]
+}
+
+
+/** Units on hold right now, each with its buyer and expiry (unit_holds, 20260120). */
+export async function getActiveHolds(orgId: string): Promise<ActiveHold[]> {
+  const service = createServiceClient() as unknown as { from: (t: string) => any } // eslint-disable-line @typescript-eslint/no-explicit-any
+  const { data } = await service.from('unit_holds')
+    .select('id, lead_id, expires_at, source, unit:inventory_items(unit_number, project:projects(name)), lead:leads_all(name)')
+    .eq('org_id', orgId).eq('status', 'active').order('expires_at', { ascending: true }).limit(500)
+  type Row = { id: string; lead_id: string | null; expires_at: string | null; source: string; unit: { unit_number: string; project: { name: string } | null } | null; lead: { name: string } | null }
+  return ((data ?? []) as Row[]).map((h) => ({
+    id: h.id, unitNumber: h.unit?.unit_number ?? '—', projectName: h.unit?.project?.name ?? '', leadId: h.lead_id, leadName: h.lead?.name ?? null, expiresAt: h.expires_at, source: h.source,
+  }))
 }

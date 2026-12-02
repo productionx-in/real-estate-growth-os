@@ -17,6 +17,7 @@ import { getModules, MODULES } from '@/lib/auth/entitlements'
 import { ModuleGate } from '@/components/layout/ModuleGate'
 import { DemoBanner } from '@/components/layout/DemoBanner'
 import { PushAlertsPrompt } from '@/components/notifications/PushAlertsPrompt'
+import { NavProgress } from '@/components/layout/NavProgress'
 import { getWorkspaceSettings } from '@/lib/dal/workspace-settings'
 import { hiddenByWorkspace } from '@/lib/settings/visibility'
 import { WorkspacePrefsProvider } from '@/components/settings/WorkspacePrefs'
@@ -58,6 +59,7 @@ export default async function OrgLayout({ children, params }: OrgLayoutProps) {
 
   return (
     <div className="flex h-dvh overflow-hidden bg-[var(--background)]">
+      <NavProgress />
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-[13px] focus:font-medium focus:shadow-md">
         Skip to content
       </a>
@@ -87,9 +89,11 @@ export default async function OrgLayout({ children, params }: OrgLayoutProps) {
         {liveSupport?.expires_at && (
           <SupportAccessBanner orgSlug={workspace.org.slug} until={liveSupport.expires_at} emergency={liveSupport.emergency} canManage={workspace.isAdmin} />
         )}
-        <PushAlertsPrompt />
         {/* On phones, leave room for the tab bar (and the home indicator) below the content. */}
-        <main id="main" className="min-w-0 flex-1 overflow-x-clip overflow-y-auto pb-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom))] md:pb-0">
+        {/* Bottom clearance so the last buttons on any page can scroll clear of Rio’s launcher (and the phone bottom bar). */}
+        <main id="main" className="min-w-0 flex-1 overflow-x-clip overflow-y-auto pb-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom)+5rem)] md:pb-24">
+          {/* In the page flow (scrolls away with the content) rather than pinned above it, so it never covers the page. */}
+          <PushAlertsPrompt />
           <WorkspacePrefsProvider value={{ areaUnitBuilt: inv.areaUnitBuilt, areaUnitLand: inv.areaUnitLand, canDeleteInventory: workspace.isAdmin, statusLabels: inv.statusLabels, ownerSells: sales.ownerSells, teamsEnabled: sales.teamsEnabled }}><ModuleGate disabled={disabledModules} hidden={hiddenModules} canShow={workspace.isAdmin} orgSlug={workspace.org.slug} labels={{ ...MODULES }}>{children}</ModuleGate></WorkspacePrefsProvider>
         </main>
       </div>

@@ -2,6 +2,7 @@
 // 20260111). Owners and admins set the bank rate, tax rates and the extra charges their projects add; salespeople
 // start every calculation from these and can still change any number for a buyer. Pure; shared by form, API and tests.
 import type { Charge } from '@/lib/calculators/finance'
+import { DEFAULT_PLC, type PlcRules } from '@/lib/calculators/plc'
 
 export interface CalculatorSettings {
   loanRatePct: number
@@ -14,6 +15,8 @@ export interface CalculatorSettings {
   registrationPct: number
   /** Extra charges on the cost sheet: a fixed amount, or an amount per sq ft. */
   charges: Charge[]
+  /** Preferential location charges applied per unit in quotes (lib/calculators/plc.ts). */
+  plc: PlcRules
 }
 
 export const DEFAULT_CALCULATORS: CalculatorSettings = {
@@ -24,6 +27,7 @@ export const DEFAULT_CALCULATORS: CalculatorSettings = {
     { label: 'Club membership', kind: 'fixed', amount: 0 },
     { label: 'Floor rise / PLC', kind: 'per_area', amount: 0 },
   ],
+  plc: DEFAULT_PLC,
 }
 
 export const CALC_LIMITS = { charges: 12, label: 40 } as const
@@ -47,6 +51,7 @@ export function normaliseCalculators(o: Record<string, unknown>): { value: Calcu
     stampDutyPct: pick('stampDutyPct', 0, 15, 'Stamp duty'),
     registrationPct: pick('registrationPct', 0, 10, 'Registration'),
     charges: [],
+    plc: { ...DEFAULT_PLC },
   }
   const list = Array.isArray(o.charges) ? o.charges : []
   if (list.length > CALC_LIMITS.charges) errors.charges = `Up to ${CALC_LIMITS.charges} charges.`
@@ -58,6 +63,20 @@ export function normaliseCalculators(o: Record<string, unknown>): { value: Calcu
     if (!label) continue
     if (!Number.isFinite(amount) || amount < 0 || amount > 1e10) { errors.charges = `Enter a valid amount for “${label}”.`; continue }
     value.charges.push({ label, kind: r.kind === 'per_area' ? 'per_area' : 'fixed', amount })
+  }
+  const p = (o.plc && typeof o.plc === 'object' && !Array.isArray(o.plc) ? o.plc : {}) as Record<string, unknown>
+  const plcNum = (key: keyof PlcRules, max: number, label: string) => {
+    if (p[key] === undefined || p[key] === '') return DEFAULT_PLC[key]
+    const n = num(p[key])
+    if (!Number.isFinite(n) || n < 0 || n > max) { errors[`plc.${key}`] = `${label} must be between 0 and ${max.toLocaleString('en-IN')}.`; return DEFAULT_PLC[key] }
+    return Math.round(n * 100) / 100
+  }
+  value.plc = {
+    cornerPerArea: plcNum('cornerPerArea', 1e6, 'Corner PLC'),
+    eastFacingPerArea: plcNum('eastFacingPerArea', 1e6, 'East-facing PLC'),
+    northFacingPerArea: plcNum('northFacingPerArea', 1e6, 'North-facing PLC'),
+    floorRisePerFloorPerArea: plcNum('floorRisePerFloorPerArea', 1e5, 'Floor rise'),
+    floorRiseFrom: Math.round(plcNum('floorRiseFrom', 200, 'Floor rise starts from')),
   }
   return { value, errors }
 }

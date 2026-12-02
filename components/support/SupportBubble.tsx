@@ -6,9 +6,9 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { CalendarCheck, LifeBuoy, Mail, MessageCircle, SendHorizontal, ThumbsDown, ThumbsUp, X } from 'lucide-react'
+import { CalendarCheck, LifeBuoy, Mail, MessageCircle, Phone, SendHorizontal, ThumbsDown, ThumbsUp, X } from 'lucide-react'
 import { Parrot } from '@/components/support/Parrot'
-import { supportEmail, whatsAppLink } from '@/lib/support/contact'
+import { supportEmail, supportPhone, whatsAppLink } from '@/lib/support/contact'
 import { answer, answerChip, suggestions, type GuideContext, type GuideLink } from '@/lib/support/guide'
 import { cn } from '@/lib/utils/cn'
 import { readRioOpacity, RIO_OPACITY_EVENT } from '@/lib/support/rio-prefs'
@@ -73,7 +73,7 @@ export function SupportBubble({ context, orgSlug, orgName }: Props) {
   React.useEffect(() => {
     if (!open) return
     inputRef.current?.focus()
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); buttonRef.current?.focus() } }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); setTimeout(() => buttonRef.current?.focus(), 0) } }
     const onDown = (e: MouseEvent) => { if (!panelRef.current?.contains(e.target as Node) && !buttonRef.current?.contains(e.target as Node)) setOpen(false) }
     window.addEventListener('keydown', onKey); window.addEventListener('mousedown', onDown)
     return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('mousedown', onDown) }
@@ -118,16 +118,20 @@ export function SupportBubble({ context, orgSlug, orgName }: Props) {
   }
 
   const wa = whatsAppLink(context === 'workspace'
-    ? `Hi RE support, I need help with our workspace "${orgName ?? ''}".`
-    : 'Hi RE, I would like to know more about RE for my real estate business.')
+    ? `Hi Production X, I'd like to talk to a specialist about our workspace "${orgName ?? ''}".`
+    : 'Hi Production X, I would like to talk to your real estate expert about RE for my business.')
   const email = supportEmail()
+  const phone = supportPhone()
   const chips = suggestions(context, pathname)
 
+  // A person when it matters: website visitors get a Production X real-estate expert (WhatsApp) or a 15-minute
+  // walkthrough; customers get a specialist (WhatsApp or a call) alongside a support case for technical problems.
   const handoff = (
     <div className="flex flex-wrap gap-2">
-      {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-chat-action px-3.5 text-[13px] font-medium text-chat-action-foreground hover:bg-chat-action-hover"><MessageCircle className="size-4" aria-hidden="true" />WhatsApp us</a>}
+      {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-chat-action px-3.5 text-[13px] font-medium text-chat-action-foreground hover:bg-chat-action-hover"><MessageCircle className="size-4" aria-hidden="true" />{context === 'workspace' ? 'Talk to a Production X specialist' : 'Chat with our real estate expert'}</a>}
+      {phone && context === 'workspace' && <a href={`tel:+${phone}`} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-default bg-surface px-3.5 text-[13px] font-medium hover:bg-surface-hover"><Phone className="size-4" aria-hidden="true" />Call a specialist</a>}
       {context === 'workspace' && orgSlug && <Link href={`/${orgSlug}/help`} onClick={() => setOpen(false)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-brand px-3.5 text-[13px] font-medium text-brand-foreground hover:bg-brand-hover"><LifeBuoy className="size-4" aria-hidden="true" />Open a support case</Link>}
-      {context !== 'workspace' && <Link href="/demo" onClick={() => setOpen(false)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-brand px-3.5 text-[13px] font-medium text-brand-foreground hover:bg-brand-hover"><CalendarCheck className="size-4" aria-hidden="true" />Book a demo</Link>}
+      {context !== 'workspace' && <Link href="/demo" onClick={() => setOpen(false)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-brand px-3.5 text-[13px] font-medium text-brand-foreground hover:bg-brand-hover"><CalendarCheck className="size-4" aria-hidden="true" />Book a 15-min walkthrough</Link>}
       {email && <a href={`mailto:${email}`} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-default bg-surface px-3.5 text-[13px] font-medium hover:bg-surface-hover"><Mail className="size-4" aria-hidden="true" />E-mail</a>}
     </div>
   )
@@ -140,7 +144,7 @@ export function SupportBubble({ context, orgSlug, orgName }: Props) {
       context === 'workspace' ? 'bottom-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom)+12px)] md:bottom-6' : 'bottom-4 md:bottom-6')}>
       {open && (
         <div ref={panelRef} role="dialog" aria-label="Rio, RE guide"
-          className="flex h-[min(560px,calc(100dvh-7rem))] w-[min(370px,calc(100vw-2rem))] flex-col overflow-hidden rounded-3xl border border-default bg-surface text-foreground shadow-lg">
+          className="flex h-[min(680px,calc(100dvh-2rem-env(safe-area-inset-bottom)))] w-[min(420px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-3xl border border-default bg-surface text-foreground shadow-lg">
           {/* header */}
           <div className="flex items-center gap-3 bg-chat-action px-4 py-3 text-chat-action-foreground">
             <span className="grid size-11 shrink-0 place-items-center rounded-full bg-surface"><Parrot className="size-9" animated /></span>
@@ -148,13 +152,13 @@ export function SupportBubble({ context, orgSlug, orgName }: Props) {
               <p className="text-[15px] font-semibold leading-tight">Rio</p>
               <p className="flex items-center gap-1.5 text-[12px] opacity-90"><span className="size-2 rounded-full bg-[var(--parrot-body)]" aria-hidden="true" />RE guide · answers instantly</p>
             </div>
-            <button type="button" aria-label="Close" onClick={() => { setOpen(false); buttonRef.current?.focus() }} className="grid size-10 place-items-center rounded-full hover:bg-chat-action-hover">
+            <button type="button" aria-label="Close" onClick={() => { setOpen(false); setTimeout(() => buttonRef.current?.focus(), 0) }} className="grid size-10 place-items-center rounded-full hover:bg-chat-action-hover">
               <X className="size-5" aria-hidden="true" />
             </button>
           </div>
 
           {/* conversation */}
-          <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto bg-surface-muted px-3 py-4" aria-live="polite">
+          <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto overscroll-contain bg-surface-muted px-4 py-4" aria-live="polite">
             <Bubble from="rio">{HELLO[context]}</Bubble>
             {msgs.map((m, i) => (
               <div key={i} className="space-y-2">
@@ -177,7 +181,8 @@ export function SupportBubble({ context, orgSlug, orgName }: Props) {
               </div>
             ))}
             {typing && <Bubble from="rio"><span className="inline-flex gap-1 py-1" aria-label="Rio is typing"><Dot /><Dot d="150ms" /><Dot d="300ms" /></span></Bubble>}
-            {!typing && (
+            {/* Starter questions until the person asks their own; then the conversation gets the room. */}
+            {!typing && !msgs.some((m) => m.from === 'me') && (
               <div className="flex flex-wrap gap-2 pt-1">
                 {chips.map((c) => (
                   <button key={c} type="button" onClick={() => ask(c, true)} className="min-h-9 rounded-full border border-[var(--parrot-body-2)] bg-surface px-3.5 text-[13px] font-medium text-foreground hover:bg-surface-hover">{c}</button>
@@ -201,7 +206,7 @@ export function SupportBubble({ context, orgSlug, orgName }: Props) {
             {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-8 items-center font-medium text-foreground underline-offset-2 hover:underline">WhatsApp</a>}
             {context === 'workspace' && orgSlug
               ? <Link href={`/${orgSlug}/help`} onClick={() => setOpen(false)} className="inline-flex min-h-8 items-center font-medium text-foreground underline-offset-2 hover:underline">Support case</Link>
-              : <Link href="/demo" onClick={() => setOpen(false)} className="inline-flex min-h-8 items-center font-medium text-foreground underline-offset-2 hover:underline">Book a demo</Link>}
+              : <Link href="/demo" onClick={() => setOpen(false)} className="inline-flex min-h-8 items-center font-medium text-foreground underline-offset-2 hover:underline">15-min walkthrough</Link>}
           </p>
         </div>
       )}
@@ -217,12 +222,15 @@ export function SupportBubble({ context, orgSlug, orgName }: Props) {
         </div>
       )}
 
-      <button ref={buttonRef} type="button" onClick={() => { dismissGreeting(); setOpen((o) => !o) }}
-        aria-expanded={open} aria-haspopup="dialog" aria-label={open ? 'Close Rio' : 'Ask Rio, the RE guide'}
-        className="group relative grid size-16 place-items-center rounded-full bg-surface shadow-lg ring-1 ring-[var(--border)] transition-transform duration-200 hover:-translate-y-0.5 hover:scale-105">
-        <span className="rio-bob"><Parrot className="size-[52px]" animated /></span>
-        {!open && <span className="absolute right-1 top-1 size-3.5 rounded-full border-2 border-[var(--surface)] bg-[var(--parrot-body)]" aria-hidden="true" />}
-      </button>
+      {/* The launcher steps aside while the chat is open (the panel has its own close), so it never covers the panel. */}
+      {!open && (
+        <button ref={buttonRef} type="button" onClick={() => { dismissGreeting(); setOpen(true) }}
+          aria-expanded={false} aria-haspopup="dialog" aria-label="Ask Rio, the RE guide"
+          className="group relative grid size-14 place-items-center rounded-full bg-surface shadow-lg ring-1 ring-[var(--border)] transition-transform duration-200 hover:-translate-y-0.5 hover:scale-105 md:size-16">
+          <span className="rio-bob"><Parrot className="size-[44px] md:size-[52px]" animated /></span>
+          <span className="absolute right-1 top-1 size-3.5 rounded-full border-2 border-[var(--surface)] bg-[var(--parrot-body)]" aria-hidden="true" />
+        </button>
+      )}
     </div>
   )
 }

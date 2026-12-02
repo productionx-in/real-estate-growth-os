@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
     if (!auth.success) return auth.response
     { const gate = await requireModule(auth.context.orgId, 'partners'); if (gate) return gate }
     const code = normalizePartnerCode(input.data.code)
-    if (!code) return NextResponse.json({ error: 'That does not look like a partner code (RGP- and 10 letters or digits).' }, { status: 400 })
+    if (!code) return NextResponse.json({ error: 'That does not look like a partner code (RE- and 10 letters or digits).' }, { status: 400 })
     return respond(await requestPartnership(auth.context.orgId, auth.context.profile.id, code), 201)
   } catch (err) {
     return serverError('request partnership', err)

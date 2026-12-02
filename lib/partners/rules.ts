@@ -48,9 +48,10 @@ export function consentStatement(agency: string, developer: string, project: str
     + `to register the buyer for ${project}.`
 }
 
-/** "RGP-ABCD234567": what agencies hand out; tolerant of spaces and case when typed. */
+/** "RE-ABCD234567": what agencies hand out; tolerant of spaces and case when typed. Codes issued before 20260121 start
+ *  with the retired RGP- prefix and keep working — partners have already shared them. */
 export function normalizePartnerCode(raw: unknown): string | null {
   if (typeof raw !== 'string') return null
   const c = raw.toUpperCase().replace(/\s+/g, '')
-  return /^RGP-[2-9A-HJKMNP-Z]{10}$/.test(c) ? c : null
+  return /^(RE|RGP)-[2-9A-HJKMNP-Z]{10}$/.test(c) ? c : null
 }
