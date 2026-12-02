@@ -19,6 +19,7 @@ import { createServiceClient } from '@/lib/supabase/server'
 import { PlotMap } from '@/components/plots/PlotMap'
 import { AutoRefresh } from '@/components/plots/AutoRefresh'
 import { LayoutManager } from '@/components/plots/LayoutManager'
+import { SatelliteAlignment } from '@/components/plots/SatelliteAlignment'
 import { MapDocuments } from '@/components/plots/MapDocuments'
 import { listMapFiles } from '@/lib/dal/plot-map-documents'
 import { listReviews } from '@/lib/dal/plot-map-publishing'
@@ -40,7 +41,7 @@ export default async function ProjectMapPage({ params, searchParams }: {
   const { org, role, isManager, isAdmin } = await getVerifiedWorkspace(orgSlug)
   // Hold / Book and Quote from a plot: roles that can hold a unit (the status route checks each change, e.g. Booked needs a manager).
   const canAct = ['owner', 'admin', 'manager', 'team_lead', 'sales_exec'].includes(role ?? '')
-  const { data: project } = await createServiceClient().from('projects').select('id, name').eq('org_id', org.id).eq('id', projectId).maybeSingle()
+  const { data: project } = await createServiceClient().from('projects').select('id, name, latitude, longitude').eq('org_id', org.id).eq('id', projectId).maybeSingle()
   if (!project) notFound()
   const back = { href: `/${orgSlug}/projects/${projectId}`, label: project.name }
 
@@ -118,6 +119,10 @@ export default async function ProjectMapPage({ params, searchParams }: {
         )}
         {files && <MapDocuments orgId={org.id} orgSlug={orgSlug} projectId={projectId} layouts={all.map((l) => ({ id: l.id, name: l.name }))} documents={files.documents} versions={files.versions} canApprove={isAdmin} reviews={reviews} />}
         {isManager && <LayoutManager key={current?.id ?? 'new'} orgId={org.id} projectId={projectId} layout={current} />}
+        {isManager && current && live && (
+          <SatelliteAlignment key={`sat-${current.id}`} orgId={org.id} layoutId={current.id} viewBox={live.viewBox} shapes={live.geometry.shapes} plots={live.plots}
+            saved={current.geoCorners} site={project.latitude != null && project.longitude != null ? { lat: Number(project.latitude), lng: Number(project.longitude) } : null} />
+        )}
         {live ? (
           <><AutoRefresh seconds={30} /><PlotMap mode="team" viewBox={live.viewBox} geometry={live.geometry} plots={live.plots} showPrices unitHref={back.href} actions={canAct} image={live.image} northDeg={live.northDeg} /></>
         ) : !isManager && (

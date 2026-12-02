@@ -1,6 +1,7 @@
 // lib/dal/plot-layouts.ts — interactive plot maps (add-on, 20260072). Callers authorise first and check the add-on
 // (lib/plots/addons.ts); every query here is scoped by organisation, and the database re-checks that a layout's
 // project and every linked unit belong to it. Statuses are read live from inventory_items: the map is never a copy.
+import { cleanCorners, type GeoCorners } from '@/lib/plots/geo'
 import { getWorkspaceSettings } from '@/lib/dal/workspace-settings'
 import crypto from 'node:crypto'
 import { parseEmbedDomains } from '@/lib/plots/embed'
@@ -19,6 +20,8 @@ export interface LayoutSummary {
   northDeg: number
   /** Websites (https origins) allowed to show the public map in a frame. */
   embedDomains: string[]
+  /** Pinned to the satellite map (lib/plots/geo.ts), or null. */
+  geoCorners: GeoCorners | null
   shareToken: string | null; plots: number; linked: number; publishedAt: string | null; updatedAt: string
 }
 
@@ -43,7 +46,7 @@ const toInfo = (u: UnitRow, withPrice: boolean): PlotInfo => ({
 
 export async function listLayouts(orgId: string, projectId?: string): Promise<LayoutSummary[]> {
   const db = createServiceClient()
-  let q = db.from('plot_layouts').select('id, project_id, name, status, share_enabled, show_prices, north_deg, embed_domains, share_token, geometry, published_at, updated_at, published_version_id').eq('org_id', orgId)
+  let q = db.from('plot_layouts').select('id, project_id, name, status, share_enabled, show_prices, north_deg, embed_domains, geo_corners, share_token, geometry, published_at, updated_at, published_version_id').eq('org_id', orgId)
   if (projectId) q = q.eq('project_id', projectId)
   const { data } = await q.order('created_at')
   const rows = data ?? []
@@ -64,7 +67,7 @@ export async function listLayouts(orgId: string, projectId?: string): Promise<La
   }
   return rows.map((r) => ({
     id: r.id, projectId: r.project_id, name: r.name, status: r.status as 'draft' | 'published', shareEnabled: r.share_enabled, showPrices: r.show_prices, northDeg: r.north_deg ?? 0,
-    embedDomains: r.embed_domains ?? [], shareToken: r.share_token,
+    embedDomains: r.embed_domains ?? [], geoCorners: cleanCorners((r as { geo_corners?: unknown }).geo_corners), shareToken: r.share_token,
     plots: r.published_version_id ? vPlots.get(r.published_version_id) ?? 0 : ((r.geometry as unknown as LayoutGeometry)?.shapes ?? []).filter((s) => s.key).length,
     linked: r.published_version_id ? vLinked.get(r.published_version_id) ?? 0 : counts.get(r.id) ?? 0,
     publishedAt: r.published_at, updatedAt: r.updated_at,
@@ -106,7 +109,7 @@ export async function saveLayout(
 }
 
 export async function updateLayout(
-  orgId: string, layoutId: string, actorId: string, change: { publish?: boolean; share?: boolean; showPrices?: boolean; name?: string; embedDomains?: string[]; northDeg?: number },
+  orgId: string, layoutId: string, actorId: string, change: { publish?: boolean; share?: boolean; showPrices?: boolean; name?: string; embedDomains?: string[]; northDeg?: number; geoCorners?: unknown },
 ): Promise<DalResult<LayoutSummary>> {
   const db = createServiceClient()
   const { data: cur } = await db.from('plot_layouts').select('id, status, share_token').eq('org_id', orgId).eq('id', layoutId).maybeSingle()
@@ -127,6 +130,11 @@ export async function updateLayout(
   }
   if (change.showPrices !== undefined) patch.show_prices = change.showPrices
   if (change.northDeg !== undefined) patch.north_deg = ((Math.round(change.northDeg) % 360) + 360) % 360
+  if (change.geoCorners !== undefined) {
+    const c = change.geoCorners === null ? null : cleanCorners(change.geoCorners)
+    if (change.geoCorners !== null && !c) return { success: false, error: 'Those corners cannot place the map. Move the pins apart and try again.', status: 400 }
+    ;(patch as Record<string, unknown>).geo_corners = c
+  }
   if (change.embedDomains !== undefined) {
     const parsed = parseEmbedDomains(change.embedDomains)
     if (!parsed.ok) return { success: false, error: parsed.error, status: 400 }
@@ -232,6 +240,8 @@ export async function getLiveLayout(orgId: string, layoutId: string): Promise<Li
 
 export interface SharedLayout extends LiveLayout {
   projectName: string; orgName: string; contactPhone: string | null; showPrices: boolean
+  /** Pinned to the satellite map, or null. */
+  geoCorners: GeoCorners | null
   /** Server-only: the developer's workspace (for lead intake). Never sent to the browser. */
   orgId: string
 }
@@ -240,7 +250,7 @@ export interface SharedLayout extends LiveLayout {
 export async function openSharedLayout(token: string): Promise<SharedLayout | null> {
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null
   const db = createServiceClient()
-  const { data: layout } = await db.from('plot_layouts').select('id, org_id, name, project_id, view_box, geometry, show_prices, published_version_id, north_deg')
+  const { data: layout } = await db.from('plot_layouts').select('id, org_id, name, project_id, view_box, geometry, show_prices, published_version_id, north_deg, geo_corners')
     .eq('share_token', token).eq('share_enabled', true).eq('status', 'published').maybeSingle()
   if (!layout) return null
   if ((await getProjectAddon(layout.org_id, layout.project_id, 'plot_maps')).state !== 'active') return null
@@ -266,7 +276,7 @@ export async function openSharedLayout(token: string): Promise<SharedLayout | nu
   }
   // The page image goes to buyers only through the token route, never as a storage link.
   if (live.image) live.image.href = `/api/public/plot-maps/${token}/image`
-  return { ...live, orgId: layout.org_id, projectName: project?.name ?? '', orgName: biz?.legal_name || org?.name || '', contactPhone: biz?.phone ?? null, showPrices: layout.show_prices }
+  return { ...live, orgId: layout.org_id, projectName: project?.name ?? '', orgName: biz?.legal_name || org?.name || '', contactPhone: biz?.phone ?? null, showPrices: layout.show_prices, geoCorners: cleanCorners((layout as { geo_corners?: unknown }).geo_corners) }
 }
 
 export function publicStatus(status: string): 'available' | 'reserved' | 'sold' {
