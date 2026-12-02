@@ -438,15 +438,16 @@ export function InventoryViewManager({
 
       {/* 2. Controls Toolbar: Search, Primary Filters, Advanced Filter Toggle, View Mode, Add Unit */}
       <div className="bg-[var(--surface)] border border-[var(--border)] p-3 rounded-xl space-y-3 shadow-2xs">
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        {/* One row on wider screens: the search takes the free width, filters keep their own size (same as /inventory). */}
+        <div className="flex min-w-0 flex-col items-stretch justify-between gap-3 lg:flex-row lg:items-center">
           {/* Left: Search input */}
-          <div className="relative flex-1 max-w-sm">
+          <div className="relative min-w-0 flex-1 lg:min-w-[16rem] lg:max-w-md">
             <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--foreground-subtle)]" />
             <Input
               type="text"
               value={searchQuery}
               onChange={(e) => handleSearchChange(e.target.value)}
-              placeholder="Search by unit #, tower, block, or floor..."
+              placeholder="Search unit, tower, block or floor"
               className="pl-8 pr-3"
             />
             {searchQuery && (
@@ -461,12 +462,13 @@ export function InventoryViewManager({
           </div>
 
           {/* Center-Right: Core filters & Controls */}
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             {/* Category Filter (Especially vital for Mixed-Use) */}
             {(projectCategory === 'mixed_use' || categoryOptions.length > 1) && (
               <Select
                 value={selectedCategory}
                 onChange={(e) => handleCategoryChange(e.target.value)}
+                className="w-auto min-w-[9.5rem] shrink-0"
                 aria-label="Filter by Category">
                 <option value="all">All Categories</option>
                 {categoryOptions.map((cat) => (
@@ -482,6 +484,7 @@ export function InventoryViewManager({
               <Select
                 value={selectedBhk}
                 onChange={(e) => handleBhkChange(e.target.value)}
+                className="w-auto min-w-[7.5rem] shrink-0"
                 aria-label="Filter by BHK">
                 <option value="all">All BHKs</option>
                 {bhkOptions.map((bhk) => (
