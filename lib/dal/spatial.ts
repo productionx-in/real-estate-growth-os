@@ -1,15 +1,15 @@
 // lib/dal/spatial.ts — the selling loop around the shared plot map (migration 20260115). Server only; callers
 // authorise first. Tables are service-role only.
 //   • linkLeadUnit       the plot/unit a lead asked about, shown on the lead
-//   • attributeToPartner a broker's tagged link (?cp=CODE) credits the buyer for 45 days (first broker keeps it)
+//   • attributeToPartner a broker's tagged link (?cp=CODE) credits the buyer for the workspace's window (default 45 days; first broker keeps it)
 //   • partnerShareCode   the broker's code, made on first use
 //   • createLeadMapShare a link for one buyer (?v=TOKEN); the first open alerts the rep (record_map_share_view)
 import { randomBytes } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { partnerSettingsFromStored } from '@/lib/partners/registration'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = SupabaseClient<any, 'public', any>
-export const ATTRIBUTION_DAYS = 45
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 
 export const cleanPartnerCode = (v: unknown): string | null => {
@@ -29,19 +29,29 @@ export async function linkLeadUnit(db: Db, i: { orgId: string; leadId: string; u
   return !error
 }
 
-/** Credit the lead to the broker whose code tagged the link. An unexpired lock by another broker is kept. */
-export async function attributeToPartner(db: Db, i: { orgId: string; leadId: string; code: string }, now = new Date()) {
+/** Credit the lead to the broker whose code tagged the link, for the workspace's attribution window. Atomic
+ *  (claim_partner_attribution, 20260122): an unexpired credit held by another broker is kept. */
+export async function attributeToPartner(db: Db, i: { orgId: string; leadId: string; code: string; projectId?: string | null }) {
   const { data: cp } = await db.from('channel_partners').select('id, status').eq('org_id', i.orgId).eq('share_code', i.code).maybeSingle()
   if (!cp || cp.status !== 'active') return null
-  const { data: existing } = await db.from('lead_partner_attributions').select('channel_partner_id, locked_until').eq('lead_id', i.leadId).maybeSingle()
-  if (existing && new Date(existing.locked_until as string) > now) return existing.channel_partner_id === cp.id ? cp.id as string : null
-  const lockedUntil = new Date(now.getTime() + ATTRIBUTION_DAYS * 86_400_000).toISOString()
-  const { error } = await db.from('lead_partner_attributions').upsert({ lead_id: i.leadId, org_id: i.orgId, channel_partner_id: cp.id, source: 'map_link', locked_until: lockedUntil, created_at: now.toISOString() }, { onConflict: 'lead_id' })
-  if (error) return null
-  // Noted on the lead under the person it is assigned to (activities need an actor; skipped while unassigned).
-  const { data: lead } = await db.from('leads').select('assigned_to').eq('id', i.leadId).maybeSingle()
-  if (lead?.assigned_to) await db.from('lead_activities').insert({ lead_id: i.leadId, actor_id: lead.assigned_to, type: 'note_added', note: `Came through a channel partner’s map link — credited to them for ${ATTRIBUTION_DAYS} days`, metadata: { event: 'partner_attributed', channel_partner_id: cp.id, locked_until: lockedUntil } })
+  const days = await partnerAttributionDays(db, i.orgId)
+  const { data, error } = await db.rpc('claim_partner_attribution', { p_org: i.orgId, p_lead: i.leadId, p_partner: cp.id, p_days: days, p_source: 'map_link', p_project: i.projectId ?? null })
+  const row = Array.isArray(data) ? data[0] : data
+  if (error || !row || row.outcome === 'conflict') return null
+  if (row.outcome === 'credited') await noteAttribution(db, i.leadId, cp.id as string, row.locked_until as string, `Came through a channel partner’s map link — credited to them for ${days} days`)
   return cp.id as string
+}
+
+/** The workspace's attribution window in days (Settings → Sales structure; default 45). */
+export async function partnerAttributionDays(db: Db, orgId: string): Promise<number> {
+  const { data } = await db.from('org_settings').select('partners').eq('org_id', orgId).maybeSingle()
+  return partnerSettingsFromStored(data?.partners).attributionDays
+}
+
+/** Noted on the lead under the person it is assigned to (activities need an actor; skipped while unassigned). */
+export async function noteAttribution(db: Db, leadId: string, partnerId: string, lockedUntil: string, note: string) {
+  const { data: lead } = await db.from('leads').select('assigned_to').eq('id', leadId).maybeSingle()
+  if (lead?.assigned_to) await db.from('lead_activities').insert({ lead_id: leadId, actor_id: lead.assigned_to, type: 'note_added', note, metadata: { event: 'partner_attributed', channel_partner_id: partnerId, locked_until: lockedUntil } })
 }
 
 export async function partnerShareCode(db: Db, orgId: string, partnerId: string): Promise<string | null> {
@@ -100,12 +110,6 @@ export async function mapSiteLocation(map: { projectId: string }) {
 export async function partnerByCode(db: Db, code: string) {
   const { data } = await db.from('channel_partners').select('id, org_id, firm_name, status').eq('share_code', code).maybeSingle()
   return data && data.status === 'active' ? { id: data.id as string, orgId: data.org_id as string, firmName: data.firm_name as string } : null
-}
-
-/** Is this buyer (by the lead they duplicate) already credited to another partner? */
-export async function lockedToOtherPartner(db: Db, leadId: string, partnerId: string, now = new Date()): Promise<boolean> {
-  const { data } = await db.from('lead_partner_attributions').select('channel_partner_id, locked_until').eq('lead_id', leadId).maybeSingle()
-  return Boolean(data && data.channel_partner_id !== partnerId && new Date(data.locked_until as string) > now)
 }
 
 export interface LeadSpatial {

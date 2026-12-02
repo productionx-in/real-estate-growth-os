@@ -95,7 +95,7 @@ ${HOME.features.map(([t, b]) => `- ${t}: ${b}`).join('\n')}
 - Calling desk (Today): the next buyer to call, one-tap call / WhatsApp, two-tap call outcome, callback reminders.
 - Live inventory for plots, villas and apartments: availability by project, holds tied to a named buyer that expire automatically (24–48 h, set by the workspace) with a 2-hour warning, and bookings recorded with the buyer, token and payment reference — so every count agrees.
 - Share quote from any unit: area × rate with standard charges, taxes and PLC (corner, facing, floor rise) filled in, sent on WhatsApp and noted on the lead.
-- Channel partners: a no-login registration link per broker (/b/CODE) and tagged plot-map links (?cp=CODE), with a 45-day attribution lock; the first broker keeps the buyer.
+- Channel partners: a no-login registration link per broker (/b/CODE) and tagged plot-map links (?cp=CODE), with an attribution lock (45 days by default, 7–180 in Settings → Sales structure); the first broker keeps the buyer, every registration gets a timestamped receipt, and a later broker sees a conflict notice instead of overwriting the credit. /cp/CODE and /b?cp=CODE open the same registration page.
 - Lead capture: website forms, Meta and Google lead forms, webhooks and API, CSV import; leads export for managers.
 - Interactive plot map (paid add-on per project), site visits with check-in, calendars, reports, roles and an audit log.
 

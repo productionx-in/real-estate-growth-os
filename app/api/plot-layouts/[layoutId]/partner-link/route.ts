@@ -1,5 +1,5 @@
 // app/api/plot-layouts/[layoutId]/partner-link/route.ts — a channel partner's own link to this map (?cp=CODE). Buyers
-// who enquire through it are credited to the partner for 45 days. Owners, admins and managers.
+// who enquire through it are credited to the partner for the workspace's attribution window (default 45 days). Owners, admins and managers.
 import { NextResponse, type NextRequest } from 'next/server'
 import { z } from 'zod'
 import { authorizeOrgAccess } from '@/lib/auth/tenant'
