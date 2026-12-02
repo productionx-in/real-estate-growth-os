@@ -12,7 +12,7 @@ export function MarketingShell({ children }: { children: React.ReactNode }) {
       {/* The same entity description on every public page: who we are, what the site is, what the product is. */}
       <JsonLd data={[organizationJsonLd(), websiteJsonLd(), softwareApplicationJsonLd()]} />
       <MarketingHeader />
-      <main id="main" className="flex-1">{children}</main>
+      <main id="main" className="flex-1 pb-20 md:pb-24">{children}</main>
       <MarketingFooter />
       <SupportBubble context="website" />
       <SiteBeacon />

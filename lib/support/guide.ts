@@ -9,6 +9,19 @@ interface Entry { id: string; contexts: GuideContext[]; keys: string[]; text: st
 
 // `{org}` is replaced with the workspace slug.
 const KB: Entry[] = [
+  // ── Practical advice (any page): short, true, and pointing to where RE does it ─────────────────────────────────
+  { id: 'adv-double-hold', contexts: ['website', 'auth', 'workspace'], keys: ['double hold', 'double-hold', 'same plot', 'two reps', 'two people', 'double booked', 'double booking', 'sunday hold', 'hold expire', 'hold expiry', 'blocked by two'],
+    text: 'The classic Sunday 4 PM corner-plot tussle. Fix it at the source: a hold must name the buyer, only one active hold per unit is allowed, and it releases itself after 24–48 h (with a 2-hour warning) unless it’s booked with a token. RE does exactly this — set the hold time once under Settings → Inventory.',
+    links: [{ label: 'Inventory', href: '/{org}/inventory' }, { label: 'Hold time', href: '/{org}/settings/inventory' }] },
+  { id: 'adv-cp-dispute', contexts: ['website', 'auth', 'workspace'], keys: ['brokerage dispute', 'cp dispute', 'partner dispute', 'poaching', 'attribution', 'who brought', 'broker claim', 'commission fight', 'lock period'],
+    text: 'Most brokerage fights come from “who registered this buyer first?” Write the rule down — a 30–60 day attribution window — and let brokers register buyers themselves through their own link, timestamped. RE gives every partner a no-login link with a 45-day lock; the first broker keeps the buyer, and nothing is overwritten silently.',
+    links: [{ label: 'Channel partner management', href: '/channel-partner-management' }] },
+  { id: 'adv-wa-cost', contexts: ['website', 'auth', 'workspace'], keys: ['whatsapp cost', 'template cost', 'utility template', 'marketing template', 'whatsapp pricing', 'per message', 'whatsapp charges'],
+    text: 'Keep reminders, confirmations and updates as Utility templates and save Marketing templates for real promotions: on Meta’s India rate card a Utility message costs a fraction of a Marketing one (roughly ₹0.12 vs ₹0.86 at the time of writing — Meta revises rates, so check its current card).',
+    links: [] },
+  { id: 'adv-sba-carpet', contexts: ['website', 'auth', 'workspace'], keys: ['sba', 'super built', 'carpet area', 'floor rise', 'plc', 'cost sheet', 'gst on flat'],
+    text: 'Quote on SBA but always show carpet area beside it, and put floor rise, PLC (corner, facing) and GST into the cost sheet so the first number the buyer sees is the real one. In RE, Share quote on any unit fills these in from the unit and your Settings → Calculators.',
+    links: [{ label: 'Calculators settings', href: '/{org}/settings/calculators' }] },
   // ── Website ────────────────────────────────────────────────────────────────────────────────────
   { id: 'what', contexts: ['website', 'auth'], chip: 'What is RE?', keys: ['what is re by px', 'what does re by px', 'what is re ', 'about re by px', 're by px do', 'explain re by px', 'about re', 'production x', 'overview', 'features', 'what can it do', 'real estate crm'],
     text: 'RE brings every lead into one place, gives it to the right salesperson straight away, and tracks follow-ups, site visits, inventory, bookings and channel partners — built for real estate developers and agencies.',

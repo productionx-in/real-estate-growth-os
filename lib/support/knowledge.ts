@@ -19,7 +19,7 @@ export const WEBSITE_LINKS: Record<string, string> = {
 export const WORKSPACE_LINKS: Record<string, string> = {
   '': 'Home', '/today': 'Today', '/leads': 'Leads', '/leads/new': 'New lead', '/leads/import': 'Import leads',
   '/inbox': 'WhatsApp inbox', '/visits': 'Site visits', '/projects': 'Projects', '/inventory': 'Inventory',
-  '/documents': 'Document templates', '/analytics': 'Analytics', '/team': 'Team', '/partners': 'Partner network',
+  '/documents': 'Document templates', '/calculators': 'Calculators', '/sales': 'Sales & partners', '/analytics': 'Analytics', '/team': 'Team', '/partners': 'Partner network',
   '/routing': 'Lead routing', '/speed-to-lead': 'Speed to lead', '/integrations': 'Integrations', '/settings': 'Settings',
   '/billing': 'Plan & billing', '/audit-log': 'Audit log', '/support-access': 'Support access', '/help': 'Help & support',
 }
@@ -70,7 +70,8 @@ function packages() {
 
 /** The full knowledge document given to the model. Stable text (no dates), so it caches well. */
 export function buildKnowledge(): string {
-  const how = GUIDE_ENTRIES.filter((e) => e.contexts.includes('workspace'))
+  // Practical-advice answers (adv-*) are for the offline guide; the model gets that guidance in its rules (lib/support/ai.ts).
+  const how = GUIDE_ENTRIES.filter((e) => e.contexts.includes('workspace') && !e.id.startsWith('adv-'))
     .map((e) => `- ${e.text} (${e.links.map((l) => `${l.label}: ${l.href}`).join(', ') || 'no link'})`).join('\n')
   return `# RE — product knowledge
 
@@ -89,6 +90,18 @@ ${HOME.steps.map(([t, b], i) => `${i + 1}. ${t} — ${b}`).join('\n')}
 ${HOME.features.map(([t, b]) => `- ${t}: ${b}`).join('\n')}
 - One platform for the whole sale: leads, sales teams, projects and inventory, site visits, bookings and channel partners, instead of separate tools.
 - Set up with you rather than left to self-service: sources connected, teams and routing rules created, existing leads imported.
+
+## Live in RE today (say these are available now)
+- Calling desk (Today): the next buyer to call, one-tap call / WhatsApp, two-tap call outcome, callback reminders.
+- Live inventory for plots, villas and apartments: availability by project, holds tied to a named buyer that expire automatically (24–48 h, set by the workspace) with a 2-hour warning, and bookings recorded with the buyer, token and payment reference — so every count agrees.
+- Share quote from any unit: area × rate with standard charges, taxes and PLC (corner, facing, floor rise) filled in, sent on WhatsApp and noted on the lead.
+- Channel partners: a no-login registration link per broker (/b/CODE) and tagged plot-map links (?cp=CODE), with a 45-day attribution lock; the first broker keeps the buyer.
+- Lead capture: website forms, Meta and Google lead forms, webhooks and API, CSV import; leads export for managers.
+- Interactive plot map (paid add-on per project), site visits with check-in, calendars, reports, roles and an audit log.
+
+## Planned, not live yet (say "planned", never "available")
+- Direct push to property portals (99acres, MagicBricks) — Stage 2. Reading leads from forwarded portal e-mails — planned.
+- One-tap full workspace data export for owners — being built.
 
 ## Lead sources
 Ready to use: ${HOME.sourcesReady.join(', ')}.

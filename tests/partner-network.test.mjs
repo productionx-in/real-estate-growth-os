@@ -43,9 +43,10 @@ await test('lifecycle actions offered match the database: only the pausing side 
 })
 
 await test('partner codes: tolerant of case and spaces, strict alphabet', () => {
-  assert.equal(R.normalizePartnerCode(' rgp-abcd234567 '), 'RGP-ABCD234567')
+  assert.equal(R.normalizePartnerCode(' re-abcd234567 '), 'RE-ABCD234567')
+  assert.equal(R.normalizePartnerCode(' rgp-abcd234567 '), 'RGP-ABCD234567', 'codes issued before the rename keep working')
   assert.equal(R.normalizePartnerCode('RGP-ABCD 2345 67'), 'RGP-ABCD234567')
-  for (const bad of ['RGP-ABCD23456', 'RGP-ABCD2345670', 'RGP-ABCD23456O', 'RGP-ABCD234561', 'XYZ-ABCD234567', null, 7]) assert.equal(R.normalizePartnerCode(bad), null, String(bad))
+  for (const bad of ['RE-ABCD23456', 'REX-ABCD234567', 'RGP-ABCD23456', 'RGP-ABCD2345670', 'RGP-ABCD23456O', 'RGP-ABCD234561', 'XYZ-ABCD234567', null, 7]) assert.equal(R.normalizePartnerCode(bad), null, String(bad))
 })
 
 await test('requests: consent must be literally true; unknown fields (prices, phones, org ids of the other side) are refused', () => {

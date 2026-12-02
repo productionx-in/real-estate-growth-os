@@ -140,7 +140,7 @@ function RequestCard({ orgId }: { orgId: string }) {
         }}>
           <div className="sm:w-72">
             <Field label="Partner code">
-              <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="RGP-XXXXXXXXXX" autoComplete="off" spellCheck={false} />
+              <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="RE-XXXXXXXXXX" autoComplete="off" spellCheck={false} />
             </Field>
           </div>
           <Button type="submit" disabled={busy || code.trim().length < 4}>{busy ? 'Sending…' : 'Send request'}</Button>
