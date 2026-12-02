@@ -1,9 +1,10 @@
 // app/b/[code]/page.tsx — a channel partner's no-login registration page: register a buyer in ten seconds from the
-// phone. The buyer is credited to the partner for 45 days. The code is the key; unknown or inactive codes show the
+// phone. The buyer is credited to the partner for the workspace's attribution window (default 45 days), with a
+// timestamped receipt. Also reached as /cp/CODE and /b?cp=CODE. The code is the key; unknown or inactive codes show the
 // same page. Shows only the developer's name and project names.
 import type { Metadata } from 'next'
 import { createServiceClient } from '@/lib/supabase/server'
-import { cleanPartnerCode, partnerByCode } from '@/lib/dal/spatial'
+import { cleanPartnerCode, partnerAttributionDays, partnerByCode } from '@/lib/dal/spatial'
 import { BrokerRegisterForm } from '@/components/partners/BrokerRegisterForm'
 
 export const dynamic = 'force-dynamic'
@@ -21,9 +22,11 @@ export default async function BrokerPage({ params }: { params: Promise<{ code: s
       </main>
     )
   }
-  const [{ data: org }, { data: projects }] = await Promise.all([
+  const sdb = db as unknown as Parameters<typeof partnerByCode>[0]
+  const [{ data: org }, { data: projects }, days] = await Promise.all([
     db.from('organisations').select('name').eq('id', partner.orgId).maybeSingle(),
     db.from('projects').select('id, name').eq('org_id', partner.orgId).in('status', ['pre_launch', 'launched', 'ongoing']).order('name'),
+    partnerAttributionDays(sdb, partner.orgId),
   ])
   return (
     <main className="min-h-dvh bg-background px-4 py-8">
@@ -31,9 +34,9 @@ export default async function BrokerPage({ params }: { params: Promise<{ code: s
         <header>
           <p className="text-[12px] font-semibold uppercase tracking-wide text-subtle">{org?.name ?? 'Developer'}</p>
           <h1 className="text-[22px] font-semibold tracking-tight">Register a buyer</h1>
-          <p className="mt-1 text-[14px] text-muted">For <span className="font-semibold text-foreground">{partner.firmName}</span>. Buyers you register are credited to you for 45 days.</p>
+          <p className="mt-1 text-[14px] text-muted">For <span className="font-semibold text-foreground">{partner.firmName}</span>. Buyers you register first are credited to you for {days} days.</p>
         </header>
-        <BrokerRegisterForm code={code} projects={(projects ?? []).map((p) => ({ id: p.id as string, name: p.name as string }))} />
+        <BrokerRegisterForm code={code} firmName={partner.firmName} days={days} projects={(projects ?? []).map((p) => ({ id: p.id as string, name: p.name as string }))} />
       </div>
     </main>
   )

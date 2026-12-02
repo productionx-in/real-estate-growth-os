@@ -1,5 +1,5 @@
 // app/api/sales/channel-partners/[id]/link/route.ts — a channel partner's no-login registration link (/b/CODE): they
-// register buyers from their phone and get 45-day credit. Owners, admins and managers.
+// register buyers from their phone and get credit for the workspace's attribution window (default 45 days). Owners, admins and managers.
 import { NextResponse, type NextRequest } from 'next/server'
 import { z } from 'zod'
 import { authorizeOrgAccess } from '@/lib/auth/tenant'

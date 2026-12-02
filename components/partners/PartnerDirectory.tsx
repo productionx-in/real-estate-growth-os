@@ -1,6 +1,6 @@
 'use client'
 // components/partners/PartnerDirectory.tsx — Partners → Directory: the developer's own brokers (name, phone, firm,
-// RERA, GST, brokerage %), each with a no-login registration link (/b/CODE, 45-day credit). Adding a partner goes
+// RERA, GST, brokerage %), each with a no-login registration link (/b/CODE, credited for the workspace's attribution window). Adding a partner goes
 // through POST /api/sales/channel-partners (owners, admins and managers; the server checks).
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
@@ -11,7 +11,7 @@ import type { ChannelPartner } from '@/lib/sales/types'
 
 const EMPTY = { firmName: '', contactPerson: '', phone: '', reraRegistrationNumber: '', gstNumber: '', defaultCommissionRate: '' }
 
-export function PartnerDirectory({ orgId, partners, canManage, linksOnly = false }: { orgId: string; partners: ChannelPartner[]; canManage: boolean; linksOnly?: boolean }) {
+export function PartnerDirectory({ orgId, partners, canManage, linksOnly = false, days = 45 }: { orgId: string; partners: ChannelPartner[]; canManage: boolean; linksOnly?: boolean; days?: number }) {
   const router = useRouter()
   const [adding, setAdding] = useState(false)
   const [form, setForm] = useState(EMPTY)
@@ -38,7 +38,7 @@ export function PartnerDirectory({ orgId, partners, canManage, linksOnly = false
   return (
     <div className="space-y-4">
       {linksOnly ? (
-        <p className="text-[13px] text-muted">Each broker gets their own link. They register a buyer from their phone in seconds — no app, no password — and the buyer is credited to them for 45 days. The first broker to register a buyer keeps them.</p>
+        <p className="text-[13px] text-muted">Each broker gets their own link. They register a buyer from their phone in seconds — no app, no password — and the buyer is credited to them for {days} days, with a timestamped receipt. The first broker to register a buyer keeps them; a later one sees when the earlier registration was made.</p>
       ) : canManage && (
         adding ? (
           <div className="surface-raised space-y-3 rounded-2xl border border-default bg-surface p-4">

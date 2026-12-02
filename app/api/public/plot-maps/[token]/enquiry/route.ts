@@ -56,7 +56,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     sourceMetadata: { channel: 'plot_map', layout_id: map.id, plot: plot.unitNumber, request: b.kind, ...(b.visitDate ? { preferred_visit_date: b.visitDate } : {}), ...(cleanPartnerCode(b.cp) ? { partner_code: cleanPartnerCode(b.cp) } : {}) },
   }, { projectId: map.projectId })
   if (!result.success) return NextResponse.json({ error: 'We could not send your request. Please try again.' }, { status: 500 })
-  // The exact plot on the lead, and the broker's 45-day credit when the link was theirs. Never blocks the reply.
+  // The exact plot on the lead, and the broker's credit when the link was theirs. Never blocks the reply.
   const leadId = (result as { leadId?: string }).leadId
   if (leadId) {
     const orgId = map.orgId // the map's own organisation, never the request's
