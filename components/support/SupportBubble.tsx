@@ -11,6 +11,7 @@ import { Parrot } from '@/components/support/Parrot'
 import { supportEmail, whatsAppLink } from '@/lib/support/contact'
 import { answer, answerChip, suggestions, type GuideContext, type GuideLink } from '@/lib/support/guide'
 import { cn } from '@/lib/utils/cn'
+import { readRioOpacity, RIO_OPACITY_EVENT } from '@/lib/support/rio-prefs'
 
 type Props = { context: GuideContext; orgSlug?: string; orgName?: string }
 type Msg = { from: 'rio' | 'me'; text: string; links?: GuideLink[]; handoff?: boolean; id?: string; rating?: 1 | -1 }
@@ -32,6 +33,14 @@ export function SupportBubble({ context, orgSlug, orgName }: Props) {
     try { const v = sessionStorage.getItem(k); if (v) return v; const n = crypto.randomUUID(); sessionStorage.setItem(k, n); return n } catch { return crypto.randomUUID() }
   })
   const [open, setOpen] = React.useState(false)
+  // How visible the bubble is when closed (Settings → Profile → Rio); hover, focus and opening make it solid.
+  const [opacity, setOpacity] = React.useState(100)
+  React.useEffect(() => {
+    setOpacity(readRioOpacity())
+    const on = (e: Event) => setOpacity(Number((e as CustomEvent).detail))
+    window.addEventListener(RIO_OPACITY_EVENT, on)
+    return () => window.removeEventListener(RIO_OPACITY_EVENT, on)
+  }, [])
   const [greet, setGreet] = React.useState(false)
   const [typing, setTyping] = React.useState(false)
   const [input, setInput] = React.useState('')
@@ -124,7 +133,10 @@ export function SupportBubble({ context, orgSlug, orgName }: Props) {
   )
 
   return (
-    <div className={cn('fixed right-4 z-40 flex flex-col items-end gap-3 md:right-6',
+    <div style={!open && opacity > 0 && opacity < 100 ? { opacity: opacity / 100 } : undefined}
+      className={cn('fixed right-4 z-40 flex flex-col items-end gap-3 transition-opacity md:right-6',
+      !open && opacity > 0 && opacity < 100 && 'hover:!opacity-100 focus-within:!opacity-100',
+      !open && opacity === 0 && 'hidden',
       context === 'workspace' ? 'bottom-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom)+12px)] md:bottom-6' : 'bottom-4 md:bottom-6')}>
       {open && (
         <div ref={panelRef} role="dialog" aria-label="Rio, RE guide"

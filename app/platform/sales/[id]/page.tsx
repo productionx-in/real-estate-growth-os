@@ -72,7 +72,7 @@ export default async function ProspectPage({ params }: { params: Promise<{ id: s
                 </p>
               </div>
               {role === 'super_admin'
-                ? <Button asChild><Link href={`/admin/provision?prospect=${p.id}`}>Activate — create workspace</Link></Button>
+                ? <Button asChild><Link href={`/platform/provision?prospect=${p.id}`}>Activate — create workspace</Link></Button>
                 : <p className="text-[12px] text-muted">Only the Platform Owner can create workspaces. Move this to “Qualified” and let them know.</p>}
               {canLink && workspaces.length > 0 && <div className="w-full border-t border-default pt-3"><LinkWorkspaceForm id={p.id} workspaces={workspaces} /></div>}
             </>

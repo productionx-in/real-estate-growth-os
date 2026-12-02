@@ -31,7 +31,7 @@ export default async function PlatformLayout({ children }: { children: React.Rea
       label: 'Customers',
       items: [
         ...(can(role, 'organisations') ? [{ href: '/platform/organisations', label: 'Organisations', icon: 'organisations' as const }] : []),
-        ...(role === 'super_admin' ? [{ href: '/admin/provision', label: 'Provision customer', icon: 'provision' as const }] : []),
+        ...(role === 'super_admin' ? [{ href: '/platform/provision', label: 'Provision customer', icon: 'provision' as const }] : []),
         ...(['super_admin', 'finance_admin', 'auditor'].includes(role) ? [{ href: '/platform/payments', label: 'Payments', icon: 'payments' as const }] : []),
       ],
     },
@@ -61,5 +61,6 @@ export default async function PlatformLayout({ children }: { children: React.Rea
     },
   ].filter((g) => g.items.length > 0)
 
-  return <><ConsoleShell groups={groups} userLabel={access.label} roleLabel={roleLabel}>{children}</ConsoleShell><Toaster /></>
+  const { data: me } = await createServiceClient().from('profiles').select('avatar_url').eq('auth_user_id', access.userId).maybeSingle()
+  return <><ConsoleShell groups={groups} userLabel={access.label} roleLabel={roleLabel} avatarUrl={me?.avatar_url ?? null}>{children}</ConsoleShell><Toaster /></>
 }

@@ -36,6 +36,14 @@ export interface PaginatedInventoryResult {
   totalPages: number
 }
 
+/** A hierarchy node as people say it: a bare number gets its level ("1" → "Tower 1", "3" → "Floor 3"). */
+export function nodeLabel(name: string, nodeType?: string | null): string {
+  const n = String(name ?? '').trim()
+  if (!/^[0-9]+[A-Za-z]?$/.test(n) || !nodeType) return n
+  const t = nodeType.replace(/_/g, ' ')
+  return `${t.charAt(0).toUpperCase()}${t.slice(1)} ${n}`
+}
+
 export async function getInventoryBreadcrumb(
   hierarchyNodeId: string,
   projectId: string
@@ -43,14 +51,14 @@ export async function getInventoryBreadcrumb(
   const service = createServiceClient()
   const { data: nodes } = await service
     .from('project_hierarchy_nodes')
-    .select('id, name, parent_id')
+    .select('id, name, parent_id, node_type')
     .eq('project_id', projectId)
 
   if (!nodes) return ''
 
   const nodeMap = new Map<string, { name: string; parent_id: string | null }>()
   for (const n of nodes) {
-    nodeMap.set(n.id, { name: n.name, parent_id: n.parent_id })
+    nodeMap.set(n.id, { name: nodeLabel(n.name, n.node_type), parent_id: n.parent_id })
   }
 
   const parts: string[] = []
@@ -154,13 +162,13 @@ export async function getPaginatedInventoryByProject(
   if (hasHierarchyNodes) {
     const { data: nodes } = await service
       .from('project_hierarchy_nodes')
-      .select('id, name, parent_id')
+      .select('id, name, parent_id, node_type')
       .eq('project_id', projectId)
 
     if (nodes && nodes.length > 0) {
       const nodeMap = new Map<string, { name: string; parent_id: string | null }>()
       for (const n of nodes) {
-        nodeMap.set(n.id, { name: n.name, parent_id: n.parent_id })
+        nodeMap.set(n.id, { name: nodeLabel(n.name, n.node_type), parent_id: n.parent_id })
       }
 
       for (const item of items) {

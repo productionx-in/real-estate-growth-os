@@ -359,7 +359,7 @@ export function InventoryTable({
             <span className="text-[var(--border)]">|</span>
 
             <div className="flex items-center gap-1.5">
-              <span>Rows per page:</span>
+              <span className="whitespace-nowrap">Rows per page:</span>
               <Select
                 value={currentPageSize}
                 onChange={(e) => handlePageSizeChange(Number(e.target.value))}>

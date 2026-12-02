@@ -9,12 +9,14 @@ import { usePathname, useRouter } from 'next/navigation'
 import {
   Bot, Building2, ChevronDown, CreditCard, LayoutDashboard, LifeBuoy, LogOut, Menu, PlusCircle, ScrollText, ShieldCheck, TrendingUp, UserCog, Users, Mail, Plug, Puzzle, MapPinned, X,
   type LucideIcon,
-  Globe, PlayCircle } from 'lucide-react'
+  Globe, PlayCircle, UserRound,
+} from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
 import { ConsoleSearch } from '@/components/platform/ConsoleSearch'
 import { createClient } from '@/lib/supabase/client'
 import { ThemeToggle } from '@/components/theme/ThemeToggle'
 import { AppearanceMenu } from '@/components/theme/AppearanceMenu'
+import { UserAvatar } from '@/components/ui/user-avatar'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 
 export type ConsoleIcon = 'dashboard' | 'organisations' | 'provision' | 'sales' | 'support' | 'payments' | 'audit' | 'staff' | 'people' | 'email' | 'integrations' | 'addons' | 'assistant' | 'maps' | 'website' | 'demo'
@@ -105,25 +107,28 @@ function SignOutButton({ className }: { className?: string }) {
   )
 }
 
-function UserMenu({ userLabel, roleLabel }: { userLabel: string; roleLabel: string }) {
+function UserMenu({ userLabel, roleLabel, avatarUrl }: { userLabel: string; roleLabel: string; avatarUrl?: string | null }) {
   const { busy, signOut } = useSignOut()
   const initial = (userLabel.trim()[0] ?? '?').toUpperCase()
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger className="flex min-h-11 items-center gap-3 rounded-xl px-2 hover:bg-surface-hover" aria-label={`Account menu for ${userLabel}`}>
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger className="flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-1.5 hover:bg-surface-hover sm:gap-3 sm:px-2" aria-label={`Account menu for ${userLabel}`}>
         <span className="hidden text-right sm:block">
           <span className="block text-[13px] font-medium leading-tight">{userLabel}</span>
           <span className="block text-[11px] text-muted">{roleLabel}</span>
         </span>
-        <span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-rail text-[13px] font-semibold text-rail-strong">{initial}</span>
+        {avatarUrl
+          ? <UserAvatar name={userLabel} src={avatarUrl} size={36} />
+          : <span aria-hidden="true" className="grid size-9 place-items-center rounded-full bg-rail text-[13px] font-semibold text-rail-strong">{initial}</span>}
         <ChevronDown className="size-4 text-muted" aria-hidden="true" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60">
+      <DropdownMenuContent align="end" collisionPadding={8} className="w-60 max-w-[calc(100vw-16px)]">
         <div className="px-2.5 py-2">
           <p className="truncate text-[13px] font-medium">{userLabel}</p>
           <p className="text-[12px] text-muted">{roleLabel}</p>
         </div>
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild><Link href="/platform/profile"><UserRound aria-hidden /> My profile</Link></DropdownMenuItem>
         <DropdownMenuItem asChild><Link href="/account/security"><ShieldCheck aria-hidden /> Account security</Link></DropdownMenuItem>
         <DropdownMenuSeparator />
         <AppearanceMenu />
@@ -134,8 +139,8 @@ function UserMenu({ userLabel, roleLabel }: { userLabel: string; roleLabel: stri
   )
 }
 
-export function ConsoleShell({ groups, userLabel, roleLabel, children }: {
-  groups: ConsoleNavGroup[]; userLabel: string; roleLabel: string; children: React.ReactNode
+export function ConsoleShell({ groups, userLabel, roleLabel, avatarUrl = null, children }: {
+  groups: ConsoleNavGroup[]; userLabel: string; roleLabel: string; avatarUrl?: string | null; children: React.ReactNode
 }) {
   const [open, setOpen] = useState(false)
   const pathname = usePathname() ?? ''
@@ -179,8 +184,8 @@ export function ConsoleShell({ groups, userLabel, roleLabel, children }: {
             className="-ml-2 grid size-11 place-items-center rounded-lg text-muted hover:bg-surface-hover hover:text-foreground md:hidden">
             <Menu className="size-5" aria-hidden="true" />
           </button>
-          <p className="truncate text-[16px] font-semibold md:text-[18px]">{groups.length ? pageTitle(groups, pathname) : 'Verify it’s you'}</p>
-          <div className="ml-auto flex items-center gap-1">{groups.length > 0 && <ConsoleSearch />}<ThemeToggle /><UserMenu userLabel={userLabel} roleLabel={roleLabel} /></div>
+          <p className="min-w-0 truncate text-[16px] font-semibold md:text-[18px]">{groups.length ? pageTitle(groups, pathname) : 'Verify it’s you'}</p>
+          <div className="ml-auto flex shrink-0 items-center gap-1">{groups.length > 0 && <ConsoleSearch />}<ThemeToggle /><UserMenu userLabel={userLabel} roleLabel={roleLabel} avatarUrl={avatarUrl} /></div>
         </header>
         <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 overflow-x-clip px-4 py-6 md:px-8 md:py-8">{children}</main>
       </div>

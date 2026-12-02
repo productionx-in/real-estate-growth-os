@@ -1,5 +1,5 @@
 // components/integrations/PortalIntegrationModal.tsx
-// Interactive configuration and testing modal for Indian Property Portals (99acres, Magicbricks, Housing.com).
+// Interactive configuration and testing modal for Indian Property Portals (99acres, MagicBricks, Housing.com).
 'use client'
 
 import { useState } from 'react'
@@ -66,7 +66,7 @@ export function PortalIntegrationModal({
       defaultBudget: '1.5 - 2.0 Cr',
     },
     magicbricks: {
-      title: 'Magicbricks Partner Webhook',
+      title: 'MagicBricks Partner Webhook',
       subtitle: 'Times Internet Ltd.',
       endpoint: '/api/webhooks/portals/magicbricks/[connectionId]',
       headerName: 'x-portal-api-key: <portal_api_key>',
@@ -119,7 +119,7 @@ export function PortalIntegrationModal({
             </div>
             <div>
               <h3 className="text-base font-bold text-foreground">Property Portal Integrations</h3>
-              <p className="text-xs text-subtle">99acres, Magicbricks &amp; Housing.com Inbound Ingestion</p>
+              <p className="text-xs text-subtle">99acres, MagicBricks &amp; Housing.com Inbound Ingestion</p>
             </div>
           </div>
           <button
@@ -145,7 +145,7 @@ export function PortalIntegrationModal({
                   : 'bg-transparent text-subtle border-transparent hover:text-foreground'
               }`}
             >
-              {tab === '99acres' ? '99acres' : tab === 'magicbricks' ? 'Magicbricks' : 'Housing.com'}
+              {tab === '99acres' ? '99acres' : tab === 'magicbricks' ? 'MagicBricks' : 'Housing.com'}
             </button>
           ))}
         </div>

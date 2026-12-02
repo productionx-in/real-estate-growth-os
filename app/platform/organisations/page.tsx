@@ -42,7 +42,7 @@ export default async function OrganisationsPage({ searchParams }: { searchParams
   return (
     <div className="space-y-5">
       <PageHeader title="Organisations" description="Every customer workspace, least healthy first. Health uses workspace details only. Opening a customer's records needs their approval through a support access grant."
-        actions={role === 'super_admin' ? <Button asChild><Link href="/admin/provision"><Plus className="size-4" aria-hidden="true" />Provision customer</Link></Button> : undefined} />
+        actions={role === 'super_admin' ? <Button asChild><Link href="/platform/provision"><Plus className="size-4" aria-hidden="true" />Provision customer</Link></Button> : undefined} />
       {fresh && fresh.length > 0 && (
         <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/30 bg-brand-light px-4 py-3">
           <div className="min-w-0">

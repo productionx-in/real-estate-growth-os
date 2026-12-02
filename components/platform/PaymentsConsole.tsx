@@ -168,8 +168,8 @@ export function PaymentsConsole({ overview, role, userId }: { overview: Payments
           <CardDescription>Provider settlements are matched to recorded payments every night. Anything that does not match is listed here until resolved.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3 text-[13px]">
-          {operator && <div className="flex gap-2">{overview.gateways.filter((g) => g.status !== 'disabled').map((g) => (
-            <Button key={g.provider + g.environment} size="sm" variant="secondary" disabled={!!busy} onClick={() => act(`rc-${g.provider}`, { action: 'reconcile', provider: g.provider, days: 7 }, 'Reconciliation finished.')}><Activity className="w-4 h-4" aria-hidden="true" /> Reconcile {g.provider} (7 days)</Button>
+          {operator && <div className="flex gap-2">{overview.gateways.filter((g, i, all) => g.status !== 'disabled' && all.findIndex((x) => x.provider === g.provider && x.status !== 'disabled') === i).map((g) => (
+            <Button key={g.provider} size="sm" variant="secondary" disabled={!!busy} onClick={() => act(`rc-${g.provider}`, { action: 'reconcile', provider: g.provider, days: 7 }, 'Reconciliation finished.')}><Activity className="w-4 h-4" aria-hidden="true" /> Reconcile {g.provider.charAt(0).toUpperCase() + g.provider.slice(1)} (last 7 days)</Button>
           ))}</div>}
           {overview.reconciliation.length === 0 ? <p className="text-muted">No open exceptions.</p> : overview.reconciliation.map((i) => (
             <div key={i.id} className="flex items-center justify-between gap-2 border-b border-default pb-2">

@@ -1,5 +1,5 @@
 // app/api/webhooks/portals/[provider]/[connectionId]/route.ts
-// Connection-specific webhook receiver for Indian Property Portals (99acres, Magicbricks, Housing.com).
+// Connection-specific webhook receiver for Indian Property Portals (99acres, MagicBricks, Housing.com).
 
 import { NextResponse, type NextRequest } from 'next/server'
 import { processPortalWebhook } from '@/lib/integrations/portals/processor'

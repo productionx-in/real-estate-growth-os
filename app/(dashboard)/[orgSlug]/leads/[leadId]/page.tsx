@@ -1,4 +1,5 @@
 // app/(dashboard)/[orgSlug]/leads/[leadId]/page.tsx
+import { PageCrumb } from '@/components/layout/PageCrumb'
 import { DealCredit } from '@/components/leads/DealCredit'
 import { assignableRolesFor } from '@/lib/dal/sales-structure'
 import type { Metadata } from 'next'
@@ -60,7 +61,7 @@ const SOURCE_LABELS: Record<string, string> = {
   google_ads: 'Google Ads',
   '99acres': '99acres',
   housing: 'Housing.com',
-  magicbricks: 'Magicbricks',
+  magicbricks: 'MagicBricks',
   whatsapp: 'WhatsApp',
   referral: 'Referral',
   walk_in: 'Walk-in',
@@ -74,7 +75,7 @@ const PLATFORM_LABELS: Record<string, string> = {
   website_webhook: 'Website Enquiry Webhook',
   whatsapp_cloud: 'WhatsApp Cloud API',
   property_portal_99acres: '99acres Portal',
-  property_portal_magicbricks: 'Magicbricks Portal',
+  property_portal_magicbricks: 'MagicBricks Portal',
   property_portal_housing: 'Housing.com Portal',
   manual: 'Manual Entry',
   other: 'External Channel',
@@ -191,6 +192,8 @@ export default async function LeadDetailPage({ params }: PageProps) {
   )
 
   return (
+    <>
+    <PageCrumb label={lead.name} />
     <PageShell
       back={{ href: `/${orgSlug}/leads`, label: 'Leads' }}
       title={lead.name}
@@ -567,5 +570,6 @@ export default async function LeadDetailPage({ params }: PageProps) {
         </>
       )}
     </PageShell>
+    </>
   )
 }

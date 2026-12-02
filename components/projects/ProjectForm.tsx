@@ -300,7 +300,7 @@ export function ProjectForm({ orgSlug, orgId, defaultValues, projectId }: Projec
               <Select
                 value={form.total_area_unit ?? 'acres'}
                 onChange={(e) => set('total_area_unit', e.target.value)}
-                className="w-28">
+                className="w-32 min-w-[120px] shrink-0">
                 <option value="acres">Acres</option>
                 <option value="sqyd">Sq. Yds</option>
                 <option value="sqft">Sq. Ft</option>

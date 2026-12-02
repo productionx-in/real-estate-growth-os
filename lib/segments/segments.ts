@@ -33,7 +33,7 @@ export const SEGMENT_TEMPLATES: SegmentTemplate[] = [
   { key: 'never_contacted', name: 'Never contacted', description: 'Open leads nobody has called or messaged yet.', filters: { focus: 'waiting' } },
   { key: 'new_this_week', name: 'New this week', description: 'Every lead that arrived in the last 7 days.', filters: { created: '7d' } },
   { key: 'lost_reengage', name: 'Lost — re-engage', description: 'Leads marked lost. Useful for a new launch or a price change.', filters: { status: ['lost'] } },
-  { key: 'portal_leads', name: 'Property portal leads', description: 'Leads from 99acres, Housing.com and Magicbricks.', filters: { source: ['99acres', 'housing', 'magicbricks'] } },
+  { key: 'portal_leads', name: 'Property portal leads', description: 'Leads from 99acres, Housing.com and MagicBricks.', filters: { source: ['99acres', 'housing', 'magicbricks'] } },
   { key: 'booked_customers', name: 'Booked customers', description: 'Customers who booked. For referrals, updates and handover news.', filters: { status: ['booked'] } },
 ]
 

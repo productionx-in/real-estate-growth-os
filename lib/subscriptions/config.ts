@@ -15,7 +15,7 @@ export interface PlanConfig {
 export const PLAN_CONFIGS: Record<PlanTier, PlanConfig> = {
   free: {
     tier: 'free',
-    name: 'Free Starter',
+    name: 'Free trial',
     defaultIncludedSeats: 3,
     description: 'Basic workspace for pilot evaluation and initial project setup.',
     features: ['Up to 3 team members', 'Single project', 'Manual lead entry', 'Standard CRM'],

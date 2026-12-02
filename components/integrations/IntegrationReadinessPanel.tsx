@@ -92,7 +92,7 @@ const PROVIDERS: ProviderItem[] = [
   },
   {
     id: 'property_portals',
-    name: 'Property Portals (99acres, Magicbricks, Housing.com)',
+    name: 'Property Portals (99acres, MagicBricks, Housing.com)',
     category: 'Real Estate Aggregators',
     status: 'Not Connected (Readiness Mode)',
     badgeColor: 'bg-accent-bg text-accent border-accent-border',

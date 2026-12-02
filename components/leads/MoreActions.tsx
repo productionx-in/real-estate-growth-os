@@ -27,7 +27,9 @@ export function MoreActions({ children }: { children: React.ReactNode }) {
       <Button variant="secondary" size="sm" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((o) => !o)}>
         <MoreHorizontal aria-hidden /> More
       </Button>
-      <div className={cn('absolute right-0 z-30 mt-1 flex w-60 flex-col items-stretch gap-1.5 rounded-lg border border-default bg-surface p-2 shadow-lg [&>*]:w-full', !open && 'hidden')}>
+      <div className={cn('absolute right-0 z-30 mt-1 flex w-60 flex-col items-stretch gap-0.5 rounded-lg border border-default bg-surface p-1.5 shadow-lg [&>*]:w-full',
+        // Every item looks the same — a left-aligned menu row — whatever button its dialog uses as the trigger.
+        '[&_button]:h-10 [&_button]:w-full [&_button]:justify-start [&_button]:rounded-md [&_button]:border-0 [&_button]:bg-transparent [&_button]:px-2.5 [&_button]:text-[13px] [&_button]:font-medium [&_button]:text-foreground [&_button]:shadow-none [&_button:hover]:bg-surface-hover', !open && 'hidden')}>
         {children}
       </div>
     </div>
