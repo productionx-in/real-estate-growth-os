@@ -3,6 +3,7 @@
 // Nothing here is a secret; owners and admins change it (the API authorises), everyone in the workspace reads it.
 import { DEFAULT_TEAM, normaliseTeam, teamFromStored, type TeamDefaults } from '@/lib/notifications/prefs'
 import { fieldsFromStored, normaliseFields, type FieldDef } from '@/lib/settings/fields'
+import { DEFAULT_VISIBILITY, normaliseVisibility, type ModuleVisibility } from '@/lib/settings/visibility'
 import { DEFAULT_CALCULATORS, calculatorsFromStored, normaliseCalculators, type CalculatorSettings } from '@/lib/calculators/settings'
 import { DEFAULT_LEAD_ALERTS, leadAlertsFromStored, normaliseLeadAlerts, type LeadAlertSettings } from '@/lib/notifications/lead-alerts'
 
@@ -108,7 +109,7 @@ export interface SecuritySettings {
   requireTwoStep: boolean
 }
 
-export interface WorkspaceSettings { security: SecuritySettings; leads: LeadSettings; inventory: InventorySettings; reports: ReportSettings; lists: ListSettings; fields: FieldSettings; notifications: TeamDefaults; visits: VisitSettings; matching: MatchingSettings; whatsapp: WhatsAppSettings; alerts: LeadAlertSettings; calculators: CalculatorSettings }
+export interface WorkspaceSettings { security: SecuritySettings; leads: LeadSettings; inventory: InventorySettings; reports: ReportSettings; lists: ListSettings; fields: FieldSettings; notifications: TeamDefaults; visits: VisitSettings; matching: MatchingSettings; whatsapp: WhatsAppSettings; alerts: LeadAlertSettings; calculators: CalculatorSettings; modules: ModuleVisibility }
 export type SettingsSection = keyof WorkspaceSettings
 
 // The reasons Indian sales teams record most often; a workspace edits, reorders or replaces them.
@@ -137,6 +138,8 @@ export const DEFAULT_SETTINGS: WorkspaceSettings = {
   // Lead alerts are on until a workspace turns them off (lib/notifications/lead-alerts.ts).
   alerts: DEFAULT_LEAD_ALERTS,
   calculators: DEFAULT_CALCULATORS,
+  // Modules the workspace hides from its team (lib/settings/visibility.ts); none until an owner or admin chooses.
+  modules: DEFAULT_VISIBILITY,
 }
 
 export const LIMITS = { reasons: 20, reasonLength: 80, holdHours: 720, locations: 200, locationLength: 60, statusLabel: 24 } as const
@@ -167,6 +170,10 @@ export function normaliseSection<S extends SettingsSection>(section: S, input: u
   const o = (input && typeof input === 'object' && !Array.isArray(input) ? input : {}) as Record<string, unknown>
   if (section === 'security') {
     return { value: { requireTwoStep: o.requireTwoStep === true } as WorkspaceSettings[S], errors }
+  }
+  if (section === 'modules') {
+    // Dependencies are checked against the plan where it is saved (app/api/settings/workspace/route.ts).
+    return { value: normaliseVisibility(o) as WorkspaceSettings[S], errors }
   }
   if (section === 'calculators') {
     const r = normaliseCalculators(o)
@@ -317,7 +324,7 @@ function statusLabelsFrom(v: unknown, errors: Record<string, string>): Record<Un
 }
 
 /** A stored row (possibly partial or from an older version) merged over the defaults; never throws. */
-export function settingsFromRow(row: { security?: unknown; leads?: unknown; inventory?: unknown; reports?: unknown; lists?: unknown; fields?: unknown; notifications?: unknown; visits?: unknown; matching?: unknown; whatsapp?: unknown; alerts?: unknown; calculators?: unknown } | null | undefined): WorkspaceSettings {
+export function settingsFromRow(row: { security?: unknown; leads?: unknown; inventory?: unknown; reports?: unknown; lists?: unknown; fields?: unknown; notifications?: unknown; visits?: unknown; matching?: unknown; whatsapp?: unknown; alerts?: unknown; calculators?: unknown; modules?: unknown } | null | undefined): WorkspaceSettings {
   const merge = <S extends SettingsSection>(s: S, stored: unknown): WorkspaceSettings[S] => {
     if (!stored || typeof stored !== 'object' || Array.isArray(stored) || !Object.keys(stored).length) return DEFAULT_SETTINGS[s]
     const { value } = normaliseSection(s, { ...DEFAULT_SETTINGS[s], ...(stored as object) })
@@ -335,6 +342,7 @@ export function settingsFromRow(row: { security?: unknown; leads?: unknown; inve
     whatsapp: merge('whatsapp', row?.whatsapp),
     alerts: leadAlertsFromStored(row?.alerts),
     calculators: calculatorsFromStored(row?.calculators),
+    modules: normaliseVisibility(row?.modules),
   }
 }
 

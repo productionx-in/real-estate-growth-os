@@ -12,6 +12,7 @@ import { notFound } from 'next/navigation'
 import { GitMerge, Pencil, AlertTriangle, ExternalLink, Layers, MessageCircle, Radio } from 'lucide-react'
 import { getWorkspaceLead, getLeadActivities } from '@/lib/dal/leads'
 import { getWorkspaceSettings } from '@/lib/dal/workspace-settings'
+import { hiddenByWorkspace } from '@/lib/settings/visibility'
 import { getVerifiedWorkspace } from '@/lib/dal/workspace'
 import { PageShell } from '@/components/layout/PageShell'
 import { LeadStatusBadge } from '@/components/leads/LeadStatusBadge'
@@ -131,7 +132,11 @@ export default async function LeadDetailPage({ params }: PageProps) {
   ])
   const mapLayouts = ((sharedLayouts.data ?? []) as unknown as { id: string; name: string; project: { name: string } | null }[])
     .map((l) => ({ id: l.id, label: `${l.project?.name ?? 'Project'} — ${l.name}` }))
-  const modules = await getModules(org.id)
+  // Panels follow what the workspace shows (Settings → Modules hides a module from menus and the lead page alike);
+  // the plan still decides what exists. Display only: the APIs check entitlements and permissions themselves.
+  const plan = await getModules(org.id)
+  const hiddenHere = new Set<string>(hiddenByWorkspace(workspaceSettings.modules, plan))
+  const modules = Object.fromEntries(Object.entries(plan).map(([k, on]) => [k, on && !hiddenHere.has(k)])) as typeof plan
   const { data: tagRows } = await service.from('leads').select('tags').eq('org_id', org.id).not('tags', 'eq', '{}').limit(2000)
   const orgTags = rankTags(tagRows ?? [])
   // Fixed lists (lead segments, 20260087): owners, admins and managers add the lead to them from "More".

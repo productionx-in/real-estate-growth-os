@@ -1,4 +1,4 @@
-// app/api/settings/workspace/route.ts — save one section of the workspace settings (Settings → Lead / Inventory / Report settings, Fields on leads, Locations).
+// app/api/settings/workspace/route.ts — save one section of the workspace settings (Settings → Lead / Inventory / Report settings, Fields on leads, Locations, Modules).
 // Owners and admins only; validated by lib/settings/workspace.ts; audited with what changed.
 import { NextResponse, type NextRequest } from 'next/server'
 import { z } from 'zod'
@@ -6,10 +6,12 @@ import { authorizeOrgAccess } from '@/lib/auth/tenant'
 import { auditMember } from '@/lib/dal/org-audit'
 import { getWorkspaceSettings, saveWorkspaceSection } from '@/lib/dal/workspace-settings'
 import { normaliseSection } from '@/lib/settings/workspace'
+import { visibilityProblem, type ModuleVisibility } from '@/lib/settings/visibility'
+import { getModules } from '@/lib/auth/entitlements'
 
 const Schema = z.object({
   orgId: z.string().uuid(),
-  section: z.enum(['security', 'leads', 'inventory', 'reports', 'lists', 'fields', 'notifications', 'visits', 'matching', 'whatsapp', 'alerts', 'calculators']),
+  section: z.enum(['security', 'leads', 'inventory', 'reports', 'lists', 'fields', 'notifications', 'visits', 'matching', 'whatsapp', 'alerts', 'calculators', 'modules']),
   value: z.record(z.string(), z.unknown()),
 })
 
@@ -26,6 +28,11 @@ export async function POST(request: NextRequest) {
   // Requiring two-step for everyone: the person switching it on must be using it, so they can't lock themselves out.
   if (section === 'security' && (value as { requireTwoStep: boolean }).requireTwoStep && !access.context.twoStep) {
     return NextResponse.json({ error: 'Turn on two-step verification for your own account first (You → Sign-in & security).' }, { status: 400 })
+  }
+  // Module visibility: plan entitlements win, and a module another shown module uses can't be hidden.
+  if (section === 'modules') {
+    const problem = visibilityProblem(value as ModuleVisibility, await getModules(orgId))
+    if (problem) return NextResponse.json({ error: problem }, { status: 400 })
   }
   const before = current[section]
   if (!(await saveWorkspaceSection(orgId, access.context.profile.id, section, value))) {

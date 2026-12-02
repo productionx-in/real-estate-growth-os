@@ -18,6 +18,7 @@ import { ModuleGate } from '@/components/layout/ModuleGate'
 import { DemoBanner } from '@/components/layout/DemoBanner'
 import { PushAlertsPrompt } from '@/components/notifications/PushAlertsPrompt'
 import { getWorkspaceSettings } from '@/lib/dal/workspace-settings'
+import { hiddenByWorkspace } from '@/lib/settings/visibility'
 import { WorkspacePrefsProvider } from '@/components/settings/WorkspacePrefs'
 import { LiveAlerts } from '@/components/notifications/LiveAlerts'
 import { Toaster } from '@/components/ui/toast'
@@ -37,7 +38,7 @@ export default async function OrgLayout({ children, params }: OrgLayoutProps) {
     ? await billingHoldStatus(workspace.org.id, workspace.profile.id) : { hold: false, canPay: false }
   const modules = await getModules(workspace.org.id)
   const disabledModules = Object.entries(modules).filter(([, on]) => !on).map(([m]) => m)
-  const [{ inventory: inv, alerts, security }, sales, twoStep] = await Promise.all([getWorkspaceSettings(workspace.org.id), getSalesStructure(workspace.org.id), createClient().then(readTwoStep)])
+  const [{ inventory: inv, alerts, security, modules: visibility }, sales, twoStep] = await Promise.all([getWorkspaceSettings(workspace.org.id), getSalesStructure(workspace.org.id), createClient().then(readTwoStep)])
   // Two-step verification (lib/auth/two-step.ts): the code each session, or set-up when the workspace requires it.
   // The server refuses the same requests (lib/auth/tenant.ts); this is the screen that lets the person continue.
   const need = twoStepNeed(twoStep, security.requireTwoStep)
@@ -49,7 +50,10 @@ export default async function OrgLayout({ children, params }: OrgLayoutProps) {
     )
   }
   // Team structure off → no Teams link (it is not a module; nav.ts MODULE_OF_SEGMENT).
-  const navDisabled = sales.teamsEnabled ? disabledModules : [...disabledModules, 'teams']
+  // Modules the workspace's owners/admins hid (Settings → Modules, lib/settings/visibility.ts): off in navigation, the
+  // command palette and the bottom bar; their pages show a "hidden" screen. Plan entitlements are applied first above.
+  const hiddenModules = hiddenByWorkspace(visibility, modules)
+  const navDisabled = [...disabledModules, ...hiddenModules, ...(sales.teamsEnabled ? [] : ['teams'])]
   const liveSupport = (await liveGrantsForOrg(workspace.org.id)).sort((a, b) => (b.expires_at ?? '').localeCompare(a.expires_at ?? ''))[0]
 
   return (
@@ -86,7 +90,7 @@ export default async function OrgLayout({ children, params }: OrgLayoutProps) {
         <PushAlertsPrompt />
         {/* On phones, leave room for the tab bar (and the home indicator) below the content. */}
         <main id="main" className="min-w-0 flex-1 overflow-x-clip overflow-y-auto pb-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom))] md:pb-0">
-          <WorkspacePrefsProvider value={{ areaUnitBuilt: inv.areaUnitBuilt, areaUnitLand: inv.areaUnitLand, canDeleteInventory: workspace.isAdmin, statusLabels: inv.statusLabels, ownerSells: sales.ownerSells, teamsEnabled: sales.teamsEnabled }}><ModuleGate disabled={disabledModules} orgSlug={workspace.org.slug} labels={{ ...MODULES }}>{children}</ModuleGate></WorkspacePrefsProvider>
+          <WorkspacePrefsProvider value={{ areaUnitBuilt: inv.areaUnitBuilt, areaUnitLand: inv.areaUnitLand, canDeleteInventory: workspace.isAdmin, statusLabels: inv.statusLabels, ownerSells: sales.ownerSells, teamsEnabled: sales.teamsEnabled }}><ModuleGate disabled={disabledModules} hidden={hiddenModules} canShow={workspace.isAdmin} orgSlug={workspace.org.slug} labels={{ ...MODULES }}>{children}</ModuleGate></WorkspacePrefsProvider>
         </main>
       </div>
       <Toaster />
