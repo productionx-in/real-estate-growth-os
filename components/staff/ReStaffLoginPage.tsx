@@ -25,18 +25,21 @@ export interface ReStaffLoginPageProps {
   onStaffSignIn?: (email: string, password: string) => Promise<void> | void;
   customerLoginHref?: string;
   helpHref?: string;
+  /** A message to show above the form on arrival (e.g. an expired setup link or a wrong-portal sign-in). */
+  notice?: string | null;
 }
 
 export default function ReStaffLoginPage({
   onStaffSignIn,
   customerLoginHref = "/login",
   helpHref = "/forgot-password",
+  notice = null,
 }: ReStaffLoginPageProps) {
   const gradId = useId();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(notice);
   const [submitting, setSubmitting] = useState(false);
   const [activePillar, setActivePillar] = useState(2);
   const [activeWin, setActiveWin] = useState(0);

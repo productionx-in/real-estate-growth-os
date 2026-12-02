@@ -148,9 +148,9 @@ export function AddStaffForm() {
     e.preventDefault()
     setBusy(true); setMsg(null); setLink(null); setCopied(false)
     try {
-      const r = await send('/api/platform/staff', 'POST', { email, role }) as { setupLink?: string | null; reissued?: boolean }
+      const r = await send('/api/platform/staff', 'POST', { email, role }) as { setupLink?: string | null; reissued?: boolean; emailed?: 'sent' | 'queued' | 'failed' | null }
       if (r.setupLink) setLink({ email, url: r.setupLink })
-      setMsg({ tone: 'success', text: r.reissued ? 'They had not signed in yet, so here is a fresh setup link.' : r.setupLink ? 'Added. Send them the setup link below.' : 'Added. They sign in with their existing password, then set up an authenticator app.' })
+      setMsg({ tone: r.setupLink && r.emailed === 'failed' ? 'danger' : 'success', text: r.setupLink ? `${r.reissued ? 'They had not signed in yet, so a fresh setup link was issued. ' : 'Added. '}${inviteDelivery(r.emailed)}` : 'Added. They already have an RE account: they sign in at /staff with their existing password, then set up an authenticator app.' })
       setEmail(''); router.refresh()
     } catch (err) { setMsg({ tone: 'danger', text: (err as Error).message }) } finally { setBusy(false) }
   }
@@ -171,18 +171,31 @@ export function AddStaffForm() {
             <Input readOnly aria-label="Setup link" value={link.url} onFocus={(e) => e.currentTarget.select()} className="font-mono text-[12px]" />
             <Button type="button" variant="secondary" onClick={copy}>{copied ? 'Copied' : 'Copy link'}</Button>
           </div>
-          <p className="text-[12px] text-muted">They open it, choose a password, then scan a QR code with an authenticator app. After that they sign in at /login?for=staff.</p>
+          <p className="text-[12px] text-muted">They open it, choose a password, then scan a QR code with an authenticator app. After that they sign in at /staff.</p>
         </div>
       )}
     </form>
   )
 }
 
-export function StaffControls({ id, role, active, self, founding = false }: { id: string; role: string; active: boolean; self: boolean; founding?: boolean }) {
+/** How the invitation e-mail went, in words for the owner. */
+function inviteDelivery(emailed: 'sent' | 'queued' | 'failed' | null | undefined) {
+  return emailed === 'sent' ? 'The invitation e-mail with their setup link has been sent.'
+    : emailed === 'queued' ? 'The invitation e-mail is queued and will be retried automatically; you can also send them the link below.'
+    : 'The invitation e-mail could not be sent (check Platform Admin → E-mail). Send them the link below privately.'
+}
+
+export function StaffControls({ id, role, active, self, founding = false, invited = false }: { id: string; role: string; active: boolean; self: boolean; founding?: boolean; invited?: boolean }) {
   const { busy, msg, run } = useAction()
   if (self) return <span className="text-[12px] text-subtle">You</span>
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
+      {active && invited && (
+        <Button size="sm" variant="secondary" disabled={busy}
+          onClick={() => run(async () => { const r = await send(`/api/platform/staff/${id}/invite`, 'POST', {}) as { emailed?: 'sent' | 'queued' | 'failed' }; if (r.emailed === 'failed') throw new Error('The e-mail could not be sent. Check Platform Admin → E-mail, or remove and add them again to copy a link.') }, 'Invitation sent again with a fresh link.')}>
+          Resend invite
+        </Button>
+      )}
       <Select aria-label="Role" className="h-9 w-44 text-[13px]" value={role} disabled={busy} onChange={(e) => run(() => send(`/api/platform/staff/${id}`, 'PATCH', { role: e.target.value }), 'Role changed.')}>
         {ROLE_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </Select>

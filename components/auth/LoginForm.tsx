@@ -1,5 +1,6 @@
 'use client'
 // components/auth/LoginForm.tsx
+import { checkPortal } from '@/lib/auth/portal-client'
 import { FullscreenLoader } from '@/components/ui/fullscreen-loader'
 import { useState } from 'react'
 import { Input } from '@/components/ui'
@@ -36,7 +37,12 @@ export function LoginForm({ defaultRedirect, staff = false }: { defaultRedirect?
     const { error: signInErr } = await supabase.auth.signInWithPassword({ email, password })
 
     if (signInErr) {
-      setError(signInErr.message)
+      setError(/banned/i.test(signInErr.message) ? 'This login is switched off. If it is the demo, ask RE to turn demo access on.' : signInErr.message)
+      setLoading(false)
+      return
+    }
+    try { await checkPortal(staff ? 'staff' : 'client') } catch (err) {
+      setError((err as Error).message)
       setLoading(false)
       return
     }

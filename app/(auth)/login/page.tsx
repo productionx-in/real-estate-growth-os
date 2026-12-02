@@ -25,6 +25,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   if (staff && sp.mode !== 'forgot') {
     const keep = new URLSearchParams()
     if (sp.redirectTo) keep.set('redirectTo', sp.redirectTo)
+    if (sp.error) keep.set('error', sp.error)
     redirect(`/staff${keep.size ? `?${keep}` : ''}`)
   }
   // Customers: the full RE sign-in page. Staff, and "forgot password", use the framed card below.

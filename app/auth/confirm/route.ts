@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
   const tokenHash = searchParams.get('token_hash')
   const type = searchParams.get('type') as EmailOtpType | null
   const next = safeRedirectPath(searchParams.get('next'))
-  const staff = next.startsWith('/platform') || next === '/account/security'
+  const staff = next.startsWith('/platform') || next === '/account/security' || searchParams.get('for') === 'staff'
   const failed = (problem: string) =>
     NextResponse.redirect(new URL(`/login?error=${problem}${type === 'recovery' ? '&mode=forgot' : ''}${staff ? '&for=staff' : ''}`, origin))
 
