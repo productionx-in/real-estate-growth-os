@@ -1,5 +1,5 @@
 // lib/integrations/portals/processor.ts
-// End-to-end inbound webhook event processor for Indian Property Portals (99acres, Magicbricks, Housing.com).
+// End-to-end inbound webhook event processor for Indian Property Portals (99acres, MagicBricks, Housing.com).
 
 import { createServiceClient } from '@/lib/supabase/server'
 import { decryptCredential } from '@/lib/integrations/crypto'

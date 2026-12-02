@@ -50,7 +50,7 @@ export function integrationReadiness(env: Env = process.env): IntegrationReadine
       { name: 'META_API_VERSION', purpose: 'Graph API version (defaults to v21.0).', optional: true },
     ], [
       'Add the Facebook Login for Business and Webhooks products to the app.',
-      'Webhooks → Page → subscribe to “leadgen” with the callback URL below.',
+      'Webhooks → Page → subscribe to “leadgen” with the callback URL shown on this page.',
       'App Review: pages_show_list, pages_read_engagement, pages_manage_metadata, pages_manage_ads, leads_retrieval, ads_read, ads_management.',
       'Business verification of the business portfolio that owns the app.',
     ]),
@@ -63,7 +63,7 @@ export function integrationReadiness(env: Env = process.env): IntegrationReadine
       'Add the WhatsApp product to the app and become a Tech Provider.',
       'Facebook Login for Business → create a configuration for WhatsApp Embedded Signup; copy its ID.',
       'Allowed domains: add the app domain for the JavaScript SDK.',
-      'Webhooks → WhatsApp Business Account → subscribe to “messages” with the callback URL below.',
+      'Webhooks → WhatsApp Business Account → subscribe to “messages” with the callback URL shown on this page.',
       'App Review: whatsapp_business_management, whatsapp_business_messaging, business_management.',
     ]),
     build(env, 'google_ads', 'Google Ads lead forms', [

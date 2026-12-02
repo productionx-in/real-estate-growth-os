@@ -15,9 +15,10 @@ test('new requests are visible: red Sales badge and a banner on Organisations', 
   assert.match(read('app/platform/organisations/page.tsx'), /Review and activate/)
 })
 test('Activate: only the Platform Owner, prefilled from the request, and the request is linked to the workspace', () => {
-  assert.match(read('app/platform/sales/[id]/page.tsx'), /role === 'super_admin'[\s\S]*\/admin\/provision\?prospect=\$\{p\.id\}/)
-  const page = read('app/(dashboard)/admin/provision/page.tsx')
-  assert.match(page, /platformUser\.role !== 'super_admin'/); assert.match(page, /if \(p && !p\.linked_org_id\)/)
+  assert.match(read('app/platform/sales/[id]/page.tsx'), /role === 'super_admin'[\s\S]*\/platform\/provision\?prospect=\$\{p\.id\}/)
+  const page = read('app/platform/provision/page.tsx')
+  assert.match(page, /access\.role !== 'super_admin'\) notFound\(\)/); assert.match(page, /if \(p && !p\.linked_org_id\)/)
+  assert.match(read('app/(dashboard)/admin/provision/page.tsx'), /redirect\(`\/platform\/provision/, 'old links still work')
   const route = read('app/api/admin/organisations/provision/route.ts')
   assert.match(route, /authenticatePlatformAdmin\(\['super_admin'\], true\)/)
   assert.match(route, /update\(\{ linked_org_id: orgId, stage: 'trial_started'/)

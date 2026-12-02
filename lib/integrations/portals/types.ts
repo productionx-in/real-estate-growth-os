@@ -1,5 +1,5 @@
 // lib/integrations/portals/types.ts
-// Domain and raw webhook payload types for Indian Property Portals (99acres, Magicbricks, Housing.com).
+// Domain and raw webhook payload types for Indian Property Portals (99acres, MagicBricks, Housing.com).
 
 export type PortalProvider =
   | 'property_portal_99acres'
@@ -23,7 +23,7 @@ export interface NinetyNineAcresPayload {
   [key: string]: unknown
 }
 
-export interface MagicbricksPayload {
+export interface MagicBricksPayload {
   id?: string
   name?: string
   mobile?: string
@@ -57,7 +57,7 @@ export interface HousingPayload {
 }
 
 export interface PortalConnectionMetadata {
-  portal_name: '99acres' | 'Magicbricks' | 'Housing.com'
+  portal_name: '99acres' | 'MagicBricks' | 'Housing.com'
   account_id?: string
   default_project_id?: string
   whitelisted_ips?: string[]

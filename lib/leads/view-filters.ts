@@ -55,7 +55,7 @@ export const SOURCE_LABELS: Record<LeadSource, string> = {
   google_ads: 'Google Ads',
   '99acres': '99acres',
   housing: 'Housing.com',
-  magicbricks: 'Magicbricks',
+  magicbricks: 'MagicBricks',
   whatsapp: 'WhatsApp',
   referral: 'Referral',
   walk_in: 'Walk-in',
