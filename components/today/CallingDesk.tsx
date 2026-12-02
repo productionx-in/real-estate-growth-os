@@ -3,10 +3,10 @@
 // the right with one-tap Call / WhatsApp and one-tap outcome pills. An outcome is saved (POST /api/leads/[id]/outcome,
 // which also schedules the next follow-up) and the desk moves straight to the next buyer — no page reload.
 // On phones the same queue becomes one card at a time.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ExternalLink, MessageCircle, Phone } from 'lucide-react'
+import { Clock, ExternalLink, MapPin, MessageCircle, Phone, StickyNote } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
 import { OUTCOME_RULES, type Outcome } from '@/lib/follow-ups/outcomes'
 import type { MyDayLead } from '@/lib/dal/follow-ups'
@@ -20,6 +20,15 @@ const PILLS: { outcome: Outcome; label: string; minutes?: number; atHour?: numbe
   { outcome: 'interested', label: 'Interested' },
   { outcome: 'site_visit_booked', label: 'Visit booked' },
   { outcome: 'not_interested', label: 'Not interested' },
+]
+
+type Brief = { activities: { type: string; note: string; at: string; ago?: string }[]; units: { unitNumber: string; projectName: string }[] }
+const ago = (iso: string) => { const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000); return m < 60 ? `${Math.max(1, m)}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago` }
+const inFuture = (d: Date) => Number.isFinite(d.getTime()) && d.getTime() > Date.now()
+/** Quick callback times beside "Callback 5 PM" (worked out when tapped). */
+const QUICK_TIMES: { label: string; at: () => Date }[] = [
+  { label: 'In 2 hours', at: () => new Date(Date.now() + 2 * 3600_000) },
+  { label: 'Tomorrow 10 AM', at: () => { const t = new Date(); t.setDate(t.getDate() + 1); t.setHours(10, 0, 0, 0); return t } },
 ]
 
 function followUpAt(p: (typeof PILLS)[number], now = new Date()): string | null {
@@ -50,6 +59,19 @@ export function CallingDesk({ orgSlug, waiting, overdue, today }: { orgSlug: str
   const sel = left.find((l) => l.id === selectedId) ?? left[0] ?? null
   const [busy, setBusy] = useState<Outcome | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // The buyer's last notes and the units they asked about, loaded as each buyer comes up (kept for the session).
+  const [briefs, setBriefs] = useState<Record<string, Brief | 'error'>>({})
+  const brief = sel ? briefs[sel.id] : undefined
+  useEffect(() => {
+    if (!sel || briefs[sel.id]) return
+    let gone = false
+    fetch(`/api/leads/${sel.id}/brief`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((b: Brief) => { if (!gone) setBriefs((all) => ({ ...all, [sel.id]: { ...b, activities: b.activities.map((a) => ({ ...a, ago: ago(a.at) })) } })) })
+      .catch(() => { if (!gone) setBriefs((all) => ({ ...all, [sel.id]: 'error' })) })
+    return () => { gone = true }
+  }, [sel, briefs])
+  const [picking, setPicking] = useState(false)
+  const [custom, setCustom] = useState('')
 
   function contact(l: Item, channel: 'call' | 'whatsapp') {
     void fetch(`/api/leads/${l.id}/contact`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ channel }), keepalive: true }).catch(() => undefined)
@@ -57,14 +79,15 @@ export function CallingDesk({ orgSlug, waiting, overdue, today }: { orgSlug: str
     else window.open(`https://wa.me/${l.phone.replace(/\D/g, '')}`, '_blank', 'noopener')
   }
 
-  async function record(p: (typeof PILLS)[number]) {
+  async function record(p: (typeof PILLS)[number], at?: Date) {
     if (!sel) return
-    setBusy(p.outcome); setError(null)
+    if (at && !inFuture(at)) { setError('Pick a time in the future.'); return }
+    setBusy(p.outcome); setError(null); setPicking(false)
     try {
-      const res = await fetch(`/api/leads/${sel.id}/outcome`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ outcome: p.outcome, followUpAt: followUpAt(p) }) })
+      const res = await fetch(`/api/leads/${sel.id}/outcome`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ outcome: p.outcome, followUpAt: at ? at.toISOString() : followUpAt(p) }) })
       const out = await res.json().catch(() => ({}))
       if (!res.ok) { setError(out.error ?? 'Could not save. Try again.'); return }
-      setDone((d) => ({ ...d, [sel.id]: p.label }))
+      setDone((d) => ({ ...d, [sel.id]: at ? `Callback ${at.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : p.label }))
       const next = left[left.findIndex((l) => l.id === sel.id) + 1] ?? left.find((l) => l.id !== sel.id) ?? null
       setSelectedId(next?.id ?? null)
       if (left.length <= 1) router.refresh()
@@ -102,6 +125,20 @@ export function CallingDesk({ orgSlug, waiting, overdue, today }: { orgSlug: str
               <button type="button" onClick={() => contact(sel, 'call')} className="btn-primary inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-brand px-5 text-[15px] font-semibold text-brand-foreground hover:bg-brand-hover sm:flex-none"><Phone className="size-5" aria-hidden /> Call {sel.phone}</button>
               <button type="button" onClick={() => contact(sel, 'whatsapp')} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-default px-5 text-[15px] font-semibold hover:bg-surface-hover"><MessageCircle className="size-5" aria-hidden /> WhatsApp</button>
             </div>
+            {/* Context without leaving the call: what was said last, and what they asked about. */}
+            {brief && brief !== 'error' && (brief.units.length > 0 || brief.activities.length > 0) && (
+              <div className="space-y-2 rounded-xl border border-default bg-surface-sunken/50 p-3">
+                {brief.units.length > 0 && (
+                  <p className="flex items-start gap-1.5 text-[13px]"><MapPin aria-hidden className="mt-0.5 size-3.5 shrink-0 text-brand" />
+                    <span>Asked about {brief.units.map((u) => `${u.unitNumber}${u.projectName ? ` (${u.projectName})` : ''}`).join(', ')}</span></p>
+                )}
+                {brief.activities.map((a, k) => (
+                  <p key={k} className="flex items-start gap-1.5 text-[13px] text-foreground"><StickyNote aria-hidden className="mt-0.5 size-3.5 shrink-0 text-subtle" />
+                    <span className="min-w-0"><span className="line-clamp-2">{a.note}</span><span className="text-[11px] text-subtle">{a.ago}</span></span></p>
+                ))}
+              </div>
+            )}
+            {brief === undefined && <div aria-hidden className="h-14 animate-pulse rounded-xl bg-surface-sunken" />}
             <div>
               <p className="mb-2 text-[12px] font-medium text-muted">How did it go? One tap saves it and opens the next buyer.</p>
               <div className="flex flex-wrap gap-2">
@@ -112,7 +149,24 @@ export function CallingDesk({ orgSlug, waiting, overdue, today }: { orgSlug: str
                     {busy === p.outcome ? 'Saving…' : p.label}
                   </button>
                 ))}
+                <button type="button" disabled={!!busy} onClick={() => setPicking((v) => !v)} aria-expanded={picking}
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-default px-4 text-[13px] font-medium hover:bg-surface-hover disabled:opacity-60">
+                  <Clock aria-hidden className="size-4" /> Callback at…
+                </button>
               </div>
+              {picking && (
+                <div className="surface-raised mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-default bg-surface p-2.5">
+                  {QUICK_TIMES.map((q) => (
+                    <button key={q.label} type="button" disabled={!!busy} onClick={() => void record(PILLS[2], q.at())}
+                      className="min-h-10 rounded-full bg-brand-light px-3.5 text-[13px] font-medium text-brand hover:bg-brand-light/70">{q.label}</button>
+                  ))}
+                  <label className="flex items-center gap-2 text-[13px]"><span className="sr-only">Custom date and time</span>
+                    <input type="datetime-local" value={custom} onChange={(e) => setCustom(e.target.value)} className="field min-h-10 rounded-lg border border-default bg-surface px-2 text-[13px]" />
+                  </label>
+                  <button type="button" disabled={!custom || !!busy} onClick={() => void record(PILLS[2], new Date(custom))}
+                    className="min-h-10 rounded-full border border-brand px-3.5 text-[13px] font-medium text-brand disabled:opacity-50">Set</button>
+                </div>
+              )}
               {error && <p className="mt-2 text-[12px] text-danger">{error}</p>}
             </div>
           </div>
