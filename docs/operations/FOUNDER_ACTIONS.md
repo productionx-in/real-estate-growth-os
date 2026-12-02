@@ -58,6 +58,9 @@ Same Meta app as above.
 - [ ] App Review: `whatsapp_business_management`, `whatsapp_business_messaging`, `business_management`.
 - [ ] Set in Vercel: `META_WA_CONFIG_ID`.
 - [ ] Payment method on the Meta business account for conversation charges (customers can also bring their own).
+- [ ] Submit the two RE templates — buyer visit OTP (`re_visit_otp`, Authentication) and the 9 PM brief
+      (`re_daily_brief`, Utility) — from the Production X WhatsApp account. Checklist, wording, samples and API payloads:
+      [WHATSAPP_TEMPLATES.md](WHATSAPP_TEMPLATES.md).
 
 ## 4. Google Ads lead forms
 
