@@ -18,5 +18,5 @@ assert.match(page, /const canAct = \['owner', 'admin', 'manager', 'team_lead', '
 assert.match(page, /actions=\{canAct\}/)
 
 const status = read('app/api/inventory/[inventoryId]/status/route.ts')
-assert.match(status, /\['booked', 'sold', 'blocked'\]\.includes\(parsed\.data\.new_status\)\s*\?\s*\['owner', 'admin', 'manager'\]/, 'the server still limits Booked to managers')
+assert.match(status, /\['booked', 'sold', 'blocked'\]\.includes\(parsed\.data\.new_status\)\s*\?\s*\['owner', 'admin', 'manager'\]/, 'a bare status change to Booked needs a manager; a booking with a buyer goes through the lead-scoped /api/sales/bookings')
 console.log('✓ plot-actions: team map Hold / Book and Quote')
