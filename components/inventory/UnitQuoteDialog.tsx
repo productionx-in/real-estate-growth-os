@@ -10,8 +10,10 @@ import { Button, Input } from '@/components/ui'
 import { costSheet, inr, type Charge } from '@/lib/calculators/finance'
 
 type QuoteData = {
-  unit: { id: string; unitNumber: string; projectName: string; area: number; areaUnit: string; rate: number; floor: number | null }
+  unit: { id: string; unitNumber: string; projectName: string; area: number; areaUnit: string; rate: number; floor: number | null; corner?: boolean; facing?: string | null }
   settings: { gstPct: number; stampDutyPct: number; registrationPct: number; charges: Charge[] }
+  /** PLC for this unit (corner, facing, floor rise), from the workspace's rules. */
+  premiums?: Charge[]
 }
 
 export function UnitQuoteDialog({ unitId, orgId, onClose }: { unitId: string; orgId: string; onClose: () => void }) {
@@ -38,7 +40,7 @@ export function UnitQuoteDialog({ unitId, orgId, onClose }: { unitId: string; or
     const s = data.settings
     return costSheet({
       area: data.unit.area, rate,
-      charges: s.charges.filter((c) => c.amount > 0 && !off[c.label]),
+      charges: [...(data.premiums ?? []), ...s.charges].filter((c) => c.amount > 0 && !off[c.label]),
       gstPct: off.GST ? 0 : s.gstPct, stampDutyPct: off['Stamp duty'] ? 0 : s.stampDutyPct, registrationPct: off.Registration ? 0 : s.registrationPct,
     })
   }, [data, rate, off])
@@ -84,6 +86,7 @@ export function UnitQuoteDialog({ unitId, orgId, onClose }: { unitId: string; or
   }
 
   const toggles = data ? [
+    ...(data.premiums ?? []).map((c) => c.label),
     ...data.settings.charges.filter((c) => c.amount > 0).map((c) => c.label),
     ...(data.settings.gstPct ? ['GST'] : []), ...(data.settings.stampDutyPct ? ['Stamp duty'] : []), ...(data.settings.registrationPct ? ['Registration'] : []),
   ] : []
@@ -91,7 +94,10 @@ export function UnitQuoteDialog({ unitId, orgId, onClose }: { unitId: string; or
   return (
     <ModalShell onClose={onClose} label="Share a quote" size="md">
       <div className="space-y-4 p-5">
-        <h2 className="text-[17px] font-semibold">Quote{data ? ` — ${data.unit.unitNumber}` : ''}</h2>
+        <div>
+          <h2 className="text-[17px] font-semibold">Quote{data ? ` — ${data.unit.unitNumber}` : ''}</h2>
+          {data && <p className="text-[12px] text-muted">{[data.unit.projectName, data.unit.corner ? 'Corner' : null, data.unit.facing ? `${data.unit.facing} facing` : null, data.unit.floor != null ? `Floor ${data.unit.floor}` : null].filter(Boolean).join(' · ')}</p>}
+        </div>
         {error && <p className="text-[13px] text-danger">{error}</p>}
         {!data ? (!error && <p className="text-[13px] text-muted">Loading…</p>) : (
           <>

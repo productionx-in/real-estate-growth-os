@@ -1,5 +1,6 @@
 // app/api/inventory/[inventoryId]/quote/route.ts — what a quote for this unit starts from: its area and rate, and the
-// workspace's standard charges and taxes (Settings → Calculators). Any member who can see inventory.
+// workspace's standard charges and taxes, and the PLC that applies to this unit (Settings → Calculators). Any member who can see inventory.
+import { unitPremiums } from '@/lib/calculators/plc'
 import { NextResponse, type NextRequest } from 'next/server'
 import { authorizeInventoryAccess } from '@/lib/auth/tenant'
 import { requireModule } from '@/lib/auth/entitlements'
@@ -13,7 +14,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   const { item, orgId } = auth.context
   { const gate = await requireModule(orgId, 'inventory'); if (gate) return gate }
   const [{ data: u }, settings, { data: project }] = await Promise.all([
-    createServiceClient().from('inventory_items').select('unit_number, area_value, area_unit, plot_area, base_rate, total_price, floor_number').eq('id', item.id).maybeSingle(),
+    createServiceClient().from('inventory_items').select('unit_number, area_value, area_unit, plot_area, base_rate, total_price, floor_number, is_corner_plot, facing').eq('id', item.id).maybeSingle(),
     getWorkspaceSettings(orgId),
     createServiceClient().from('projects').select('name').eq('id', item.project_id).maybeSingle(),
   ])
@@ -22,7 +23,9 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   const rate = Number(u.base_rate ?? 0) || (area > 0 && u.total_price ? Math.round(Number(u.total_price) / area) : 0)
   const c = settings.calculators
   return NextResponse.json({
-    unit: { id: item.id, unitNumber: u.unit_number, projectName: project?.name ?? '', area, areaUnit: u.area_unit ?? 'sqft', rate, floor: u.floor_number ?? null },
+    unit: { id: item.id, unitNumber: u.unit_number, projectName: project?.name ?? '', area, areaUnit: u.area_unit ?? 'sqft', rate, floor: u.floor_number ?? null, corner: u.is_corner_plot === true, facing: u.facing ?? null },
+    // This unit's preferential location charges under the workspace's PLC rules (corner, facing, floor rise).
+    premiums: unitPremiums({ isCorner: u.is_corner_plot === true, facing: u.facing ?? null, floor: u.floor_number ?? null }, c.plc),
     settings: { gstPct: c.gstPct, stampDutyPct: c.stampDutyPct, registrationPct: c.registrationPct, charges: c.charges },
   })
 }
