@@ -49,8 +49,8 @@ await test('public map: ?cp and ?v are cleaned, enquiries carry them, the view b
   assert.match(page, /cleanPartnerCode\(sp\.cp\)/); assert.match(page, /cleanShareToken\(sp\.v\)/); assert.match(page, /<MapViewBeacon/)
   assert.match(read('components/plots/PlotEnquiryForm.tsx'), /cp: tracking\?\.cp, v: tracking\?\.v/)
   const route = read('app/api/public/plot-maps/[token]/enquiry/route.ts')
-  assert.match(route, /linkLeadUnit\(db, \{ orgId: map\.orgId, leadId, unitId,/)
-  assert.match(route, /attributeToPartner\(db, \{ orgId: map\.orgId, leadId, code \}\)/)
+  assert.match(route, /const orgId = map\.orgId[\s\S]*linkLeadUnit\(db, \{ orgId, leadId, unitId,/)
+  assert.match(route, /attributeToPartner\(db, \{ orgId, leadId, code \}\)/)
 })
 
 await test('workspace: buyer share links need someone who can work the lead; partner links need a manager', () => {

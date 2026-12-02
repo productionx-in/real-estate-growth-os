@@ -93,7 +93,7 @@ test('maps refresh themselves while visible; the public page can be embedded in 
   assert.match(ar, /document\.visibilityState === 'visible'/)
   assert.match(read('app/m/[token]/page.tsx'), /<AutoRefresh seconds=\{30\} \/>/)
   assert.match(read('app/(dashboard)/[orgSlug]/projects/[projectId]/map/page.tsx'), /<AutoRefresh seconds=\{30\} \/>/)
-  assert.match(read('app/m/[token]/page.tsx'), /const embed = \(await searchParams\)\.embed === '1'/)
+  assert.match(read('app/m/[token]/page.tsx'), /const sp = await searchParams[\s\S]*const embed = sp\.embed === '1'/)
 })
 
 console.log(`\nPlot map publishing: ${passed} checks passed.`)

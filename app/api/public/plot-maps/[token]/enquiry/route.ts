@@ -59,14 +59,15 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   // The exact plot on the lead, and the broker's 45-day credit when the link was theirs. Never blocks the reply.
   const leadId = (result as { leadId?: string }).leadId
   if (leadId) {
+    const orgId = map.orgId // the map's own organisation, never the request's
     const db = createServiceClient() as unknown as Parameters<typeof linkLeadUnit>[0]
     // The public map carries no internal ids: find the unit through the layout's links (or the project's unit number).
     const { data: unit } = await (db as unknown as { from: (t: string) => any }).from('plot_layout_links') // eslint-disable-line @typescript-eslint/no-explicit-any
       .select('unit:inventory_items!inner(id, unit_number)').eq('layout_id', map.id).eq('unit.unit_number', plot.unitNumber).limit(1).maybeSingle()
     const unitId = (unit as { unit?: { id: string } } | null)?.unit?.id
-    if (unitId) await linkLeadUnit(db, { orgId: map.orgId, leadId, unitId, source: b.kind === 'site_visit' ? 'map_visit_request' : 'map_enquiry' }).catch(() => false)
+    if (unitId) await linkLeadUnit(db, { orgId, leadId, unitId, source: b.kind === 'site_visit' ? 'map_visit_request' : 'map_enquiry' }).catch(() => false)
     const code = cleanPartnerCode(b.cp)
-    if (code) await attributeToPartner(db, { orgId: map.orgId, leadId, code }).catch(() => null)
+    if (code) await attributeToPartner(db, { orgId, leadId, code }).catch(() => null)
   }
   return NextResponse.json({ success: true })
 }

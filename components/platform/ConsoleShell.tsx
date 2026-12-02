@@ -12,6 +12,7 @@ import {
   Globe, PlayCircle, UserRound,
 } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
+import { ConsoleSearch } from '@/components/platform/ConsoleSearch'
 import { createClient } from '@/lib/supabase/client'
 import { ThemeToggle } from '@/components/theme/ThemeToggle'
 import { AppearanceMenu } from '@/components/theme/AppearanceMenu'
@@ -184,7 +185,7 @@ export function ConsoleShell({ groups, userLabel, roleLabel, avatarUrl = null, c
             <Menu className="size-5" aria-hidden="true" />
           </button>
           <p className="min-w-0 truncate text-[16px] font-semibold md:text-[18px]">{groups.length ? pageTitle(groups, pathname) : 'Verify it’s you'}</p>
-          <div className="ml-auto flex shrink-0 items-center gap-1"><ThemeToggle /><UserMenu userLabel={userLabel} roleLabel={roleLabel} avatarUrl={avatarUrl} /></div>
+          <div className="ml-auto flex shrink-0 items-center gap-1">{groups.length > 0 && <ConsoleSearch />}<ThemeToggle /><UserMenu userLabel={userLabel} roleLabel={roleLabel} avatarUrl={avatarUrl} /></div>
         </header>
         <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 overflow-x-clip px-4 py-6 md:px-8 md:py-8">{children}</main>
       </div>

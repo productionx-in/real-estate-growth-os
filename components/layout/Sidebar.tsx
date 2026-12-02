@@ -170,7 +170,7 @@ export function Sidebar({
         </div>
 
         {/* Links */}
-        <nav className={cn('flex-1 space-y-5 overflow-y-auto py-3', rail ? 'px-2' : 'px-2.5')}>
+        <nav className={cn('flex-1 space-y-5 overflow-y-auto pt-3 pb-8', rail ? 'px-2' : 'px-2.5')}>
           {groups.map((g, i) => (
             <div key={g.title ?? i}>
               {g.title && (rail

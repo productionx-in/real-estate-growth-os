@@ -1,6 +1,7 @@
 // components/sales/SalesOperationsView.tsx
 'use client'
 
+import Link from 'next/link'
 import React, { useState } from 'react'
 import type { SiteVisit, Booking, ChannelPartner, Deal } from '@/lib/sales/types'
 
@@ -10,6 +11,9 @@ interface SalesOperationsViewProps {
   initialChannelPartners: ChannelPartner[]
   initialDeals: Deal[]
   orgName: string
+  orgSlug?: string
+  /** Active leads per pipeline stage, from Leads (whole organisation). */
+  leadCounts?: Record<string, number>
 }
 
 export function SalesOperationsView({
@@ -18,6 +22,8 @@ export function SalesOperationsView({
   initialChannelPartners,
   initialDeals,
   orgName: _orgName,
+  orgSlug,
+  leadCounts,
 }: SalesOperationsViewProps) {
   const [activeTab, setActiveTab] = useState<'visits' | 'bookings' | 'partners' | 'deals'>('deals')
   const [siteVisits] = useState<SiteVisit[]>(initialSiteVisits)
@@ -72,16 +78,21 @@ export function SalesOperationsView({
                     <span className="text-xs font-semibold uppercase tracking-wider text-muted">
                       {stage.replace(/_/g, ' ')}
                     </span>
-                    <span className="text-xs bg-surface-hover text-muted px-2 py-0.5 rounded-full font-medium">
-                      {stageDeals.length}
+                    <span className="text-xs bg-surface-hover text-muted px-2 py-0.5 rounded-full font-medium" title={leadCounts ? 'Leads at this stage' : 'Deals at this stage'}>
+                      {leadCounts ? (leadCounts[stage] ?? 0) : stageDeals.length}
                     </span>
                   </div>
                   <div className="text-sm font-semibold text-foreground mb-3">
                     ₹{(totalVal / 100000).toFixed(1)} Lakhs
                   </div>
                   <div className="space-y-2">
+                    {leadCounts && (leadCounts[stage] ?? 0) > stageDeals.length && orgSlug && (
+                      <Link href={`/${orgSlug}/leads`} className="block text-[12px] font-medium text-brand hover:underline">
+                        {(leadCounts[stage] ?? 0) - stageDeals.length} lead{(leadCounts[stage] ?? 0) - stageDeals.length === 1 ? '' : 's'} without a deal value →
+                      </Link>
+                    )}
                     {stageDeals.length === 0 ? (
-                      <p className="text-xs text-subtle italic">No deals in this stage</p>
+                      <p className="text-xs text-subtle italic">No deal values yet</p>
                     ) : (
                       stageDeals.map((deal) => (
                         <div
@@ -126,7 +137,11 @@ export function SalesOperationsView({
           <div className="divide-y divide-default">
             {siteVisits.length === 0 ? (
               <div className="p-8 text-center text-sm text-subtle">
-                No site visits recorded yet. Schedule a visit from the Lead Detail page.
+                <p>No site visits recorded yet. Schedule one from a lead, or see every visit on the Site visits page.</p>
+                {orgSlug && <div className="mt-3 flex flex-wrap justify-center gap-2">
+                  <Link href={`/${orgSlug}/visits`} className="btn-primary inline-flex min-h-11 items-center rounded-full bg-brand px-4 text-[13px] font-semibold text-brand-foreground hover:bg-brand-hover">Open site visits</Link>
+                  <Link href={`/${orgSlug}/leads`} className="inline-flex min-h-11 items-center rounded-full border border-default px-4 text-[13px] font-semibold text-foreground hover:bg-surface-hover">Go to leads</Link>
+                </div>}
               </div>
             ) : (
               siteVisits.map((visit) => (
@@ -165,7 +180,10 @@ export function SalesOperationsView({
           <div className="divide-y divide-default">
             {bookings.length === 0 ? (
               <div className="p-8 text-center text-sm text-subtle">
-                No bookings recorded yet. Convert an active hold or book directly from the inventory Explorer.
+                <p>No bookings recorded yet. Book a unit from inventory, or convert an active hold.</p>
+                {orgSlug && <div className="mt-3 flex justify-center">
+                  <Link href={`/${orgSlug}/inventory`} className="btn-primary inline-flex min-h-11 items-center rounded-full bg-brand px-4 text-[13px] font-semibold text-brand-foreground hover:bg-brand-hover">+ New booking from inventory</Link>
+                </div>}
               </div>
             ) : (
               bookings.map((b) => (
@@ -201,7 +219,10 @@ export function SalesOperationsView({
           <div className="divide-y divide-default">
             {partners.length === 0 ? (
               <div className="p-8 text-center text-sm text-subtle">
-                No channel partners registered yet. Onboard brokers with their RERA credentials to track sourcing attribution.
+                <p>No channel partners registered yet. Add brokers with their RERA details to track who brought each buyer.</p>
+                {orgSlug && <div className="mt-3 flex justify-center">
+                  <Link href={`/${orgSlug}/partners`} className="btn-primary inline-flex min-h-11 items-center rounded-full bg-brand px-4 text-[13px] font-semibold text-brand-foreground hover:bg-brand-hover">+ Register partner</Link>
+                </div>}
               </div>
             ) : (
               partners.map((cp) => (

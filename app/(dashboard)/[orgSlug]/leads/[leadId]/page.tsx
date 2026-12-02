@@ -1,6 +1,7 @@
 // app/(dashboard)/[orgSlug]/leads/[leadId]/page.tsx
 import { LeadMapCard } from '@/components/leads/LeadMapCard'
 import { leadSpatial } from '@/lib/dal/spatial'
+import { PageCrumb } from '@/components/layout/PageCrumb'
 import { DealCredit } from '@/components/leads/DealCredit'
 import { assignableRolesFor } from '@/lib/dal/sales-structure'
 import type { Metadata } from 'next'
@@ -197,6 +198,8 @@ export default async function LeadDetailPage({ params }: PageProps) {
   )
 
   return (
+    <>
+    <PageCrumb label={lead.name} />
     <PageShell
       back={{ href: `/${orgSlug}/leads`, label: 'Leads' }}
       title={lead.name}
@@ -574,5 +577,6 @@ export default async function LeadDetailPage({ params }: PageProps) {
         </>
       )}
     </PageShell>
+    </>
   )
 }

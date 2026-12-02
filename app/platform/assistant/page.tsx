@@ -44,9 +44,9 @@ export default async function RioInsights() {
           <a href="/api/platform/assistant/export" className="btn-primary inline-flex min-h-10 items-center gap-2 rounded-lg bg-brand px-4 text-[13px] font-medium text-brand-foreground hover:bg-brand-hover"><Download className="size-4" aria-hidden="true" />Export all (JSONL)</a>
         </>} />
       <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <FocusTile label="Conversations" value={c.length} icon={MessageSquare} href="/platform/assistant" hint={`${c.filter((x) => x.context === 'website').length} website · ${c.filter((x) => x.context === 'workspace').length} workspace`} />
+        <FocusTile label="Conversations" value={c.length} icon={MessageSquare} href="/platform/assistant" hint={(() => { const w = c.filter((x) => x.context === 'website').length, k = c.filter((x) => x.context === 'workspace').length, o = c.length - w - k; return `${w} website · ${k} workspace${o ? ` · ${o} other` : ''}` })()} />
         <FocusTile label="Answers rated helpful" value={pct(rated.filter((m) => m.rating === 1).length, rated.length)} icon={ThumbsUp} tone="good" href="/platform/assistant" hint={`${rated.length} of ${a.length} answers rated`} />
-        <FocusTile label="Handed to a person" value={pct(a.filter((m) => m.handoff).length, a.length)} icon={Bot} href="/platform/assistant" hint="Lower is better, if ratings stay high" />
+        <FocusTile label="Handed to a person" value={pct(a.filter((m) => m.handoff).length, a.length)} icon={Bot} href="/platform/assistant" hint="Lower is better" />
         <FocusTile label="Callbacks requested" value={c.filter((x) => x.callback_saved).length} icon={PhoneCall} tone="good" href="/platform/sales?owner=none" hint="In Sales, campaign rio-chat" />
       </section>
       <div className="grid gap-4 lg:grid-cols-3">

@@ -80,6 +80,14 @@ export async function recordMapShareView(db: Db, token: string, layoutId: string
   return (Array.isArray(data) ? data[0] : data) as { org_id: string; lead_id: string; layout_id: string } | null
 }
 
+/** Taxes and standard charges for the full-cost estimate on a shared map — only when the developer shows prices. */
+export async function mapCostSettings(map: { orgId: string; showPrices: boolean }) {
+  if (!map.showPrices) return null
+  const { getWorkspaceSettings } = await import('@/lib/dal/workspace-settings')
+  const c = (await getWorkspaceSettings(map.orgId)).calculators
+  return { gstPct: c.gstPct, stampDutyPct: c.stampDutyPct, registrationPct: c.registrationPct, charges: c.charges }
+}
+
 export interface LeadSpatial {
   units: { unitId: string; unitNumber: string; projectId: string; projectName: string; status: string; source: string }[]
   partner: { name: string; lockedUntil: string; active: boolean } | null
