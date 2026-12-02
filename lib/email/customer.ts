@@ -7,6 +7,7 @@ import { renderEmail } from '@/lib/email/layout'
 export type CustomerEmailKind = 'welcome' | 'trial_ending' | 'trial_ended' | 'invoice_issued' | 'payment_received' | 'payment_failed' | 'workspace_state'
   | 'plan_active' | 'member_joined' | 'daily_member' | 'daily_manager' | 'weekly_manager'
   | 'plot_map_activated' | 'plot_map_action_needed' | 'plot_map_published' | 'plot_map_delayed'
+  | 'trial_extended' | 'support_reply' | 'support_update' | 'member_added' | 'modules_changed' | 'support_staff'
 
 export interface Rendered { subject: string; html: string; text: string }
 
@@ -184,4 +185,59 @@ export const customerEmails = {
       ],
       cta: { label: 'See progress', url: o.url },
     }),
+
+  trial_extended: (o: { orgName: string; days: number; endsAt: string; url: string }) =>
+    out(`Your RE trial has been extended`, {
+      preheader: `${o.orgName} now has until ${day(o.endsAt)}.`,
+      heading: 'Your trial has been extended',
+      paragraphs: [
+        `Good news — the RE team has extended the free trial of **${o.orgName}** by **${o.days} day${o.days === 1 ? '' : 's'}**.`,
+        `It now runs until **${day(o.endsAt)}**, with everything switched on.`,
+        'Want help getting the most out of it, or choosing a plan? Reply to this e-mail.',
+      ],
+      cta: { label: 'Open your workspace', url: o.url },
+    }),
+
+  support_reply: (o: { orgName: string; subject: string; url: string }) =>
+    out(`RE support replied: ${o.subject}`, {
+      preheader: 'There is a new reply on your support case.',
+      heading: 'You have a reply from RE support',
+      paragraphs: [`The RE team replied to your case **“${o.subject}”** for ${o.orgName}.`, 'Open the case to read it and reply.'],
+      cta: { label: 'Read the reply', url: o.url },
+    }),
+
+  support_update: (o: { orgName: string; subject: string; status: string; url: string }) =>
+    out(`Support case ${o.status}: ${o.subject}`, {
+      preheader: `Your support case is now ${o.status}.`,
+      heading: `Your support case is ${o.status}`,
+      paragraphs: [`Your case **“${o.subject}”** for ${o.orgName} is now **${o.status}**.`, 'If something still isn’t right, reply on the case and it reopens.'],
+      cta: { label: 'Open the case', url: o.url },
+    }),
+
+  member_added: (o: { orgName: string; name: string; role: string; url: string }) =>
+    out(`${o.name} joined ${o.orgName} on RE`, {
+      preheader: `${o.name} accepted the invitation.`,
+      heading: `${o.name} joined your team`,
+      paragraphs: [`**${o.name}** accepted the invitation and joined **${o.orgName}** as **${o.role.replace('_', ' ')}**.`, 'Add them to a team and a routing rule so new leads reach them.'],
+      cta: { label: 'Open Team', url: o.url },
+    }),
+
+  modules_changed: (o: { orgName: string; module: string; enabled: boolean; url: string }) =>
+    out(o.enabled ? `${o.module} is now switched on in RE` : `${o.module} has been switched off in RE`, {
+      preheader: `A change to the modules in ${o.orgName}.`,
+      heading: o.enabled ? `${o.module} is switched on` : `${o.module} is switched off`,
+      paragraphs: [o.enabled
+        ? `The RE team switched on **${o.module}** for **${o.orgName}**. Your team can use it now.`
+        : `The RE team switched off **${o.module}** for **${o.orgName}**. Its data is kept; it can be switched back on.`, 'Questions? Reply to this e-mail.'],
+      cta: { label: 'Open your workspace', url: o.url },
+    }),
+
+  support_staff: (o: { orgName: string; subject: string; event: 'opened' | 'replied'; who: string; priority: string; url: string }) =>
+    ({ subject: `[Support] ${o.event === 'opened' ? 'New case' : 'Customer replied'}: ${o.subject} — ${o.orgName}`, ...renderEmail({
+      reason: 'Sent to the RE support team.',
+      preheader: `${o.who} at ${o.orgName}`,
+      heading: o.event === 'opened' ? 'New support case' : 'A customer replied',
+      paragraphs: [`**${o.orgName}** · ${o.who} · priority **${o.priority}**`, `“${o.subject}”`],
+      cta: { label: 'Open in the console', url: o.url },
+    }) }),
 } as const

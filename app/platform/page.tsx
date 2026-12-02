@@ -233,7 +233,7 @@ export default async function ConsoleHome() {
     </Panel>
   )
   const revenueKpis = (
-    <section aria-label="Key figures" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <section aria-label="Key figures" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4 [&>*]:min-w-0">
       <KpiCard label="Monthly recurring revenue" value={inr(f.mrrPaise)} icon={IndianRupee} tone="highlight" hint="Contracted prices, before GST" />
       <KpiCard label="Paying subscriptions" value={f.subscriptions.paying} icon={BadgeIndianRupee} tone="good" hint={`${f.subscriptions.trial} on trial · ${f.subscriptions.trialsEndingThisWeek} ending this week`} />
       <KpiCard label="Customer workspaces" value={f.organisations.developer + f.organisations.agency} icon={Building2} hint={`${f.organisations.developer} developers · ${f.organisations.agency} agencies`} href="/platform/organisations" />
@@ -243,7 +243,7 @@ export default async function ConsoleHome() {
     </section>
   )
 
-  const grid = (...nodes: React.ReactNode[]) => <div className="grid gap-4 lg:grid-cols-3">{nodes}</div>
+  const grid = (...nodes: React.ReactNode[]) => <div className="grid gap-4 lg:grid-cols-3 [&>*]:min-w-0">{nodes}</div>
   const body: Record<StaffRole, React.ReactNode> = {
     super_admin: <>{revenueKpis}{grid(healthPanel, healthMix)}{grid(growth, funnelPanel)}{grid(teamPanel, priorityPanel)}{grid(activityPanel, subscriptions)}</>,
     platform_admin: <>{grid(healthPanel, healthMix)}{grid(queuePanel, priorityPanel)}{grid(growth, subscriptions)}</>,
@@ -260,7 +260,7 @@ export default async function ConsoleHome() {
         <h1 className="text-[22px] font-semibold tracking-tight">{greeting()}, {access.label.split(/[\s@]/)[0]}</h1>
         <p className="mt-1 text-[13px] text-muted">{ROLE_LABEL[role]} · {FOCUS_LINE[role]}</p>
       </div>
-      <section aria-label="Needs you first" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">{focus[role]}</section>
+      <section aria-label="Needs you first" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4 [&>*]:min-w-0">{focus[role]}</section>
       {body[role]}
     </div>
   )

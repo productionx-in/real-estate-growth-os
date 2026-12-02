@@ -17,6 +17,9 @@ export const ALERTS = {
   achievement: { label: 'I unlock an achievement, finish a mission or reach a target', hint: 'Including level ups.', urgent: false },
   plot_map: { label: 'Plot map setup news', hint: 'When your plot map needs something or is ready to review.', urgent: false },
   document_viewed: { label: 'A buyer opened a document I shared', hint: 'The first time they open it.', urgent: false },
+  account: { label: 'News about our account (owners and admins)', hint: 'A trial extended, a module switched on or off.', urgent: false },
+  support: { label: 'RE support replies to my case', hint: 'And when the case is resolved or closed.', urgent: true },
+  team: { label: 'Someone joins our team (owners and admins)', hint: 'When an invitation is accepted.', urgent: false },
 } as const
 export type AlertType = keyof typeof ALERTS
 
