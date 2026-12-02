@@ -1,7 +1,7 @@
 // app/api/sales/site-visits/route.ts
 import { NextResponse, type NextRequest } from 'next/server'
 import { getSiteVisits, scheduleSiteVisit, updateSiteVisit } from '@/lib/dal/sales'
-import { authorizeSalesRequest } from '@/lib/sales/auth'
+import { authorizeSalesLead, authorizeSalesRecordLead, authorizeSalesRequest } from '@/lib/sales/auth'
 import { SALES_WRITE_ROLES } from '@/lib/auth/permissions'
 import type { SiteVisitStatus } from '@/lib/sales/types'
 import { requireModule } from '@/lib/auth/entitlements'
@@ -32,6 +32,7 @@ export async function POST(request: NextRequest) {
     const auth = await authorizeSalesRequest(body.orgId, SALES_WRITE_ROLES)
     if (!auth.success) return auth.response
     { const gate = await requireModule(auth.context.orgId, 'sales'); if (gate) return gate }
+    { const denied = await authorizeSalesLead(auth.context.orgId, body.leadId); if (denied) return denied }
 
     if (!body.projectId || !body.leadId || !body.scheduledAt) {
       return NextResponse.json(
@@ -70,6 +71,7 @@ export async function PATCH(request: NextRequest) {
     const auth = await authorizeSalesRequest(body.orgId, SALES_WRITE_ROLES)
     if (!auth.success) return auth.response
     { const gate = await requireModule(auth.context.orgId, 'sales'); if (gate) return gate }
+    { const denied = await authorizeSalesRecordLead(auth.context.orgId, 'site_visits', body.id); if (denied) return denied }
 
     if (!body.id) {
       return NextResponse.json({ error: 'Missing site visit id' }, { status: 400 })
