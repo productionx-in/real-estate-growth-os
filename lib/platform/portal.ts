@@ -406,7 +406,7 @@ export async function listStaff(db: Db, actor: Actor) {
   const out = []
   for (const s of data ?? []) {
     const { data: u } = await db.auth.admin.getUserById(s.user_id)
-    out.push({ ...s, founding: s.id === founding, email: u?.user?.email ?? '—', mfa: (u?.user?.factors ?? []).some((f: { status: string }) => f.status === 'verified') })
+    out.push({ ...s, founding: s.id === founding, email: u?.user?.email ?? '—', invited: Boolean(u?.user && !setupFinished(u.user)), mfa: (u?.user?.factors ?? []).some((f: { status: string }) => f.status === 'verified') })
   }
   return { success: true as const, data: out }
 }
@@ -434,7 +434,8 @@ export async function addStaff(db: Db, actor: Actor, email: string, role: StaffR
       const again = await staffSetupLink(db, email, 'recovery', origin)
       if (!again.success) return again
       await audit(db, actor, 'staff.setup_link_reissued', 'platform_users', existing.id, { email })
-      return { success: true as const, data: { id: existing.id as string, setupLink: again.data.link, reissued: true } }
+      const emailed = await emailStaffInvite(db, actor, { platformUserId: existing.id as string, email, link: again.data.link })
+      return { success: true as const, data: { id: existing.id as string, setupLink: again.data.link, reissued: true, emailed } }
     }
     return fail('This person is already on the staff list; change their role instead.', 409)
   }
@@ -445,12 +446,56 @@ export async function addStaff(db: Db, actor: Actor, email: string, role: StaffR
   const { data, error } = await db.from('platform_users').insert({ user_id: target, role, is_active: true, mfa_enforced: true }).select('id').single()
   if (error) return fail(error.message, 400)
   await audit(db, actor, 'staff.added', 'platform_users', data.id, { email, role, setup_link_issued: Boolean(setupLink) })
-  return { success: true as const, data: { id: data.id as string, setupLink, reissued: false } }
+  const emailed = setupLink ? await emailStaffInvite(db, actor, { platformUserId: data.id as string, email, link: setupLink }) : null
+  return { success: true as const, data: { id: data.id as string, setupLink, reissued: false, emailed } }
+}
+
+/** A fresh one-time setup link for a staff member who has not finished setting up (no authenticator yet), e-mailed to them (and returned, so the
+ *  owner can also pass it on privately). Someone who has signed in resets their own password from /staff. */
+export async function resendStaffInvite(db: Db, actor: Actor, platformUserId: string, origin: string | null) {
+  if (!can(actor.role, 'staff')) return fail('Not permitted.', 403)
+  const { data: s } = await db.from('platform_users').select('id, user_id, is_active').eq('id', platformUserId).maybeSingle()
+  if (!s) return fail('Staff member not found.', 404)
+  if (!s.is_active) return fail('Reactivate this person first.', 409)
+  const { data: u } = await db.auth.admin.getUserById(s.user_id)
+  const email = u?.user?.email
+  if (!email) return fail('This account has no e-mail address.', 409)
+  if (setupFinished(u?.user)) return fail('They have already finished setting up. If they forgot their password, they can reset it from the staff sign-in page.', 409)
+  const link = await staffSetupLink(db, email, 'recovery', origin)
+  if (!link.success) return link
+  await audit(db, actor, 'staff.setup_link_reissued', 'platform_users', s.id, { email })
+  const emailed = await emailStaffInvite(db, actor, { platformUserId: s.id, email, link: link.data.link })
+  return { success: true as const, data: { id: s.id as string, setupLink: link.data.link, reissued: true, emailed } }
+}
+
+/** Set-up is finished once the person has an authenticator app (they chose a password and signed in to enrol it).
+ *  Opening the setup link alone already counts as a sign-in, so last_sign_in_at cannot tell. */
+export function setupFinished(user: { factors?: { status: string }[] | null } | null | undefined): boolean {
+  return (user?.factors ?? []).some((f) => f.status === 'verified')
+}
+
+/** E-mail the setup link (stored only encrypted in the outbox). Returns how delivery went; never throws. */
+async function emailStaffInvite(db: Db, actor: Actor, i: { platformUserId: string; email: string; link: string }): Promise<'sent' | 'queued' | 'failed'> {
+  try {
+    const { sendEmailNow, sealForPayload } = await import('@/lib/email/service')
+    const { createHash } = await import('node:crypto')
+    const { data: p } = await db.from('profiles').select('full_name').eq('auth_user_id', actor.userId).maybeSingle()
+    const { data: row } = await db.from('platform_users').select('role').eq('id', i.platformUserId).maybeSingle()
+    const r = await sendEmailNow(db, {
+      orgId: null, category: 'staff', template: 'staff.invite', to: i.email,
+      idempotencyKey: `staff-invite:${i.platformUserId}:${createHash('sha256').update(i.link).digest('hex').slice(0, 16)}`,
+      payload: { platformUserId: i.platformUserId, role: ROLE_LABEL[(row?.role ?? 'sales_rep') as StaffRole] ?? 'Staff', inviterName: p?.full_name ?? null, linkEnc: sealForPayload(i.link) },
+    })
+    return r.outcome === 'sent' ? 'sent' : r.outcome === 'failed' ? 'failed' : 'queued'
+  } catch (e) {
+    console.error('[staff] invite e-mail failed', e instanceof Error ? e.message : e)
+    return 'failed'
+  }
 }
 
 /** One-time link that signs the person in once and opens "Set a new password". Never logged or audited itself. */
 export function staffSetupUrl(origin: string, tokenHash: string, type: 'invite' | 'recovery') {
-  const q = new URLSearchParams({ token_hash: tokenHash, type, next: '/reset-password' })
+  const q = new URLSearchParams({ token_hash: tokenHash, type, next: '/reset-password', for: 'staff' })
   return `${origin.replace(/\/+$/, '')}/auth/confirm?${q.toString()}`
 }
 

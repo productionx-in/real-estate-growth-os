@@ -1,6 +1,7 @@
 // lib/auth/tenant.ts
 // Standardized, server-side tenant isolation and role-based access control helpers.
 // Enforces explicit authentication, organization membership, and project scoping.
+import { portalOf, WRONG_PORTAL_MESSAGE } from '@/lib/auth/portal'
 import { NextResponse } from 'next/server'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 import type { MemberRole } from '@/types/database'
@@ -155,6 +156,9 @@ export async function authorizeOrgAccess(
   // Read the workspace's two-step rule alongside the membership lookup; it is awaited after the membership checks.
   const twoStepPending = workspaceTwoStepBlock(orgId, auth)
   twoStepPending.catch(() => {})
+  // RE staff accounts never use customer workspaces (lib/auth/portal.ts), even if they were given a membership.
+  const portalPending = portalOf(service, auth.user.id)
+  portalPending.catch(() => {})
   const { data: membership } = await service
     .from('org_members')
     .select('role, status')
@@ -192,6 +196,10 @@ export async function authorizeOrgAccess(
         { status: 403 }
       ),
     }
+  }
+
+  if ((await portalPending.catch(() => 'client')) === 'staff') {
+    return { success: false, response: NextResponse.json({ error: WRONG_PORTAL_MESSAGE.client, code: 'WRONG_PORTAL' }, { status: 403 }) }
   }
 
   const twoStepBlock = await twoStepPending

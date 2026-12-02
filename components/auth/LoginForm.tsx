@@ -1,5 +1,6 @@
 'use client'
 // components/auth/LoginForm.tsx
+import { checkPortal } from '@/lib/auth/portal-client'
 import { FullscreenLoader } from '@/components/ui/fullscreen-loader'
 import { useState } from 'react'
 import { Input } from '@/components/ui'
@@ -37,6 +38,11 @@ export function LoginForm({ defaultRedirect, staff = false }: { defaultRedirect?
 
     if (signInErr) {
       setError(signInErr.message)
+      setLoading(false)
+      return
+    }
+    try { await checkPortal(staff ? 'staff' : 'client') } catch (err) {
+      setError((err as Error).message)
       setLoading(false)
       return
     }

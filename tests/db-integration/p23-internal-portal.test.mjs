@@ -155,7 +155,7 @@ async function main() {
     assert.equal(await count('SELECT count(*) n FROM auth.users WHERE email=$1', [freshEmail]), 0)
     const fresh = await P.addStaff(db, owner.actor, freshEmail, 'sales_rep', ORIGIN)
     assert.equal(fresh.success, true)
-    assert.match(fresh.data.setupLink, /^http:\/\/localhost:3000\/auth\/confirm\?token_hash=[^&]+&type=invite&next=%2Freset-password$/)
+    assert.match(fresh.data.setupLink, /^http:\/\/localhost:3000\/auth\/confirm\?token_hash=[^&]+&type=invite&next=%2Freset-password&for=staff$/)
     const freshRow = await one('SELECT p.role, p.is_active, p.mfa_enforced, u.encrypted_password FROM public.platform_users p JOIN auth.users u ON u.id = p.user_id WHERE u.email=$1', [freshEmail])
     assert.equal(freshRow.role, 'sales_rep'); assert.equal(freshRow.mfa_enforced, true)
     assert.ok(!freshRow.encrypted_password, 'nobody chose a password for them')
