@@ -18,6 +18,7 @@ const Patch = z.object({
   name: z.string().trim().min(1).max(80).optional(),
   newLink: z.literal(true).optional(),
   embedDomains: z.array(z.string().max(300)).max(20).optional(),
+  geoCorners: z.union([z.null(), z.object({ tl: z.tuple([z.number(), z.number()]), tr: z.tuple([z.number(), z.number()]), bl: z.tuple([z.number(), z.number()]) })]).optional(),
 })
 
 /** Authorise, then (unless the change only takes the map offline) require the project's add-on to be active.
@@ -37,7 +38,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   const parsed = Patch.safeParse(await request.json().catch(() => null))
   if (!z.string().uuid().safeParse(layoutId).success || !parsed.success) return NextResponse.json({ error: 'Invalid request' }, { status: 400 })
   const { orgId, newLink, ...change } = parsed.data
-  const takesOffline = !newLink && change.name === undefined && change.showPrices === undefined && change.northDeg === undefined && change.embedDomains === undefined && change.publish !== true && change.share !== true
+  const takesOffline = !newLink && change.name === undefined && change.showPrices === undefined && change.northDeg === undefined && change.embedDomains === undefined && change.publish !== true && change.share !== true && change.geoCorners === undefined
   const g = await gate(orgId, layoutId, takesOffline)
   if (g.response) return g.response
   if (newLink && !(await rotateShareLink(orgId, layoutId))) return NextResponse.json({ error: 'Layout not found.' }, { status: 404 })
