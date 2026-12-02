@@ -1,4 +1,6 @@
 // app/(dashboard)/[orgSlug]/leads/[leadId]/page.tsx
+import { LeadMapCard } from '@/components/leads/LeadMapCard'
+import { leadSpatial } from '@/lib/dal/spatial'
 import { PageCrumb } from '@/components/layout/PageCrumb'
 import { DealCredit } from '@/components/leads/DealCredit'
 import { assignableRolesFor } from '@/lib/dal/sales-structure'
@@ -114,14 +116,18 @@ export default async function LeadDetailPage({ params }: PageProps) {
   }
 
   const service = createServiceClient()
-  const [activities, tasks, visitProjects, visitAgents, waConversation, workspaceSettings] = await Promise.all([
+  const [activities, tasks, visitProjects, visitAgents, waConversation, workspaceSettings, spatial, sharedLayouts] = await Promise.all([
     getLeadActivities(leadId), listLeadTasks(org.id, leadId),
     service.from('projects').select('id, name').eq('org_id', org.id).order('name'),
     service.from('org_members').select('profile_id, profile:profiles!org_members_profile_id_fkey(full_name)').eq('org_id', org.id).eq('status', 'active').in('role', await assignableRolesFor(org.id)),
     service.from('whatsapp_conversations').select('id').eq('org_id', org.id).eq('lead_id', leadId)
       .order('last_message_at', { ascending: false, nullsFirst: false }).limit(1).maybeSingle(),
     getWorkspaceSettings(org.id),
+    leadSpatial(service as unknown as Parameters<typeof leadSpatial>[0], org.id, leadId),
+    service.from('plot_layouts').select('id, name, project:projects(name)').eq('org_id', org.id).eq('status', 'published').eq('share_enabled', true).not('share_token', 'is', null),
   ])
+  const mapLayouts = ((sharedLayouts.data ?? []) as unknown as { id: string; name: string; project: { name: string } | null }[])
+    .map((l) => ({ id: l.id, label: `${l.project?.name ?? 'Project'} — ${l.name}` }))
   const modules = await getModules(org.id)
   const { data: tagRows } = await service.from('leads').select('tags').eq('org_id', org.id).not('tags', 'eq', '{}').limit(2000)
   const orgTags = rankTags(tagRows ?? [])
@@ -518,6 +524,7 @@ export default async function LeadDetailPage({ params }: PageProps) {
             closedReason={(lead as { closed_reason?: string | null }).closed_reason ?? null}
           /></div>
           {lead.status === 'booked' && <DealCredit leadId={leadId} />}
+          <LeadMapCard orgSlug={orgSlug} leadId={leadId} leadName={lead.name} leadPhone={lead.phone ?? null} spatial={spatial} layouts={mapLayouts} canShare={canWork} />
           <LeadCustomFields
             leadId={leadId}
             defs={workspaceSettings.fields.lead}

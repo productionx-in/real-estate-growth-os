@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { Check, Copy, Link2, RefreshCw, Trash2, Upload } from 'lucide-react'
 import { Alert, Badge, Button, Field, Input, Textarea, Select } from '@/components/ui'
 import type { LayoutSummary } from '@/lib/dal/plot-layouts'
+import { MapSharePanel } from '@/components/plots/MapSharePanel'
 import type { MatchReport } from '@/lib/plots/match'
 
 interface UploadResult { id: string; report: MatchReport; warnings: string[]; plots: number }
@@ -122,6 +123,7 @@ export function LayoutManager({ orgId, projectId, layout }: { orgId: string; pro
                   <a href={link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[12px] font-medium text-brand hover:underline"><Link2 aria-hidden className="size-3.5" /> Open</a>
                 </div>
               )}
+              {layout.shareEnabled && link && <MapSharePanel orgId={orgId} layoutId={layout.id} link={link} />}
               {layout.shareEnabled && link && (
                 <div className="space-y-1.5 border-t border-default pt-2">
                   <label htmlFor="embed-sites" className="block text-[13px] font-medium text-foreground">Show it on your website</label>

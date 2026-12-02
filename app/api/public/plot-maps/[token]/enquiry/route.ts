@@ -6,6 +6,8 @@
 // honeypot is accepted silently and dropped; only an AVAILABLE plot on the map can be asked about.
 import { NextResponse, type NextRequest } from 'next/server'
 import { z } from 'zod'
+import { createServiceClient } from '@/lib/supabase/server'
+import { attributeToPartner, cleanPartnerCode, linkLeadUnit } from '@/lib/dal/spatial'
 import { openSharedLayout } from '@/lib/dal/plot-layouts'
 import { processInboundLead } from '@/lib/integrations/inbound'
 import { checkDistributedRateLimit } from '@/lib/integrations/webhooks/rate-limiter'
@@ -19,6 +21,8 @@ const Body = z.object({
   message: z.string().trim().max(500).optional(),
   visitDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   website: z.string().max(200).optional(), // honeypot
+  cp: z.string().max(20).optional(), // a channel partner's tagged link (?cp=CODE)
+  v: z.string().max(80).optional(),  // a rep's link for one buyer (?v=TOKEN)
 }).strict()
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ token: string }> }) {
@@ -49,8 +53,21 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     campaignName: `Plot map: ${map.name}`.slice(0, 200),
     sourceUrl: `/m/${token.slice(0, 6)}…`,
     notes: b.message ? `${what} from the public plot map: ${b.message}` : `${what} from the public plot map.`,
-    sourceMetadata: { channel: 'plot_map', layout_id: map.id, plot: plot.unitNumber, request: b.kind, ...(b.visitDate ? { preferred_visit_date: b.visitDate } : {}) },
+    sourceMetadata: { channel: 'plot_map', layout_id: map.id, plot: plot.unitNumber, request: b.kind, ...(b.visitDate ? { preferred_visit_date: b.visitDate } : {}), ...(cleanPartnerCode(b.cp) ? { partner_code: cleanPartnerCode(b.cp) } : {}) },
   }, { projectId: map.projectId })
   if (!result.success) return NextResponse.json({ error: 'We could not send your request. Please try again.' }, { status: 500 })
+  // The exact plot on the lead, and the broker's 45-day credit when the link was theirs. Never blocks the reply.
+  const leadId = (result as { leadId?: string }).leadId
+  if (leadId) {
+    const orgId = map.orgId // the map's own organisation, never the request's
+    const db = createServiceClient() as unknown as Parameters<typeof linkLeadUnit>[0]
+    // The public map carries no internal ids: find the unit through the layout's links (or the project's unit number).
+    const { data: unit } = await (db as unknown as { from: (t: string) => any }).from('plot_layout_links') // eslint-disable-line @typescript-eslint/no-explicit-any
+      .select('unit:inventory_items!inner(id, unit_number)').eq('layout_id', map.id).eq('unit.unit_number', plot.unitNumber).limit(1).maybeSingle()
+    const unitId = (unit as { unit?: { id: string } } | null)?.unit?.id
+    if (unitId) await linkLeadUnit(db, { orgId, leadId, unitId, source: b.kind === 'site_visit' ? 'map_visit_request' : 'map_enquiry' }).catch(() => false)
+    const code = cleanPartnerCode(b.cp)
+    if (code) await attributeToPartner(db, { orgId, leadId, code }).catch(() => null)
+  }
   return NextResponse.json({ success: true })
 }
