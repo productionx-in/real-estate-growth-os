@@ -1,12 +1,12 @@
 // lib/integrations/portals/normalizer.ts
-// Normalizes Indian Property Portal payloads (99acres, Magicbricks, Housing.com) into canonical InboundLeadPayload.
+// Normalizes Indian Property Portal payloads (99acres, MagicBricks, Housing.com) into canonical InboundLeadPayload.
 
 import type { InboundLeadPayload } from '@/lib/integrations/types'
 import { normalizePhone } from '@/lib/integrations/deduplication'
 import type {
   PortalProvider,
   NinetyNineAcresPayload,
-  MagicbricksPayload,
+  MagicBricksPayload,
   HousingPayload,
 } from './types'
 
@@ -59,13 +59,13 @@ export function normalize99acresLead(
 }
 
 /**
- * Normalizes a raw Magicbricks lead submission.
+ * Normalizes a raw MagicBricks lead submission.
  */
-export function normalizeMagicbricksLead(
-  raw: MagicbricksPayload,
+export function normalizeMagicBricksLead(
+  raw: MagicBricksPayload,
   connectionId: string
 ): InboundLeadPayload {
-  const name = (raw.name || '').trim() || 'Magicbricks Lead'
+  const name = (raw.name || '').trim() || 'MagicBricks Lead'
   const phone = normalizePhone(raw.mobile || '')
   const email = (raw.email || '').trim().toLowerCase() || null
   const externalLeadId = raw.id ? String(raw.id) : undefined
@@ -92,16 +92,16 @@ export function normalizeMagicbricksLead(
     email,
     externalLeadId,
     formId: raw.projectId ? String(raw.projectId) : undefined,
-    notes: notesParts.length > 0 ? notesParts.join(' | ') : 'Enquiry from Magicbricks portal',
+    notes: notesParts.length > 0 ? notesParts.join(' | ') : 'Enquiry from MagicBricks portal',
     customFields: {
-      portal_name: 'Magicbricks',
+      portal_name: 'MagicBricks',
       portal_project_id: raw.projectId ? String(raw.projectId) : null,
       city: raw.city || null,
       min_budget: raw.minBudget != null ? String(raw.minBudget) : null,
       max_budget: raw.maxBudget != null ? String(raw.maxBudget) : null,
     },
     sourceMetadata: {
-      portal_provider: 'Magicbricks',
+      portal_provider: 'MagicBricks',
       sub_source: raw.sub_source || null,
       created_on: raw.created_on || null,
       ingested_via: 'portal_partner_webhook',
@@ -168,7 +168,7 @@ export function normalizePortalLead(
     case 'property_portal_99acres':
       return normalize99acresLead(rawPayload as NinetyNineAcresPayload, connectionId)
     case 'property_portal_magicbricks':
-      return normalizeMagicbricksLead(rawPayload as MagicbricksPayload, connectionId)
+      return normalizeMagicBricksLead(rawPayload as MagicBricksPayload, connectionId)
     case 'property_portal_housing':
       return normalizeHousingLead(rawPayload as HousingPayload, connectionId)
     default:

@@ -1,4 +1,5 @@
 // app/demo/page.tsx — Public demo / pilot request page.
+import Link from 'next/link'
 import type { Metadata } from 'next'
 import { CalendarCheck, FileBarChart, PlayCircle } from 'lucide-react'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
 
 const EXPECT = [
   { icon: PlayCircle, title: '20-minute walkthrough', body: 'A lead arriving from Meta, routed by your rules, and on a salesperson’s screen in seconds.' },
-  { icon: FileBarChart, title: 'Free lead-leakage audit', body: 'Run it yourself in a minute at /leakage-audit — or share last month’s export and we walk you through it on the call.' },
+  { icon: FileBarChart, title: 'Free lead-leakage audit', body: 'Run it yourself in a minute — or share last month’s export and we walk you through it on the call.', href: '/leakage-audit', cta: 'Run the free audit' },
   { icon: CalendarCheck, title: 'A pilot plan, if it fits', body: 'A 30-day pilot with a target agreed up front. No long contract to start.' },
 ]
 
@@ -48,6 +49,7 @@ export default async function DemoPage({ searchParams }: { searchParams: Promise
                 <div>
                   <p className="text-[16px] font-semibold">{x.title}</p>
                   <p className="mt-1 text-[14px] text-[var(--foreground-muted)] leading-relaxed">{x.body}</p>
+                  {'href' in x && x.href && <Link href={x.href} className="mt-1 inline-flex min-h-11 items-center text-[14px] font-semibold text-[var(--brand)] hover:underline">{x.cta} →</Link>}
                 </div>
               </li>
             ))}

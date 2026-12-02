@@ -27,7 +27,7 @@ const SOURCE_OPTIONS = [
   { value: 'google_ads', label: 'Google Ads' },
   { value: '99acres', label: '99acres' },
   { value: 'housing', label: 'Housing.com' },
-  { value: 'magicbricks', label: 'Magicbricks' },
+  { value: 'magicbricks', label: 'MagicBricks' },
   { value: 'whatsapp', label: 'WhatsApp' },
   { value: 'referral', label: 'Referral' },
   { value: 'walk_in', label: 'Walk-in' },

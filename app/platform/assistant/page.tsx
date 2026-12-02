@@ -55,7 +55,7 @@ export default async function RioInsights() {
           {lat.length > 0 && <p className="mt-4 text-[12px] text-muted">AI response time: median {Math.round(lat[Math.floor(lat.length / 2)] / 100) / 10}s</p>}
         </Panel>
         <Panel title="AI providers in use">
-          {providers.length === 0 ? <p className="text-[13px] text-muted">None configured — Rio answers from its offline guide. Add ANTHROPIC_API_KEY, OPENAI_API_KEY or GEMINI_API_KEY (with a model) in Vercel.</p> : (
+          {providers.length === 0 ? <p className="text-[13px] text-muted">None configured — Rio answers from its offline guide. Add an AI provider key and model in the Vercel project settings to switch on AI answers.</p> : (
             <div className="-mx-5 -mb-5"><TableCard minWidth={0} className="rounded-none border-0 shadow-none">
               <thead><tr><Th>Order</Th><Th>Provider</Th><Th>Model</Th></tr></thead>
               <tbody>{providers.map((p, i) => <tr key={p.name}><Td>{i === 0 ? 'First' : 'Fallback'}</Td><Td className="font-medium">{p.name}</Td><Td className="text-muted">{p.model}</Td></tr>)}</tbody>

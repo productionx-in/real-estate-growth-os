@@ -31,7 +31,7 @@ export default async function PlatformLayout({ children }: { children: React.Rea
       label: 'Customers',
       items: [
         ...(can(role, 'organisations') ? [{ href: '/platform/organisations', label: 'Organisations', icon: 'organisations' as const }] : []),
-        ...(role === 'super_admin' ? [{ href: '/admin/provision', label: 'Provision customer', icon: 'provision' as const }] : []),
+        ...(role === 'super_admin' ? [{ href: '/platform/provision', label: 'Provision customer', icon: 'provision' as const }] : []),
         ...(['super_admin', 'finance_admin', 'auditor'].includes(role) ? [{ href: '/platform/payments', label: 'Payments', icon: 'payments' as const }] : []),
       ],
     },
