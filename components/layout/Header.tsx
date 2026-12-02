@@ -3,8 +3,10 @@
 // Top bar: where you are, search (⌘K), duty status, notifications, and your account menu.
 import { AppearanceMenu } from '@/components/theme/AppearanceMenu'
 import { ThemeToggle } from '@/components/theme/ThemeToggle'
+import { useEffect, useState } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import Link from 'next/link'
+import { PAGE_CRUMB_EVENT } from '@/components/layout/PageCrumb'
 import { Bell, ChevronRight, Menu, Search, LogOut, Compass, Settings, Mail } from 'lucide-react'
 import { NAV_TOGGLE_EVENT } from '@/components/layout/Sidebar'
 import { PALETTE_OPEN_EVENT } from '@/components/layout/CommandPalette'
@@ -51,14 +53,20 @@ export function Header({ orgId, orgName, orgSlug = '', orgType = 'developer', ro
   const here = links.filter((l) => isActiveLink(l, pathname)).sort((a, b) => b.href.length - a.href.length)[0]
   const sub = pathname.split('/').filter(Boolean).at(-1) ?? ''
   const crumb = here?.label ?? 'Home'
-  const subCrumb = here && pathname !== here.href ? SUBPAGE_LABELS[sub] : undefined
+  const [pageCrumb, setPageCrumb] = useState<string | null>(null)
+  useEffect(() => {
+    const on = (e: Event) => setPageCrumb(((e as CustomEvent).detail as string | null) ?? null)
+    window.addEventListener(PAGE_CRUMB_EVENT, on)
+    return () => window.removeEventListener(PAGE_CRUMB_EVENT, on)
+  }, [])
+  const subCrumb = here && pathname !== here.href ? (pageCrumb ?? SUBPAGE_LABELS[sub]) : undefined
 
   const name = profile?.full_name || 'Your account'
 
   return (
     <header
       style={{ height: 'var(--header-height)' }}
-      className="glass z-10 flex flex-shrink-0 items-center justify-between gap-2 border-b border-default px-2 md:px-5"
+      className="glass relative z-30 flex flex-shrink-0 items-center justify-between gap-2 border-b border-default px-2 md:px-5"
     >
       <div className="flex min-w-0 items-center gap-1.5">
         <button

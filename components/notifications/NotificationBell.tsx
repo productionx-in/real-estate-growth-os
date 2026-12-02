@@ -45,11 +45,13 @@ export function NotificationBell({ orgId, orgSlug }: { orgId: string; orgSlug: s
 
   useEffect(() => {
     if (!open) return
-    const onClick = (e: MouseEvent) => { if (panelRef.current && !panelRef.current.contains(e.target as Node)) setOpen(false) }
+    // pointerdown, not mousedown: menu triggers (the profile menu) cancel the mouse events, so opening one must still
+    // close this panel — only one header popover is open at a time.
+    const onClick = (e: PointerEvent) => { if (panelRef.current && !panelRef.current.contains(e.target as Node)) setOpen(false) }
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
-    document.addEventListener('mousedown', onClick)
+    document.addEventListener('pointerdown', onClick)
     document.addEventListener('keydown', onKey)
-    return () => { document.removeEventListener('mousedown', onClick); document.removeEventListener('keydown', onKey) }
+    return () => { document.removeEventListener('pointerdown', onClick); document.removeEventListener('keydown', onKey) }
   }, [open])
 
   async function markRead(payload: { ids: string[] } | { all: true }) {

@@ -741,7 +741,7 @@ export function InventoryForm({
                     <Select
                       value={areaUnit}
                       onChange={(e) => setAreaUnit(e.target.value)}
-                      className="w-24">
+                      className="w-32 min-w-[120px] shrink-0">
                       <option value="sqft">Sq. Ft</option>
                       <option value="sqyd">Sq. Yd</option>
                       <option value="acres">Acres</option>

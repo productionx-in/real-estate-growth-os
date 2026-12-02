@@ -3,6 +3,8 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Plus, FolderOpen, Building2, MapPin } from 'lucide-react'
 import { createServiceClient } from '@/lib/supabase/server'
+import { allRows } from '@/lib/supabase/all-rows'
+import { Button, Input } from '@/components/ui'
 import { PageShell } from '@/components/layout/PageShell'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { formatDate } from '@/lib/utils/format'
@@ -15,6 +17,7 @@ export const dynamic = 'force-dynamic'
 
 interface PageProps {
   params: Promise<{ orgSlug: string }>
+  searchParams?: Promise<{ q?: string }>
 }
 
 const STATUS_LABEL: Record<string, string> = {
@@ -33,16 +36,32 @@ const STATUS_COLORS: Record<string, string> = {
   completed: 'bg-surface-hover text-subtle border-default',
 }
 
-export default async function ProjectsPage({ params }: PageProps) {
+export default async function ProjectsPage({ params, searchParams }: PageProps) {
   const { orgSlug } = await params
+  const q = ((await searchParams)?.q ?? '').trim().slice(0, 80)
   const { org, isManager, isAdmin } = await getVerifiedWorkspace(orgSlug)
   const service = createServiceClient()
 
-  const { data: projects } = await service
-    .from('projects')
-    .select('id, name, slug, code, category, type, status, city, location, rera_number, total_units_count, created_at')
-    .eq('org_id', org.id)
-    .order('created_at', { ascending: false })
+  const [{ data: allProjects }, units] = await Promise.all([
+    service.from('projects')
+      .select('id, name, slug, code, category, type, status, city, location, rera_number, total_units_count, created_at')
+      .eq('org_id', org.id)
+      .order('created_at', { ascending: false }),
+    allRows<{ project_id: string; status: string }>((from, to) => service.from('inventory_items').select('project_id, status').eq('org_id', org.id).range(from, to)),
+  ])
+  // Unit counts per project, from inventory (the live figures, not the planned total).
+  const counts = new Map<string, { total: number; available: number; booked: number }>()
+  for (const u of units) {
+    const c = counts.get(u.project_id) ?? { total: 0, available: 0, booked: 0 }
+    c.total++
+    if (u.status === 'available') c.available++
+    if (u.status === 'booked' || u.status === 'sold') c.booked++
+    counts.set(u.project_id, c)
+  }
+  const needle = q.toLowerCase()
+  const projects = needle
+    ? (allProjects ?? []).filter((p) => [p.name, p.code, p.city, p.location, p.rera_number].some((v) => String(v ?? '').toLowerCase().includes(needle)))
+    : allProjects
 
   const actions = isManager ? (
     <Link
@@ -60,6 +79,12 @@ export default async function ProjectsPage({ params }: PageProps) {
       description="Manage property developments, plotted layouts, towers, and inventory records"
       actions={actions}
     >
+      {(allProjects?.length ?? 0) > 3 && (
+        <form role="search" className="mb-4 flex max-w-md gap-2">
+          <Input name="q" defaultValue={q} placeholder="Search by name, code, city or RERA number" aria-label="Search projects" />
+          <Button type="submit" variant="secondary">Search</Button>
+        </form>
+      )}
       {projects && projects.length > 0 ? (
         <div className="stagger grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {projects.map((project) => {
@@ -108,11 +133,21 @@ export default async function ProjectsPage({ params }: PageProps) {
                     </div>
                   )}
 
-                  {project.total_units_count ? (
-                    <div className="text-[11px] text-[var(--foreground-subtle)]">
-                      Planned Units: {project.total_units_count}
-                    </div>
-                  ) : null}
+                  {project.rera_number && (
+                    <div className="text-[11px] text-[var(--foreground-subtle)]">RERA {project.rera_number}</div>
+                  )}
+                  {(() => {
+                    const c = counts.get(project.id)
+                    return c?.total ? (
+                      <div className="flex flex-wrap gap-x-3 text-[11px]">
+                        <span className="font-medium text-success">{c.available} available</span>
+                        <span className="text-[var(--foreground-muted)]">{c.booked} booked</span>
+                        <span className="text-[var(--foreground-subtle)]">{c.total} units</span>
+                      </div>
+                    ) : project.total_units_count ? (
+                      <div className="text-[11px] text-[var(--foreground-subtle)]">Planned units: {project.total_units_count}</div>
+                    ) : null
+                  })()}
                 </div>
 
                 <div className="mt-4 pt-3 border-t border-[var(--border)] flex items-center justify-between text-[11px] text-[var(--foreground-subtle)]">
@@ -125,6 +160,8 @@ export default async function ProjectsPage({ params }: PageProps) {
             )
           })}
         </div>
+      ) : q ? (
+        <EmptyState icon={FolderOpen} title="No matching projects" description={`Nothing matches “${q}”. Try another name, city or RERA number.`} />
       ) : (
         <EmptyState
           icon={FolderOpen}

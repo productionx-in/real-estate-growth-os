@@ -48,6 +48,12 @@ interface InventoryDetailDrawerProps {
   hasNext?: boolean
 }
 
+/** Amounts written into a reason ("token 200000", "₹200000") read as Indian rupees: ₹2,00,000. */
+export function rupeesInText(text: string): string {
+  return text.replace(/(₹|rs\.?|inr|token|amount|price|paid|advance)(\s*(?:of|:|-)?\s*)(?:₹\s*)?(\d{4,12})(?![\d,])/gi,
+    (_m, word: string, gap: string, digits: string) => `${/^(₹|rs\.?|inr)$/i.test(word) ? '' : word + gap}₹${Number(digits).toLocaleString('en-IN')}`)
+}
+
 export function InventoryDetailDrawer({
   item: initialItem,
   onClose,
@@ -94,6 +100,8 @@ export function InventoryDetailDrawer({
 
   useEffect(() => {
     let ignore = false
+    // A different unit: never show the previous unit's history while this one loads.
+    setHistory([]); setLoadingHistory(true); setDetailsOverride(null)
     fetch(`/api/inventory/${initialItem.id}`)
       .then((res) => res.json())
       .then((data) => {
@@ -657,7 +665,7 @@ export function InventoryDetailDrawer({
                     </div>
 
                     <div className="text-[11px] text-[var(--foreground-muted)] flex items-center justify-between pt-0.5">
-                      <span className="italic">{h.reason || 'Status updated'}</span>
+                      <span className="italic">{h.reason ? rupeesInText(h.reason) : 'Status updated'}</span>
                       <span className="font-medium text-[var(--foreground)]">
                         by {h.actor?.full_name || 'System'}
                       </span>
