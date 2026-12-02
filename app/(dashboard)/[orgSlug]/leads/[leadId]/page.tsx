@@ -1,4 +1,6 @@
 // app/(dashboard)/[orgSlug]/leads/[leadId]/page.tsx
+import { PaymentMilestones } from '@/components/leads/PaymentMilestones'
+import { leadSchedules } from '@/lib/dal/milestones'
 import { LeadMapCard } from '@/components/leads/LeadMapCard'
 import { leadSpatial } from '@/lib/dal/spatial'
 import { PageCrumb } from '@/components/layout/PageCrumb'
@@ -40,7 +42,7 @@ import { getShareTemplate, matchListingsForLead } from '@/lib/dal/listings'
 import { hasListingNeeds, type ListingNeeds } from '@/lib/listings/listing'
 import { LeadCustomFields } from '@/components/leads/LeadCustomFields'
 import { matchUnitsForLead } from '@/lib/dal/matching'
-import { ASSIGNABLE_ROLES, canAssignLeads, canAssignTo, canWorkLead, isManagement, leadScopeOf } from '@/lib/auth/permissions'
+import { ASSIGNABLE_ROLES, canAssignLeads, canAssignTo, canWorkLead, canWriteSales, isManagement, leadScopeOf } from '@/lib/auth/permissions'
 import { resolveLeadViewer } from '@/lib/dal/viewer'
 import { LeadStageStepper } from '@/components/leads/LeadStageStepper'
 import { NextBestAction } from '@/components/leads/NextBestAction'
@@ -116,7 +118,7 @@ export default async function LeadDetailPage({ params }: PageProps) {
   }
 
   const service = createServiceClient()
-  const [activities, tasks, visitProjects, visitAgents, waConversation, workspaceSettings, spatial, sharedLayouts] = await Promise.all([
+  const [activities, tasks, visitProjects, visitAgents, waConversation, workspaceSettings, spatial, sharedLayouts, schedules] = await Promise.all([
     getLeadActivities(leadId), listLeadTasks(org.id, leadId),
     service.from('projects').select('id, name').eq('org_id', org.id).order('name'),
     service.from('org_members').select('profile_id, profile:profiles!org_members_profile_id_fkey(full_name)').eq('org_id', org.id).eq('status', 'active').in('role', await assignableRolesFor(org.id)),
@@ -125,6 +127,7 @@ export default async function LeadDetailPage({ params }: PageProps) {
     getWorkspaceSettings(org.id),
     leadSpatial(service as unknown as Parameters<typeof leadSpatial>[0], org.id, leadId),
     service.from('plot_layouts').select('id, name, project:projects(name)').eq('org_id', org.id).eq('status', 'published').eq('share_enabled', true).not('share_token', 'is', null),
+    leadSchedules(service as unknown as Parameters<typeof leadSchedules>[0], org.id, leadId),
   ])
   const mapLayouts = ((sharedLayouts.data ?? []) as unknown as { id: string; name: string; project: { name: string } | null }[])
     .map((l) => ({ id: l.id, label: `${l.project?.name ?? 'Project'} — ${l.name}` }))
@@ -524,6 +527,7 @@ export default async function LeadDetailPage({ params }: PageProps) {
             closedReason={(lead as { closed_reason?: string | null }).closed_reason ?? null}
           /></div>
           {lead.status === 'booked' && <DealCredit leadId={leadId} />}
+          <PaymentMilestones leadId={leadId} leadName={lead.name} leadPhone={lead.phone ?? null} initial={schedules} canEdit={canWork && canWriteSales(viewerRole as MemberRole)} />
           <LeadMapCard orgSlug={orgSlug} leadId={leadId} leadName={lead.name} leadPhone={lead.phone ?? null} spatial={spatial} layouts={mapLayouts} canShare={canWork} />
           <LeadCustomFields
             leadId={leadId}
