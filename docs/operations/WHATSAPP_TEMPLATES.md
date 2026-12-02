@@ -104,7 +104,7 @@ Open RE for the details.
 
 **Button sample:** `skyline-developers`
 
-**When it is sent:** the existing cron `regrow-executive-brief` (`31 15 * * *` UTC = 9:01 PM IST) already builds the
+**When it is sent:** the existing nightly executive-brief job (`31 15 * * *` UTC = 9:01 PM IST, see `SCHEDULED_JOBS.md`) already builds the
 brief and sends it in-app (`daily_brief` notification) and by e-mail (`executive_brief`). After approval, add
 WhatsApp as a third channel: only to owners and admins who switch it on under **Settings → Notifications → Daily
 brief on WhatsApp** and confirm their number. That switch is the opt-in record (time, user, number). "STOP"
