@@ -23,6 +23,15 @@ export function ProductTour({ steps }: { steps: TourStep[] }) {
   const go = useCallback((n: number) => { setI(Math.max(0, Math.min(steps.length - 1, n))); setSpot(0) }, [steps.length])
   const step = steps[i]
   const last = i === steps.length - 1
+  const [loaded, setLoaded] = useState<Record<string, boolean>>({})
+  // Warm the next and previous screenshots so moving between steps is instant.
+  useEffect(() => {
+    for (const n of [i + 1, i - 1, i + 2]) {
+      const src = steps[n]?.image
+      if (!src) continue
+      for (const w of [1080, 1920]) { const img = new window.Image(); img.src = `/_next/image?url=${encodeURIComponent(src)}&w=${w}&q=75` }
+    }
+  }, [i, steps])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -67,9 +76,13 @@ export function ProductTour({ steps }: { steps: TourStep[] }) {
             </div>
           ) : (
           <div className="relative">
+            {/* A placeholder the size of the screenshot until it has loaded, and hotspots only once it has — never a
+                blank white frame with floating dots. Neighbouring steps are preloaded (below). */}
+            {!loaded[step.image!] && <div aria-hidden className="absolute inset-0 animate-pulse bg-surface-sunken" />}
             <Image key={step.image} src={step.image!} alt={`${step.title} — RE screen with sample data`} width={2160} height={1350}
-              sizes="(min-width: 1024px) 900px, 100vw" priority={i === 0} className="h-auto w-full" />
-            {step.hotspots.filter(() => !step.live).map((h, n) => (
+              sizes="(min-width: 1024px) 900px, 100vw" priority={i === 0} onLoad={() => setLoaded((l) => ({ ...l, [step.image!]: true }))}
+              className={cn('aspect-[2160/1350] h-auto w-full transition-opacity duration-300', loaded[step.image!] ? 'opacity-100' : 'opacity-0')} />
+            {loaded[step.image!] && step.hotspots.filter(() => !step.live).map((h, n) => (
               <button key={n} type="button" onClick={() => setSpot(spot === n ? null : n)} aria-label={`${n + 1}: ${h.title}`} aria-expanded={spot === n}
                 style={{ left: `${h.x}%`, top: `${h.y}%` }}
                 className="absolute grid size-7 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-[var(--brand)] text-[12px] font-bold text-[#fff] shadow-lg ring-4 ring-[var(--surface)] transition-transform hover:scale-110 sm:size-8">

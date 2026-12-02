@@ -143,11 +143,13 @@ export function Calculators({ defaults, areaUnit = 'sqft', workspace }: {
             {loaded && <p className="text-[12px] text-muted">Quoting <span className="font-medium text-foreground">{loaded.unitNumber}</span>{loaded.projectName ? ` · ${loaded.projectName}` : ''} — PLC and charges from your settings; change anything for this buyer.</p>}
             <Slider label={`Area (${unitLabel})`} value={area} onChange={setArea} min={100} max={10000} step={10} format={(v) => `${v.toLocaleString('en-IN')} ${unitLabel}`} />
             <Slider label={`Rate (₹ per ${unitLabel})`} value={rate} onChange={setRate} min={500} max={50000} step={50} format={(v) => `${inr(v)} / ${unitLabel}`} />
-            <fieldset className="space-y-2">
+            {/* Laid out by the form's own width (a container query), not the page's: beside the result card or inside the
+                tour the form is narrow, and charge names like "Club membership" must stay readable. */}
+            <fieldset className="@container space-y-2">
               <legend className="text-[13px] font-medium">Other charges</legend>
               {charges.map((c, i) => (
-                <div key={i} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2 border-b border-default pb-2 last:border-0 sm:grid-cols-[1fr_7rem_8rem_auto] sm:border-0 sm:pb-0">
-                  <Input className="col-span-3 sm:col-span-1" value={c.label} aria-label="Charge name" onChange={(e) => setCharge(i, { label: e.target.value })} />
+                <div key={i} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2 border-b border-default pb-2 last:border-0 @xl:grid-cols-[minmax(11rem,1fr)_7rem_8rem_auto] @xl:border-0 @xl:pb-0">
+                  <Input className="col-span-3 min-w-0 @xl:col-span-1" value={c.label} title={c.label} aria-label="Charge name" onChange={(e) => setCharge(i, { label: e.target.value })} />
                   <Select aria-label="How it is charged" value={c.kind} onChange={(e) => setCharge(i, { kind: e.target.value as Charge['kind'] })}>
                     <option value="fixed">Fixed ₹</option><option value="per_area">₹ / {unitLabel}</option>
                   </Select>
