@@ -46,6 +46,7 @@ export default async function SalesPage({ params }: PageProps) {
         initialDeals={deals}
         orgName={org.name}
         orgSlug={org.slug}
+        orgId={org.id}
         leadCounts={seesAll ? leadCounts : undefined}
       />
     </PageShell>

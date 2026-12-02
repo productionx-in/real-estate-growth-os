@@ -2,6 +2,7 @@
 'use client'
 
 import Link from 'next/link'
+import { PartnerLinkButton } from '@/components/partners/PartnerLinkButton'
 import React, { useState } from 'react'
 import type { SiteVisit, Booking, ChannelPartner, Deal } from '@/lib/sales/types'
 
@@ -12,6 +13,7 @@ interface SalesOperationsViewProps {
   initialDeals: Deal[]
   orgName: string
   orgSlug?: string
+  orgId?: string
   /** Active leads per pipeline stage, from Leads (whole organisation). */
   leadCounts?: Record<string, number>
 }
@@ -23,6 +25,7 @@ export function SalesOperationsView({
   initialDeals,
   orgName: _orgName,
   orgSlug,
+  orgId,
   leadCounts,
 }: SalesOperationsViewProps) {
   const [activeTab, setActiveTab] = useState<'visits' | 'bookings' | 'partners' | 'deals'>('deals')
@@ -234,6 +237,7 @@ export function SalesOperationsView({
                     </div>
                   </div>
                   <div className="flex items-center gap-3">
+                    {orgId && cp.status === 'active' && <PartnerLinkButton orgId={orgId} partnerId={cp.id} />}
                     <span className="text-xs bg-warning-bg text-warning px-2 py-0.5 rounded font-medium uppercase">
                       {cp.tier}
                     </span>

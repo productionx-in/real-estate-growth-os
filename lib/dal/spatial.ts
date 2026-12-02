@@ -96,6 +96,18 @@ export async function mapSiteLocation(map: { projectId: string }) {
   return Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null
 }
 
+/** A channel partner by their share code (the no-login registration link, /b/CODE). Active partners only. */
+export async function partnerByCode(db: Db, code: string) {
+  const { data } = await db.from('channel_partners').select('id, org_id, firm_name, status').eq('share_code', code).maybeSingle()
+  return data && data.status === 'active' ? { id: data.id as string, orgId: data.org_id as string, firmName: data.firm_name as string } : null
+}
+
+/** Is this buyer (by the lead they duplicate) already credited to another partner? */
+export async function lockedToOtherPartner(db: Db, leadId: string, partnerId: string, now = new Date()): Promise<boolean> {
+  const { data } = await db.from('lead_partner_attributions').select('channel_partner_id, locked_until').eq('lead_id', leadId).maybeSingle()
+  return Boolean(data && data.channel_partner_id !== partnerId && new Date(data.locked_until as string) > now)
+}
+
 export interface LeadSpatial {
   units: { unitId: string; unitNumber: string; projectId: string; projectName: string; status: string; source: string }[]
   partner: { name: string; lockedUntil: string; active: boolean } | null
