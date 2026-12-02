@@ -31,12 +31,14 @@ async function main() {
     }
   })
 
+  let cpId = null
   await test('a lead links to a unit once; partner share codes are uppercase and unique', async () => {
     await q(`INSERT INTO public.lead_unit_links (lead_id, unit_id, org_id) VALUES ($1, $2, $3)`, [lead.id, unit.id, m.org_id])
     await q('BEGIN'); try { await assert.rejects(q(`INSERT INTO public.lead_unit_links (lead_id, unit_id, org_id) VALUES ($1, $2, $3)`, [lead.id, unit.id, m.org_id]), /duplicate key/) } finally { await q('ROLLBACK') }
     const cp = await one(`INSERT INTO public.channel_partners (org_id, firm_name, contact_person, phone) VALUES ($1, 'P64 Realty', 'Broker', '+919000064065') RETURNING id`, [m.org_id])
     await q('BEGIN'); try { await assert.rejects(q(`UPDATE public.channel_partners SET share_code = 'bad code' WHERE id = $1`, [cp.id]), /check/) } finally { await q('ROLLBACK') }
-    await q(`UPDATE public.channel_partners SET share_code = 'P64CODE1' WHERE id = $1`, [cp.id])
+    cpId = cp.id
+    await q(`UPDATE public.channel_partners SET share_code = $2 WHERE id = $1`, [cp.id, 'P64' + crypto.randomBytes(3).toString('hex').toUpperCase()])
     await q(`INSERT INTO public.lead_partner_attributions (lead_id, org_id, channel_partner_id, locked_until) VALUES ($1, $2, $3, now() + interval '45 days')`, [lead.id, m.org_id, cp.id])
   })
 
@@ -57,6 +59,7 @@ async function main() {
 
   await q(`DELETE FROM public.projects WHERE id = $1`, [project.id]).catch(() => {})
   await q(`DELETE FROM public.leads_all WHERE id = $1`, [lead.id]).catch(() => {})
+  if (cpId) await q(`DELETE FROM public.channel_partners WHERE id = $1`, [cpId]).catch(() => {})
   await db.end()
   console.log(`P64: ${passed} passed`)
 }
