@@ -30,8 +30,10 @@ export function ModuleToggles({ orgId, modules, labels, canEdit }: {
           <li key={key} className="flex items-center justify-between gap-3 px-3 py-2 text-[13px]">
             <span>{label}</span>
             <span className="flex items-center gap-2">
-              <Badge tone={modules[key] ? 'success' : 'neutral'}>{modules[key] ? 'On' : 'Off'}</Badge>
-              {canEdit && (
+              <Badge tone={modules[key] || key === 'projects' ? 'success' : 'neutral'}>{modules[key] || key === 'projects' ? 'On' : 'Off'}</Badge>
+              {key === 'projects' ? (
+                <span className="text-[12px] text-muted">Always included</span>
+              ) : canEdit && (
                 <Button size="sm" variant={modules[key] ? 'secondary' : 'primary'} loading={busy === key}
                   disabled={!!busy || reason.trim().length < 3} onClick={() => toggle(key, !modules[key])}>
                   {modules[key] ? 'Switch off' : 'Switch on'}

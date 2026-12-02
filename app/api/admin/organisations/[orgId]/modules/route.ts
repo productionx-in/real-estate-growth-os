@@ -24,6 +24,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const parsed = Schema.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: 'Invalid request', details: parsed.error.flatten() }, { status: 400 })
   const { module, enabled, reason } = parsed.data
+  // Projects are always included (leads, projects, team, settings and the audit log are the core workspace).
+  if (module === 'projects' && !enabled) return NextResponse.json({ error: 'Projects are always included and cannot be switched off.' }, { status: 409 })
 
   const service = createServiceClient()
   const { data, error } = await service.rpc('set_module_entitlement', {
