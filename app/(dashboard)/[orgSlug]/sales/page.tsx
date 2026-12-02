@@ -1,4 +1,7 @@
 // app/(dashboard)/[orgSlug]/sales/page.tsx
+import { createServiceClient } from '@/lib/supabase/server'
+import { allRows } from '@/lib/supabase/all-rows'
+import { leadScopeOf } from '@/lib/auth/permissions'
 import type { Metadata } from 'next'
 import { PageShell } from '@/components/layout/PageShell'
 import { getVerifiedWorkspace } from '@/lib/dal/workspace'
@@ -14,18 +17,26 @@ interface PageProps {
 
 export default async function SalesPage({ params }: PageProps) {
   const { orgSlug } = await params
-  const { org } = await getVerifiedWorkspace(orgSlug)
+  const { org, role } = await getVerifiedWorkspace(orgSlug)
+  const db = createServiceClient()
+  const seesAll = leadScopeOf(role) === 'all'
 
-  const [siteVisits, bookings, partners, deals] = await Promise.all([
+  const [siteVisits, bookings, partners, deals, leadRows] = await Promise.all([
     getSiteVisits(org.id),
     getBookings(org.id),
     getChannelPartners(org.id),
     getDeals(org.id),
+    // The pipeline counts every active lead by stage (from Leads), so the two never disagree. Whole-org figures,
+    // so only for roles that see every lead.
+    seesAll ? allRows<{ status: string }>((from, to) => db.from('leads').select('status').eq('org_id', org.id).range(from, to)) : Promise.resolve([]),
   ])
+  const STAGE_OF: Record<string, string> = { new: 'enquiry', contacted: 'enquiry', qualified: 'enquiry', site_visit_scheduled: 'site_visit_scheduled', site_visited: 'site_visit_scheduled', negotiation: 'negotiation', booked: 'booked' }
+  const leadCounts: Record<string, number> = {}
+  for (const l of leadRows) { const st = STAGE_OF[l.status]; if (st) leadCounts[st] = (leadCounts[st] ?? 0) + 1 }
 
   return (
     <PageShell
-      title="Sales Operations"
+      title="Sales & partners"
       description={`Manage site visits, bookings, channel partners, and pipeline for ${org.name}`}
     >
       <SalesOperationsView
@@ -34,6 +45,8 @@ export default async function SalesPage({ params }: PageProps) {
         initialChannelPartners={partners}
         initialDeals={deals}
         orgName={org.name}
+        orgSlug={org.slug}
+        leadCounts={seesAll ? leadCounts : undefined}
       />
     </PageShell>
   )

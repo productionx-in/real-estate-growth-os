@@ -32,7 +32,7 @@ function localDay(d: Date, tz: string) {
 
 export default async function VisitsPage({ params, searchParams }: {
   params: Promise<{ orgSlug: string }>
-  searchParams: Promise<{ from?: string; scope?: string; project?: string }>
+  searchParams: Promise<{ from?: string; scope?: string; project?: string; status?: string }>
 }) {
   const { orgSlug } = await params
   const sp = await searchParams
@@ -55,7 +55,10 @@ export default async function VisitsPage({ params, searchParams }: {
 
   const db = createServiceClient()
   const checkinRadius = (await getWorkspaceSettings(org.id)).visits.checkinRadiusM
-  const [visits, projects, members, leads] = await Promise.all([
+  // Status filter: upcoming, completed, no-show or cancelled (all when not set).
+  const STATUS_FILTER: Record<string, string[]> = { upcoming: ['scheduled', 'rescheduled', 'checked_in'], completed: ['completed'], no_show: ['no_show'], cancelled: ['cancelled'] }
+  const statusFilter = sp.status && STATUS_FILTER[sp.status] ? sp.status : undefined
+  const [allVisits, projects, members, leads] = await Promise.all([
     listVisits(org.id, { from, to, profileId: mine ? profile.id : null, profileIds: teamIds, projectId: sp.project || null }),
     db.from('projects').select('id, name').eq('org_id', org.id).order('name'),
     db.from('org_members').select('profile_id, profile:profiles!org_members_profile_id_fkey(full_name)').eq('org_id', org.id).eq('status', 'active').in('role', await assignableRolesFor(org.id)),
@@ -67,6 +70,7 @@ export default async function VisitsPage({ params, searchParams }: {
       return q
     })(),
   ])
+  const visits = statusFilter ? allVisits.filter((v) => STATUS_FILTER[statusFilter].includes(v.status)) : allVisits
 
   const projectOptions: Option[] = (projects.data ?? []).map((p) => ({ id: p.id, label: p.name }))
   type M = { profile_id: string; profile: { full_name: string } | { full_name: string }[] | null }
@@ -84,7 +88,7 @@ export default async function VisitsPage({ params, searchParams }: {
   const time = (iso: string) => new Intl.DateTimeFormat('en-IN', { timeStyle: 'short', timeZone: timezone }).format(new Date(iso))
   const qs = (o: Record<string, string | undefined>) => {
     const p = new URLSearchParams()
-    for (const [k, v] of Object.entries({ from: fromLocal, scope: sp.scope, project: sp.project, ...o })) if (v) p.set(k, v)
+    for (const [k, v] of Object.entries({ from: fromLocal, scope: sp.scope, project: sp.project, status: statusFilter, ...o })) if (v) p.set(k, v)
     return `/${orgSlug}/visits?${p}`
   }
   const live = visits.filter((v) => ['scheduled', 'rescheduled', 'checked_in'].includes(v.status)).length
@@ -109,6 +113,12 @@ export default async function VisitsPage({ params, searchParams }: {
               <Link key={s} href={qs({ scope: s === 'team' ? undefined : 'mine' })} aria-current={(s === 'mine') === mine ? 'page' : undefined}
                 className={cn('rounded-full border px-3 py-1', (s === 'mine') === mine ? 'border-brand bg-brand text-brand-foreground' : 'border-default text-muted hover:bg-surface-hover')}>
                 {s === 'team' ? 'Whole team' : 'Mine'}
+              </Link>
+            ))}
+            {([['upcoming', 'Upcoming'], ['completed', 'Completed'], ['no_show', 'No-show'], ['cancelled', 'Cancelled']] as const).map(([k, label]) => (
+              <Link key={k} href={qs({ status: statusFilter === k ? undefined : k })} aria-current={statusFilter === k ? 'page' : undefined}
+                className={cn('rounded-full border px-3 py-1', statusFilter === k ? 'border-brand bg-brand-light text-brand' : 'border-default text-muted hover:bg-surface-hover')}>
+                {label}
               </Link>
             ))}
             {projectOptions.length > 1 && projectOptions.map((p) => (
