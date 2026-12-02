@@ -16,3 +16,6 @@ export function whatsAppLink(text: string, raw: string | null | undefined = proc
 }
 
 export const supportEmail = () => LEGAL.supportEmail ?? LEGAL.salesEmail ?? null
+
+/** A number customers can call for a specialist (NEXT_PUBLIC_SUPPORT_PHONE, digits with country code); null hides "Call". */
+export const supportPhone = (raw: string | null | undefined = process.env.NEXT_PUBLIC_SUPPORT_PHONE) => normaliseWhatsApp(raw)
