@@ -10,6 +10,8 @@ import { getVerifiedWorkspace } from '@/lib/dal/workspace'
 import { getSetupChecklist } from '@/lib/dal/onboarding'
 import { SetupChecklist } from '@/components/onboarding/SetupChecklist'
 import { ActionBoard } from '@/components/dashboard/ActionBoard'
+import { HomePulse } from '@/components/dashboard/HomePulse'
+import { getHomePulse } from '@/lib/dal/home-pulse'
 import { ViewAsPicker } from '@/components/dashboard/ViewAsPicker'
 import { getActionBoard, PERIODS, type Period } from '@/lib/dal/action-board'
 import { leadScopeOf, ROLE_LABELS } from '@/lib/auth/permissions'
@@ -48,7 +50,10 @@ export default async function WorkspacePage({ params, searchParams }: PageProps)
 
   // Whole-organisation roles see the organisation; everyone else their own queue (lib/auth/permissions.ts).
   const mine = leadScopeOf(viewRole) !== 'all'
-  const board = await getActionBoard({ orgId: org.id, profileId: mine ? viewProfileId : null, period, includeTeam: viewIsManager })
+  const [board, pulse] = await Promise.all([
+    getActionBoard({ orgId: org.id, profileId: mine ? viewProfileId : null, period, includeTeam: viewIsManager }),
+    getHomePulse(org.id, mine ? viewProfileId : null, viewIsManager),
+  ])
   const setup = !target && isManager && org.type === 'developer' ? await getSetupChecklist(org.id, orgSlug, profile.id) : null
   const { hello, date } = greeting()
 
@@ -67,6 +72,7 @@ export default async function WorkspacePage({ params, searchParams }: PageProps)
           <Link href={`/${orgSlug}${period !== '7d' ? `?period=${period}` : ''}`} className="font-medium underline">Back to my view</Link>
         </div>
       )}
+      <HomePulse pulse={pulse} orgSlug={orgSlug} mine={mine} />
       {setup && <SetupChecklist orgId={org.id} steps={setup} />}
       <ActionBoard board={board} orgSlug={orgSlug} showTeam={viewIsManager} mine={mine} keep={target ? `&as=${target.profile_id}` : ''} />
       <h2 className="mb-3 mt-8 text-[13px] font-semibold text-muted">Workspace summary</h2>
