@@ -58,6 +58,8 @@ export async function markRead(orgId: string, profileId: string, ids: string[] |
 export interface LiveAlert {
   id: string
   kind: AlertSoundKind
+  /** For account, support and team news: the workspace page it opens (e.g. 'help'). */
+  link?: string | null
   title: string
   body: string
   leadId: string | null
@@ -76,7 +78,7 @@ export async function getLiveAlerts(orgId: string, viewer: { profileId: string; 
   const { data, error } = await service.from('notifications')
     .select('id, type, title, body, lead_id, data, created_at')
     .eq('org_id', orgId).eq('recipient_profile_id', viewer.profileId).is('read_at', null)
-    .in('type', ['lead_new', 'lead_assigned', 'lead_unassigned', 'lead_uncontacted', 'sla_nudge', 'follow_up_due', 'achievement'])
+    .in('type', ['lead_new', 'lead_assigned', 'lead_unassigned', 'lead_uncontacted', 'sla_nudge', 'follow_up_due', 'achievement', 'account', 'support', 'team'])
     .gt('created_at', floor.toISOString())
     .order('created_at', { ascending: false }).limit(10)
   if (error) return null
@@ -85,7 +87,8 @@ export async function getLiveAlerts(orgId: string, viewer: { profileId: string; 
     const d = (n.data && typeof n.data === 'object' ? n.data : {}) as { event?: unknown }
     const kind = bannerKind(n.type, typeof d.event === 'string' ? d.event : null)
     if (!kind) continue
-    out.push({ id: n.id, kind, title: n.title, body: n.body, leadId: n.lead_id, phone: null, createdAt: n.created_at })
+    const link = n.type === 'account' ? 'billing' : n.type === 'support' ? 'help' : n.type === 'team' ? 'team' : null
+    out.push({ id: n.id, kind, link, title: n.title, body: n.body, leadId: n.lead_id, phone: null, createdAt: n.created_at })
     if (out.length === 5) break
   }
   // The number for the "Call" button is read now, never stored in the alert, and only for someone who may see the lead

@@ -2,6 +2,7 @@
 // Recorded in the customer's audit log (by the database function) and in the platform audit log.
 import { NextResponse, type NextRequest } from 'next/server'
 import { z } from 'zod'
+import { announce } from '@/lib/notifications/announce'
 import { authenticatePlatformAdmin, logPlatformAction } from '@/lib/auth/platform'
 import { createServiceClient } from '@/lib/supabase/server'
 import { MODULES } from '@/lib/auth/entitlements'
@@ -37,6 +38,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     actorUserId: auth.user.id, actorRole: auth.platformUser.role, action: enabled ? 'module.enabled' : 'module.disabled',
     targetEntityType: 'organisation', targetEntityId: orgId, metadata: { module, reason },
     ipAddress: origin.ipAddress ?? undefined, userAgent: origin.userAgent ?? undefined,
+  })
+  const label = (MODULES as Record<string, string | { label?: string }>)[module]
+  const name = typeof label === 'string' ? label : label?.label ?? module
+  await announce({
+    orgId, to: 'admins', key: `modules_changed:${orgId}:${module}:${enabled}:${new Date().toISOString().slice(0, 16)}`,
+    notification: { type: 'account', title: enabled ? `${name} is now switched on` : `${name} has been switched off`, body: enabled ? 'The RE team switched it on for your workspace.' : 'The RE team switched it off for your workspace. Its data is kept.', path: (slug) => `/${slug}` },
+    email: { kind: 'modules_changed', args: (orgName, slug) => ({ orgName, module: name, enabled, urlPath: `/${slug}` }) },
   })
   return NextResponse.json({ success: true, ...(data as object) })
 }

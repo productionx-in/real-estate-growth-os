@@ -17,6 +17,9 @@ export const NOTIFICATION_KINDS: Record<string, KindStyle> = {
   document_viewed: { label: 'Document opened', emoji: '👀', icon: 'eye', tone: 'success', action: 'Open lead' },
   plot_map: { label: 'Plot map', emoji: '🗺️', icon: 'map', tone: 'info', action: 'View map' },
   achievement: { label: 'Celebration', emoji: '🏆', icon: 'trophy', tone: 'success', action: 'See achievements' },
+  account: { label: 'Your account', emoji: '📣', icon: 'bell', tone: 'brand', action: 'Open billing' },
+  support: { label: 'Support', emoji: '💬', icon: 'bell', tone: 'info', action: 'Open case' },
+  team: { label: 'Team', emoji: '👋', icon: 'user', tone: 'success', action: 'Open team' },
 }
 /** Celebrations (type 'achievement') by topic. */
 export const CELEBRATIONS: Record<string, KindStyle & { href: string }> = {
@@ -39,6 +42,9 @@ export function notificationHref(orgSlug: string, n: { type: string; lead_id: st
   if (n.type === 'achievement' && n.topic && CELEBRATIONS[n.topic]) return `/${orgSlug}${CELEBRATIONS[n.topic].href}`
   if (n.type === 'plot_map' && n.project_id) return `/${orgSlug}/projects/${n.project_id}/map`
   if (n.type === 'achievement') return `/${orgSlug}/performance/achievements`
+  if (n.type === 'account') return `/${orgSlug}/billing`
+  if (n.type === 'support') return `/${orgSlug}/help`
+  if (n.type === 'team') return `/${orgSlug}/team`
   return `/${orgSlug}/leads`
 }
 
