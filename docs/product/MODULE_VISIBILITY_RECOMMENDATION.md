@@ -1,6 +1,14 @@
 # Letting customers hide modules (Task #53) — recommendation
 
-**Status:** recommendation for the owner's decision. Nothing here is built yet.
+**Status:** option A approved by the owner and **built** (Settings → Modules, migration 20260119,
+`lib/settings/visibility.ts`, `tests/module-visibility.test.mjs`). Owners and admins may change it. Phase 2
+(per-role visibility) is not built.
+
+What shipped, in short: hidden modules leave the sidebar, bottom bar, command palette and the lead page's panels.
+Their pages show a "hidden in your workspace" screen (admins get *Manage modules*). APIs, automations, plan
+entitlements and permissions are unchanged. A module can't be hidden while a shown module depends on it
+(Inventory → Projects, Sales → Inventory, Channel partners → Sales). Changes are audited
+(`settings.modules_saved`).
 
 ## Where we are today
 

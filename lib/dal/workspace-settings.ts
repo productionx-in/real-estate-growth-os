@@ -8,7 +8,10 @@ import { DEFAULT_SETTINGS, settingsFromRow, type SettingsSection, type Workspace
 const table = () => (createServiceClient() as unknown as { from: (t: string) => any }).from('org_settings')
 
 export async function getWorkspaceSettings(orgId: string): Promise<WorkspaceSettings> {
-  const { data, error } = await table().select('security, leads, inventory, reports, lists, fields, notifications, visits, matching, whatsapp, alerts, calculators').eq('org_id', orgId).maybeSingle()
+  const base = 'security, leads, inventory, reports, lists, fields, notifications, visits, matching, whatsapp, alerts, calculators'
+  let { data, error } = await table().select(`${base}, modules`).eq('org_id', orgId).maybeSingle()
+  // Until 20260119 (org_settings.modules) is applied, read the rest rather than dropping every setting to defaults.
+  if (error && ['42703', 'PGRST204'].includes(error.code)) ({ data, error } = await table().select(base).eq('org_id', orgId).maybeSingle())
   if (error) return DEFAULT_SETTINGS
   return settingsFromRow(data)
 }

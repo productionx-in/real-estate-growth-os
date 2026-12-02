@@ -49,7 +49,7 @@ test('settings: out-of-range numbers are refused; blank charges dropped; older r
   assert.equal(W.normaliseSection('calculators', { ...C.DEFAULT_CALCULATORS, tenureYears: 25 }).value.tenureYears, 25)
 })
 test('wiring: saved through the workspace settings API (owners and admins); column added by migration', () => {
-  assert.match(readFileSync('app/api/settings/workspace/route.ts', 'utf8'), /'calculators'\]\)/)
+  assert.match(readFileSync('app/api/settings/workspace/route.ts', 'utf8'), /'calculators'(, '\w+')*\]\)/)
   assert.match(readFileSync('supabase/migrations/20260111_calculator_settings.sql', 'utf8'), /ADD COLUMN IF NOT EXISTS calculators JSONB/)
   assert.match(readFileSync('lib/dal/workspace-settings.ts', 'utf8'), /alerts, calculators'/)
 })
