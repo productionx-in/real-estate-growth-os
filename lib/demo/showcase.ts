@@ -235,4 +235,6 @@ async function seedPlotMap(db: Db, orgId: string, projectId: string, profileId: 
   const links = keys.slice(0, units.length).map((key, i) => ({ layout_id: layout.id, org_id: orgId, shape_key: key, unit_id: units[i].id }))
   const { error: linkErr } = await db.from('plot_layout_links').insert(links)
   if (linkErr) console.error('[demo] plot links:', linkErr.message)
+  // Plots seeded as Booked / On Hold get their booking and hold records, so every count agrees (20260120).
+  await db.rpc('reconcile_unit_records' as never, { p_org: orgId } as never)
 }

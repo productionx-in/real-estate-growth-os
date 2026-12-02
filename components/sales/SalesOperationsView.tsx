@@ -4,13 +4,17 @@
 import Link from 'next/link'
 import { PartnerLinkButton } from '@/components/partners/PartnerLinkButton'
 import React, { useState } from 'react'
-import type { SiteVisit, Booking, ChannelPartner, Deal } from '@/lib/sales/types'
+import type { SiteVisit, Booking, ChannelPartner, Deal, ActiveHold } from '@/lib/sales/types'
+import { isLiveBooking } from '@/lib/sales/booking-status'
 
 interface SalesOperationsViewProps {
   initialSiteVisits: SiteVisit[]
   initialBookings: Booking[]
   initialChannelPartners: ChannelPartner[]
   initialDeals: Deal[]
+  /** Units on hold now (unit_holds). */
+  initialHolds?: ActiveHold[]
+  initialTab?: 'visits' | 'bookings' | 'partners' | 'deals'
   orgName: string
   orgSlug?: string
   orgId?: string
@@ -23,14 +27,18 @@ export function SalesOperationsView({
   initialBookings,
   initialChannelPartners,
   initialDeals,
+  initialHolds = [],
+  initialTab,
   orgName: _orgName,
   orgSlug,
   orgId,
   leadCounts,
 }: SalesOperationsViewProps) {
-  const [activeTab, setActiveTab] = useState<'visits' | 'bookings' | 'partners' | 'deals'>('deals')
+  const [activeTab, setActiveTab] = useState<'visits' | 'bookings' | 'partners' | 'deals'>(initialTab ?? 'deals')
   const [siteVisits] = useState<SiteVisit[]>(initialSiteVisits)
   const [bookings] = useState<Booking[]>(initialBookings)
+  // Live bookings: the same count Home, Projects and Analytics show (lib/sales/booking-status.ts).
+  const liveBookings = bookings.filter((b) => isLiveBooking(b.status))
   const [partners] = useState<ChannelPartner[]>(initialChannelPartners)
   const [deals] = useState<Deal[]>(initialDeals)
 
@@ -42,7 +50,7 @@ export function SalesOperationsView({
           {[
             { id: 'deals', label: 'Pipeline', count: deals.length },
             { id: 'visits', label: 'Site visits', count: siteVisits.length },
-            { id: 'bookings', label: 'Bookings & holds', count: bookings.length },
+            { id: 'bookings', label: 'Bookings & holds', count: liveBookings.length + initialHolds.length },
             { id: 'partners', label: 'Channel partners', count: partners.length },
           ].map((tab) => (
             <button
@@ -180,6 +188,22 @@ export function SalesOperationsView({
           <div className="px-4 py-3 bg-surface-muted border-b border-default font-medium text-sm text-muted">
             Confirmed Bookings & Active Holds
           </div>
+          {initialHolds.length > 0 && (
+            <div className="divide-y divide-default border-b border-default">
+              <p className="px-4 pt-3 text-[11px] font-semibold uppercase tracking-wide text-subtle">On hold now · {initialHolds.length}</p>
+              {initialHolds.map((h) => (
+                <div key={h.id} className="flex items-center justify-between gap-3 p-4">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-foreground">{h.unitNumber}{h.projectName ? <span className="font-normal text-subtle"> · {h.projectName}</span> : null}</p>
+                    <p className="mt-0.5 text-xs text-subtle">
+                      {h.leadId && orgSlug ? <Link href={`/${orgSlug}/leads/${h.leadId}`} className="text-brand hover:underline">{h.leadName ?? 'Buyer'}</Link> : <span>Buyer not recorded</span>}
+                    </p>
+                  </div>
+                  <p className="shrink-0 text-right text-xs text-warning">{h.expiresAt ? `Releases ${new Date(h.expiresAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : 'No expiry set'}</p>
+                </div>
+              ))}
+            </div>
+          )}
           <div className="divide-y divide-default">
             {bookings.length === 0 ? (
               <div className="p-8 text-center text-sm text-subtle">
@@ -197,6 +221,8 @@ export function SalesOperationsView({
                     </div>
                     <div className="text-xs text-subtle mt-0.5">
                       Plan: {b.payment_plan} | Date: {b.booking_date}
+                      {!isLiveBooking(b.status) && <span className="ml-2 font-medium text-muted">· {b.status}</span>}
+                      {b.source === 'reconciled' && <span className="ml-2 text-warning">· Reconciled from inventory — add the buyer and token</span>}
                     </div>
                   </div>
                   <div className="text-right">

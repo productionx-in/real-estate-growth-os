@@ -51,6 +51,8 @@ export async function POST(request: NextRequest) {
       bookingAmountReceived: Number(body.bookingAmountReceived),
       paymentPlan: body.paymentPlan,
       remarks: body.remarks,
+      tokenReference: typeof body.tokenReference === 'string' ? body.tokenReference.slice(0, 120) : null,
+      actorProfileId: auth.context.profile.id,
     })
 
     if (!result.success) {
