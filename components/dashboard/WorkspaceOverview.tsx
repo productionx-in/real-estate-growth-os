@@ -1,5 +1,6 @@
 // components/dashboard/WorkspaceOverview.tsx
 // Server component — computes real stats from DB for the verified organisation
+import { LIVE_BOOKING_STATUSES } from '@/lib/sales/booking-status'
 import { createServiceClient } from '@/lib/supabase/server'
 import { Users, FolderOpen, CheckCircle, Layers, ArrowRight } from 'lucide-react'
 import { EmptyState } from '@/components/shared/EmptyState'
@@ -245,7 +246,8 @@ export async function WorkspaceOverview({
       service.from('leads').select('id', { count: 'exact', head: true }).eq('org_id', resolvedOrgId),
       service.from('projects').select('id', { count: 'exact', head: true }).eq('org_id', resolvedOrgId),
       service.from('org_members').select('id', { count: 'exact', head: true }).eq('org_id', resolvedOrgId),
-      service.from('leads').select('id', { count: 'exact', head: true }).eq('org_id', resolvedOrgId).eq('status', 'booked'),
+      // Live bookings — the same definition Projects, Bookings & holds and Analytics use (lib/sales/booking-status.ts).
+      service.from('bookings').select('id', { count: 'exact', head: true }).eq('org_id', resolvedOrgId).in('status', [...LIVE_BOOKING_STATUSES]),
       service.from('inventory_items').select('id', { count: 'exact', head: true }).eq('org_id', resolvedOrgId),
     ])
 
@@ -275,8 +277,8 @@ export async function WorkspaceOverview({
       label: 'Confirmed Bookings',
       value: bookedResult.count ?? 0,
       icon: CheckCircle,
-      description: 'Booked properties',
-      href: `/${orgSlug}/leads?status=booked`,
+      description: 'Booked units',
+      href: `/${orgSlug}/sales?tab=bookings`,
     },
   ]
 

@@ -2,6 +2,7 @@
 // Business Intelligence & Developer Analytics DAL for Stage 6D.
 // Strictly tenant-isolated via org_id.
 
+import { LIVE_BOOKING_STATUSES } from '@/lib/sales/booking-status'
 import { createServiceClient } from '@/lib/supabase/server'
 import { allRows } from '@/lib/supabase/all-rows'
 
@@ -55,7 +56,7 @@ export async function getExecutiveBiAnalytics(
       allRows((f, t) => scoped(service.from('leads').select('id, source, created_at').eq('org_id', orgId)).order('id').range(f, t)),
       allRows((f, t) => scoped(service.from('site_visits').select('id, status, created_at, lead_id').eq('org_id', orgId)).order('id').range(f, t)),
       allRows((f, t) => scoped(service.from('inventory_blockings').select('id, status').eq('org_id', orgId)).order('id').range(f, t)),
-      allRows((f, t) => scoped(service.from('bookings').select('id, total_amount, created_at, lead_id').eq('org_id', orgId)).order('id').range(f, t)),
+      allRows((f, t) => scoped(service.from('bookings').select('id, total_amount, created_at, lead_id').eq('org_id', orgId).in('status', [...LIVE_BOOKING_STATUSES])).order('id').range(f, t)),
       allRows((f, t) => scoped(service.from('inventory_items').select('id, status, base_rate, total_price').eq('org_id', orgId)).order('id').range(f, t)),
     ])
 
@@ -98,7 +99,7 @@ export async function getExecutiveBiAnalytics(
     const leadMap = new Map((leads || []).map((l) => [l.id, new Date(l.created_at).getTime()]))
 
     for (const b of bookings || []) {
-      const leadCreated = leadMap.get(b.lead_id)
+      const leadCreated = b.lead_id ? leadMap.get(b.lead_id) : undefined
       if (leadCreated) {
         const bookedAt = new Date(b.created_at).getTime()
         const diffDays = Math.max(1, Math.round((bookedAt - leadCreated) / (1000 * 3600 * 24)))
@@ -114,7 +115,7 @@ export async function getExecutiveBiAnalytics(
     const bump = (src: string) => { if (!channelMap.has(src)) channelMap.set(src, { leads: 0, visits: 0, bookings: 0, value: 0 }); return channelMap.get(src)! }
     for (const l of leads || []) bump(l.source || 'other').leads++
     for (const v of visits || []) { const src = sourceOf.get(v.lead_id); if (src && v.status === 'completed') bump(src).visits++ }
-    for (const b of bookings || []) { const src = sourceOf.get(b.lead_id); if (src) { const c = bump(src); c.bookings++; c.value += Number(b.total_amount || 0) } }
+    for (const b of bookings || []) { const src = b.lead_id ? sourceOf.get(b.lead_id) : undefined; if (src) { const c = bump(src); c.bookings++; c.value += Number(b.total_amount || 0) } }
 
     const channels: ChannelPerformanceMetric[] = Array.from(channelMap.entries()).map(([channel, data]) => ({
       channel,

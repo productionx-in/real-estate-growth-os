@@ -2049,7 +2049,7 @@ export interface Database {
           org_id: string
           project_id: string
           inventory_id: string
-          lead_id: string
+          lead_id: string | null
           blocking_id: string | null
           channel_partner_id: string | null
           booking_number: string
@@ -2064,13 +2064,16 @@ export interface Database {
           remarks: string | null
           created_at: string
           updated_at: string
+          approved_by: string | null
+          token_reference: string | null
+          source: string
         }
         Insert: {
           id?: string
           org_id: string
           project_id: string
           inventory_id: string
-          lead_id: string
+          lead_id?: string | null
           blocking_id?: string | null
           channel_partner_id?: string | null
           booking_number: string
@@ -2085,13 +2088,16 @@ export interface Database {
           remarks?: string | null
           created_at?: string
           updated_at?: string
+          approved_by?: string | null
+          token_reference?: string | null
+          source?: string
         }
         Update: {
           id?: string
           org_id?: string
           project_id?: string
           inventory_id?: string
-          lead_id?: string
+          lead_id?: string | null
           blocking_id?: string | null
           channel_partner_id?: string | null
           booking_number?: string
@@ -2106,6 +2112,9 @@ export interface Database {
           remarks?: string | null
           created_at?: string
           updated_at?: string
+          approved_by?: string | null
+          token_reference?: string | null
+          source?: string
         }
         Relationships: []
       }

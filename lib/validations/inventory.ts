@@ -52,6 +52,10 @@ export const InventoryStatusChangeSchema = z.object({
   new_status: z.enum(['available', 'on_hold', 'booked', 'sold', 'blocked']),
   reason: z.string().min(2, 'Reason is mandatory for status changes').max(500),
   note: z.string().max(1000).optional(),
+  /** On Hold: the buyer (lead) the unit is held for — required (hold_unit_atomic, 20260120). */
+  lead_id: z.string().uuid().optional(),
+  /** On Hold: hours until the hold lapses (Settings → Inventory, or 48 h). */
+  hold_hours: z.number().int().min(1).max(720).optional(),
 })
 
 export type InventoryStatusChangeValues = z.infer<typeof InventoryStatusChangeSchema>

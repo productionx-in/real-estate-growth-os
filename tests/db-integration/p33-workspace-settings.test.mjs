@@ -36,8 +36,12 @@ async function main() {
   const otherProject = (await one(`INSERT INTO public.projects (org_id, name, slug) VALUES ($1,'Elsewhere',$2) RETURNING id`, [other, `el-${RUN}`])).id
   const unit = async (o, p, n) => (await one(`INSERT INTO public.inventory_items (org_id, project_id, unit_number, category, area_value, bhk_config, total_price, status)
     VALUES ($1,$2,$3,'apartments',1000,'2BHK',9000000,'available') RETURNING id`, [o, p, n])).id
+  // A hold is a record for a buyer (hold_unit_atomic, 20260120): each workspace gets a buyer to hold for.
+  const buyerOf = {}
+  for (const o of [org, other]) buyerOf[o] = (await one(`INSERT INTO public.leads_all (org_id, name, phone) VALUES ($1, 'Hold Buyer', $2) RETURNING id`, [o, `+9198${Math.floor(Math.random() * 9e7 + 1e7)}`])).id
   const hold = async (id) => {
-    const { data, error } = await db.rpc('transition_inventory_status_atomic', { p_inventory_id: id, p_expected_status: 'available', p_new_status: 'on_hold', p_changed_by: actor, p_reason: 'Buyer deciding' })
+    const o = (await one('SELECT org_id FROM public.inventory_items WHERE id=$1', [id])).org_id
+    const { data, error } = await db.rpc('hold_unit_atomic', { p_inventory_id: id, p_lead_id: buyerOf[o], p_actor: actor, p_note: 'Buyer deciding' })
     if (error) throw error
     return data
   }
@@ -72,12 +76,13 @@ async function main() {
     }
   })
 
-  await test('a hold gets an end time from the workspace’s setting; another workspace’s holds do not', async () => {
+  await test('a hold gets an end time from the workspace’s setting; another workspace without one gets the 48-hour default', async () => {
     const a = await unit(org, project, `A-${RUN}`); const b = await unit(other, otherProject, `B-${RUN}`)
     await hold(a); await hold(b)
     const ra = await one(`SELECT held_until > now() + interval '23 hours' AND held_until < now() + interval '25 hours' ok FROM public.inventory_items WHERE id=$1`, [a])
     assert.equal(ra.ok, true)
-    assert.equal((await one('SELECT held_until FROM public.inventory_items WHERE id=$1', [b])).held_until, null)
+    const rb = await one(`SELECT held_until > now() + interval '47 hours' AND held_until < now() + interval '49 hours' ok FROM public.inventory_items WHERE id=$1`, [b])
+    assert.equal(rb.ok, true, 'not the other workspace’s 24 h: its own default')
   })
 
   await test('an expired hold goes back to Available, recorded against the person who placed it; others are untouched', async () => {
@@ -94,7 +99,7 @@ async function main() {
 
   await test('booking a held unit clears its hold end', async () => {
     const id = await unit(org, project, `K-${RUN}`); await hold(id)
-    const { error } = await db.rpc('transition_inventory_status_atomic', { p_inventory_id: id, p_expected_status: 'on_hold', p_new_status: 'booked', p_changed_by: actor, p_reason: 'Booked' })
+    const { error } = await db.rpc('book_unit_atomic', { p_inventory_id: id, p_lead_id: buyerOf[org], p_actor: actor, p_base_price: 9000000 })
     assert.equal(error, null, error?.message)
     assert.equal((await one('SELECT held_until FROM public.inventory_items WHERE id=$1', [id])).held_until, null)
   })

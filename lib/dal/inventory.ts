@@ -567,3 +567,20 @@ export async function getInventoryMetrics(projectId: string) {
 
   return counts
 }
+
+
+/** Hold a unit for a lead (hold_unit_atomic, 20260120): one active hold per unit, with its expiry. Callers authorise first. */
+export async function holdUnit(inventoryId: string, leadId: string, userId: string, hours?: number, note?: string):
+  Promise<{ success: true; item: { id: string; status: InventoryStatus }; hold: { id: string; expires_at: string | null } } | { success: false; error: string; status: number }> {
+  const service = createServiceClient()
+  const { data: profile } = await service.from('profiles').select('id').eq('auth_user_id', userId).maybeSingle()
+  if (!profile) return { success: false, error: 'Profile not found', status: 403 }
+  const { data, error } = await service.rpc('hold_unit_atomic' as never, { p_inventory_id: inventoryId, p_lead_id: leadId, p_actor: profile.id, p_hours: hours ?? null, p_note: note ?? null } as never)
+  if (error) {
+    const raced = error.code === '23505' || /uq_unit_holds_active/.test(error.message)
+    const msg = raced ? 'Someone else just put this unit on hold. Refresh to see who.' : error.message.replace(/^hold: /, '')
+    return { success: false, error: msg.charAt(0).toUpperCase() + msg.slice(1), status: raced ? 409 : error.code === '42501' ? 403 : 400 }
+  }
+  const hold = data as unknown as { id: string; expires_at: string | null }
+  return { success: true, item: { id: inventoryId, status: 'on_hold' }, hold }
+}

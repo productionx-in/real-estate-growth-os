@@ -31,9 +31,12 @@ export function InventoryStatusDialog({
   const [reason, setReason] = useState('')
   const [note, setNote] = useState('')
   const [error, setError] = useState<string | null>(null)
-  // Booking: a unit marked Booked becomes a real booking (buyer + token), so Sales, Home and Analytics agree.
-  const bookable = item.status === 'available' || item.status === 'blocked'
-  const booking = selectedStatus === 'booked' && bookable
+  // Booking: a unit marked Booked becomes a real booking (buyer + token), so Sales, Home and Analytics agree; a hold is a
+  // record for a buyer with its expiry. Neither is a bare status change (20260120).
+  const booking = selectedStatus === 'booked'
+  const holding = selectedStatus === 'on_hold'
+  const needsBuyer = booking || holding
+  const [tokenRef, setTokenRef] = useState('')
   const [buyerQuery, setBuyerQuery] = useState('')
   const [buyers, setBuyers] = useState<{ id: string; name: string; phone: string | null }[]>([])
   const [buyer, setBuyer] = useState<{ id: string; name: string } | null>(null)
@@ -58,7 +61,7 @@ export function InventoryStatusDialog({
       return
     }
 
-    if (booking && !buyer) { setError('Choose the buyer (lead) this unit is booked for.'); return }
+    if (needsBuyer && !buyer) { setError(booking ? 'Choose the buyer (lead) this unit is booked for.' : 'Choose the buyer (lead) this unit is held for.'); return }
     if (booking && !(Number(token) >= 0 && token.trim() !== '')) { setError('Enter the token amount received (0 if none yet).'); return }
     setError(null)
 
@@ -68,7 +71,7 @@ export function InventoryStatusDialog({
           const response = await fetch('/api/sales/bookings', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ orgId: item.org_id, projectId: item.project_id, inventoryId: item.id, leadId: buyer!.id,
-              basePrice: Number(item.total_price ?? 0), bookingAmountReceived: Number(token), remarks: reason.trim() }),
+              basePrice: Number(item.total_price ?? 0), bookingAmountReceived: Number(token), tokenReference: tokenRef.trim() || undefined, remarks: reason.trim() }),
           })
           const data = await response.json().catch(() => ({}))
           if (!response.ok) { setError(data.error ?? 'The booking could not be saved.'); return }
@@ -87,6 +90,7 @@ export function InventoryStatusDialog({
             new_status: selectedStatus,
             reason: reason.trim(),
             note: note.trim() || undefined,
+            ...(holding && buyer ? { lead_id: buyer.id } : {}),
           }),
         })
 
@@ -176,9 +180,9 @@ export function InventoryStatusDialog({
               )}
             </div>
 
-            {booking && (
+            {needsBuyer && (
               <div className="space-y-3 rounded-xl border border-brand/30 bg-brand-light/40 p-3">
-                <p className="text-[12px] font-medium text-[var(--foreground)]">Booking details — saved as a booking in Sales, Home and Analytics</p>
+                <p className="text-[12px] font-medium text-[var(--foreground)]">{booking ? 'Booking details — saved as a booking in Sales, Home and Analytics' : 'Hold details — the unit is held for this buyer and releases automatically when the hold time runs out'}</p>
                 <div>
                   <label htmlFor="bookBuyer" className="mb-1 block text-[12px] font-medium">Buyer (lead) <span className="text-[var(--danger)]">*</span></label>
                   <Input id="bookBuyer" value={buyer ? buyer.name : buyerQuery} onChange={(e) => void findBuyers(e.target.value)} placeholder="Type a name or phone" autoComplete="off" />
@@ -192,11 +196,19 @@ export function InventoryStatusDialog({
                     </ul>
                   )}
                 </div>
-                <div>
-                  <label htmlFor="bookToken" className="mb-1 block text-[12px] font-medium">Token received (₹) <span className="text-[var(--danger)]">*</span></label>
-                  <Input id="bookToken" type="number" inputMode="numeric" min={0} value={token} onChange={(e) => setToken(e.target.value)} placeholder="e.g. 200000" />
-                  {Number(token) > 0 && <p className="mt-1 text-[12px] text-muted">₹{Number(token).toLocaleString('en-IN')}</p>}
-                </div>
+                {booking && (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="bookToken" className="mb-1 block text-[12px] font-medium">Token received (₹) <span className="text-[var(--danger)]">*</span></label>
+                      <Input id="bookToken" type="number" inputMode="numeric" min={0} value={token} onChange={(e) => setToken(e.target.value)} placeholder="e.g. 200000" />
+                      {Number(token) > 0 && <p className="mt-1 text-[12px] text-muted">₹{Number(token).toLocaleString('en-IN')}</p>}
+                    </div>
+                    <div>
+                      <label htmlFor="bookTokenRef" className="mb-1 block text-[12px] font-medium">Payment reference</label>
+                      <Input id="bookTokenRef" value={tokenRef} maxLength={120} onChange={(e) => setTokenRef(e.target.value)} placeholder="UTR, cheque or receipt no." />
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
