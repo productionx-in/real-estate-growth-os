@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { CalendarDays, Send } from 'lucide-react'
 import { Alert, Button, Field, Input } from '@/components/ui'
 
-export function PlotEnquiryForm({ token, plot }: { token: string; plot: string }) {
+export function PlotEnquiryForm({ token, plot, tracking }: { token: string; plot: string; tracking?: { cp?: string; v?: string } }) {
   const [kind, setKind] = useState<'enquiry' | 'site_visit'>('enquiry')
   const [form, setForm] = useState({ name: '', phone: '', email: '', visitDate: '', message: '', website: '' })
   const [busy, setBusy] = useState(false)
@@ -22,7 +22,7 @@ export function PlotEnquiryForm({ token, plot }: { token: string; plot: string }
       const res = await fetch(`/api/public/plot-maps/${token}/enquiry`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ kind, plot, name: form.name, phone: form.phone, email: form.email || undefined, message: form.message || undefined,
-          visitDate: kind === 'site_visit' ? form.visitDate : undefined, website: form.website || undefined }),
+          visitDate: kind === 'site_visit' ? form.visitDate : undefined, website: form.website || undefined, cp: tracking?.cp, v: tracking?.v }),
       })
       const out = await res.json().catch(() => ({}))
       if (!res.ok) { setError(out.error ?? 'Could not send. Please try again.'); return }

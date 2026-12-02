@@ -3,6 +3,7 @@
 // drawn as React elements, each plot coloured by its live inventory status. Search, status filters, zoom and pan,
 // and a details card. Used in the workspace (mode "team") and on the public share page (mode "public").
 // Accessible: every plot is a focusable button with a spoken label; colour is never the only signal (legend, card).
+import { costSheet, type Charge } from '@/lib/calculators/finance'
 import { useStatusLabels } from '@/components/settings/WorkspacePrefs'
 import { Input } from '@/components/ui'
 import { createElement, useMemo, useRef, useState } from 'react'
@@ -46,9 +47,13 @@ export interface PlotMapProps {
   northDeg?: number
   /** Open in the 3D view (the website tour). */
   initial3d?: boolean
+  /** Public mode: a broker's code (?cp=) and a rep's buyer link (?v=), sent with enquiries for credit and tracking. */
+  tracking?: { cp?: string; v?: string }
+  /** Public mode, prices shown: taxes and standard charges for the full cost on tap (the developer's calculator settings). */
+  costSettings?: { gstPct: number; stampDutyPct: number; registrationPct: number; charges: Charge[] }
 }
 
-export function PlotMap({ mode, viewBox, geometry, plots, showPrices, unitHref, contact, image, enquiryToken, northDeg = 0, initial3d = false }: PlotMapProps) {
+export function PlotMap({ mode, viewBox, geometry, plots, showPrices, unitHref, contact, image, enquiryToken, northDeg = 0, initial3d = false, tracking, costSettings }: PlotMapProps) {
   const statusLabels = useStatusLabels()
   const labelOf = (st: string) => statusLabels[st as keyof typeof statusLabels] ?? statusOf(st).label
   const base = useMemo(() => viewBox.split(' ').map(Number) as [number, number, number, number], [viewBox])
@@ -245,10 +250,26 @@ export function PlotMap({ mode, viewBox, geometry, plots, showPrices, unitHref, 
               {showPrices && sel.price != null && <div className="col-span-2"><dt className="text-[11px] text-muted">Price</dt><dd className="text-[15px] font-semibold">{inr(sel.price)}</dd></div>}
               {showPrices && sel.rate != null && <div className="col-span-2"><dt className="text-[11px] text-muted">Rate</dt><dd className="font-medium">{inr(sel.rate)} / {AREA_UNIT[sel.areaUnit ?? ''] ?? sel.areaUnit ?? 'sq ft'}</dd></div>}
             </dl>
+            {showPrices && costSettings && sel.rate != null && sel.area != null && sel.area > 0 && (() => {
+              const cs = costSheet({ area: sel.area, rate: sel.rate, charges: costSettings.charges.filter((c) => c.amount > 0), gstPct: costSettings.gstPct, stampDutyPct: costSettings.stampDutyPct, registrationPct: costSettings.registrationPct })
+              return (
+                <details className="rounded-lg border border-default bg-surface-sunken/50 px-3 py-2 text-[12px]">
+                  <summary className="flex min-h-9 cursor-pointer items-center justify-between font-medium">Full cost estimate <span className="text-[14px] font-semibold">{inr(cs.total)}</span></summary>
+                  <dl className="mt-1 space-y-1">
+                    <div className="flex justify-between"><dt className="text-muted">Plot value</dt><dd>{inr(cs.base)}</dd></div>
+                    {cs.lines.map((l) => <div key={l.label} className="flex justify-between"><dt className="text-muted">{l.label}</dt><dd>{inr(l.amount)}</dd></div>)}
+                    {cs.gst > 0 && <div className="flex justify-between"><dt className="text-muted">GST ({costSettings.gstPct}%)</dt><dd>{inr(cs.gst)}</dd></div>}
+                    {cs.stampDuty > 0 && <div className="flex justify-between"><dt className="text-muted">Stamp duty ({costSettings.stampDutyPct}%)</dt><dd>{inr(cs.stampDuty)}</dd></div>}
+                    {cs.registration > 0 && <div className="flex justify-between"><dt className="text-muted">Registration ({costSettings.registrationPct}%)</dt><dd>{inr(cs.registration)}</dd></div>}
+                  </dl>
+                  <p className="mt-1.5 text-[11px] text-subtle">An estimate from the developer’s standard rates. The final cost sheet is confirmed at booking.</p>
+                </details>
+              )
+            })()}
             {mode === 'team' && unitHref && (
               <a href={unitHref} className="btn-primary inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-brand px-4 text-[13px] font-medium text-brand-foreground hover:bg-brand-hover">Open in project</a>
             )}
-            {mode === 'public' && sel.status === 'available' && enquiryToken && <PlotEnquiryForm key={sel.unitNumber} token={enquiryToken} plot={sel.unitNumber} />}
+            {mode === 'public' && sel.status === 'available' && enquiryToken && <PlotEnquiryForm key={sel.unitNumber} token={enquiryToken} plot={sel.unitNumber} tracking={tracking} />}
             {mode === 'public' && sel.status === 'available' && contact?.phone && (
               <div className="grid gap-2">
                 {enquire && <a href={enquire} target="_blank" rel="noopener noreferrer" className="btn-primary inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand px-4 text-[14px] font-medium text-brand-foreground hover:bg-brand-hover"><MessageCircle aria-hidden className="size-4" /> Enquire on WhatsApp</a>}

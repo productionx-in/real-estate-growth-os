@@ -5,13 +5,17 @@ import type { Metadata } from 'next'
 import { PlotMap } from '@/components/plots/PlotMap'
 import { openSharedLayout } from '@/lib/dal/plot-layouts'
 import { AutoRefresh } from '@/components/plots/AutoRefresh'
+import { cleanPartnerCode, cleanShareToken } from '@/lib/dal/spatial'
+import { MapViewBeacon } from '@/components/plots/MapViewBeacon'
+import { getWorkspaceSettings } from '@/lib/dal/workspace-settings'
 
 export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { title: 'Plot availability', robots: { index: false, follow: false }, referrer: 'no-referrer' }
 
-export default async function SharedPlotMapPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ embed?: string }> }) {
+export default async function SharedPlotMapPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ embed?: string; cp?: string; v?: string }> }) {
   const { token } = await params
-  const embed = (await searchParams).embed === '1'
+  const sp = await searchParams
+  const embed = sp.embed === '1'
   const map = await openSharedLayout(token)
   if (!map) {
     return (
@@ -22,9 +26,14 @@ export default async function SharedPlotMapPage({ params, searchParams }: { para
     )
   }
   const available = Object.values(map.plots).filter((p) => p.status === 'available').length
+  // A broker's tagged link (?cp=) and a rep's link for one buyer (?v=: the first open alerts the rep).
+  const cp = cleanPartnerCode(sp.cp) ?? undefined
+  const v = cleanShareToken(sp.v) ?? undefined
+  const calc = map.showPrices ? (await getWorkspaceSettings(map.orgId)).calculators : null
   return (
     <main className={embed ? 'bg-background p-2' : 'min-h-dvh bg-background px-4 py-6 sm:px-6'}>
       <AutoRefresh seconds={30} />
+      {v && <MapViewBeacon token={token} v={v} />}
       <div className="mx-auto max-w-6xl space-y-4">
         <header className={embed ? 'sr-only' : undefined}>
           <p className="text-[12px] font-semibold uppercase tracking-wide text-subtle">{map.orgName}</p>
@@ -32,7 +41,8 @@ export default async function SharedPlotMapPage({ params, searchParams }: { para
           <p className="mt-1 text-[14px] text-muted">{available} plot{available === 1 ? '' : 's'} available now · updated live</p>
         </header>
         <PlotMap mode="public" viewBox={map.viewBox} geometry={map.geometry} plots={map.plots} showPrices={map.showPrices}
-          contact={{ phone: map.contactPhone, projectName: map.projectName, orgName: map.orgName }} image={map.image} enquiryToken={token} northDeg={map.northDeg} />
+          contact={{ phone: map.contactPhone, projectName: map.projectName, orgName: map.orgName }} image={map.image} enquiryToken={token} northDeg={map.northDeg}
+          tracking={{ cp, v }} costSettings={calc ? { gstPct: calc.gstPct, stampDutyPct: calc.stampDutyPct, registrationPct: calc.registrationPct, charges: calc.charges } : undefined} />
         <p className="text-[11px] text-subtle">Availability is shown for information and can change at any time. A plot is yours only once the developer confirms your booking.</p>
       </div>
     </main>
