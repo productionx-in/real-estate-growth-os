@@ -5,7 +5,8 @@ import type { Metadata } from 'next'
 import { PlotMap } from '@/components/plots/PlotMap'
 import { openSharedLayout } from '@/lib/dal/plot-layouts'
 import { AutoRefresh } from '@/components/plots/AutoRefresh'
-import { cleanPartnerCode, cleanShareToken, mapCostSettings } from '@/lib/dal/spatial'
+import { cleanPartnerCode, cleanShareToken, mapCostSettings, mapSiteLocation } from '@/lib/dal/spatial'
+import { SiteLocation } from '@/components/plots/SiteLocation'
 import { MapViewBeacon } from '@/components/plots/MapViewBeacon'
 
 export const dynamic = 'force-dynamic'
@@ -28,7 +29,7 @@ export default async function SharedPlotMapPage({ params, searchParams }: { para
   // A broker's tagged link (?cp=) and a rep's link for one buyer (?v=: the first open alerts the rep).
   const cp = cleanPartnerCode(sp.cp) ?? undefined
   const v = cleanShareToken(sp.v) ?? undefined
-  const calc = await mapCostSettings(map)
+  const [calc, site] = await Promise.all([mapCostSettings(map), mapSiteLocation(map)])
   return (
     <main className={embed ? 'bg-background p-2' : 'min-h-dvh bg-background px-4 py-6 sm:px-6'}>
       <AutoRefresh seconds={30} />
@@ -42,6 +43,7 @@ export default async function SharedPlotMapPage({ params, searchParams }: { para
         <PlotMap mode="public" viewBox={map.viewBox} geometry={map.geometry} plots={map.plots} showPrices={map.showPrices}
           contact={{ phone: map.contactPhone, projectName: map.projectName, orgName: map.orgName }} image={map.image} enquiryToken={token} northDeg={map.northDeg}
           tracking={{ cp, v }} costSettings={calc ?? undefined} />
+        {site && !embed && <SiteLocation lat={site.lat} lng={site.lng} name={map.projectName} />}
         <p className="text-[11px] text-subtle">Availability is shown for information and can change at any time. A plot is yours only once the developer confirms your booking.</p>
       </div>
     </main>

@@ -1,6 +1,7 @@
 // lib/jobs/handlers.ts
 // Job handlers keyed by scheduled_jobs.kind. A handler throws to request a retry (with backoff);
 // returning normally marks the job done.
+import { executiveBrief } from '@/lib/jobs/executive-brief'
 import { personFromStored, pushDecision, teamFromStored } from '@/lib/notifications/prefs'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getChannelAdapters, type NotificationRecord } from '@/lib/notifications/channels'
@@ -93,6 +94,7 @@ export const JOB_HANDLERS: Record<string, JobHandler> = {
   'site_visit.notify': siteVisitNotify,
   'email.customer_lifecycle': customerLifecycleEmails,
   'email.daily_reports': (job, db) => dailyReports(job, db),
+  'brief.executive': (job, db) => executiveBrief(job, db),
   'email.weekly_digest': (job, db) => weeklyDigest(job, db),
   // The outbox: every application e-mail is delivered (and retried) here (lib/email/service.ts, migration 20260070).
   'email.deliver': async (_job, db) => { await deliverDue(db) },

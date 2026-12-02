@@ -11,6 +11,7 @@ import {
   type InventoryItemWithRelations,
 } from '@/types/inventory'
 import { InventoryStatusBadge } from './InventoryStatusBadge'
+import { HoldCountdown } from './HoldCountdown'
 import { InventoryStatusDialog } from './InventoryStatusDialog'
 import { InventoryDetailDrawer } from './InventoryDetailDrawer'
 import { InventoryForm } from './InventoryForm'
@@ -296,6 +297,7 @@ export function InventoryTable({
                   {/* Status Badge */}
                   <td className="px-4 py-3">
                     <InventoryStatusBadge status={item.status} />
+                    {item.status === 'on_hold' && (item as { held_until?: string | null }).held_until && <div className="mt-0.5"><HoldCountdown until={(item as { held_until?: string | null }).held_until as string} /></div>}
                   </td>
 
                   {/* Updated at */}

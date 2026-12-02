@@ -18,7 +18,7 @@ export interface Announcement {
   to: 'admins' | { profileId: string }
   /** Unique per event, e.g. "trial_extended:<subscription>:<new end>". */
   key: string
-  notification: { type: 'account' | 'support' | 'team'; title: string; body: string; path?: (slug: string) => string }
+  notification: { type: 'account' | 'support' | 'team' | 'daily_brief'; title: string; body: string; path?: (slug: string) => string }
   email?: { kind: CustomerEmailKind; args: (orgName: string, slug: string) => Record<string, unknown> }
 }
 

@@ -105,7 +105,7 @@ export function leadAlertsFromStored(v: unknown): LeadAlertSettings {
  */
 export function bannerKind(type: string, event?: string | null): AlertSoundKind | null {
   if (type === 'lead_new' || ((type === 'lead_assigned' || type === 'lead_unassigned') && event === 'new_lead')) return 'newLead'
-  if (type === 'lead_uncontacted' || type === 'sla_nudge') return 'reminder'
+  if (type === 'lead_uncontacted' || type === 'sla_nudge' || type === 'hold_expiring') return 'reminder'
   if (type === 'follow_up_due') return 'followUp'
   if (type === 'achievement') return 'win'
   if (type === 'account' || type === 'support' || type === 'team') return 'update'

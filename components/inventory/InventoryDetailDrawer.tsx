@@ -24,6 +24,7 @@ import {
   type InventoryItemWithRelations,
 } from '@/types/inventory'
 import { InventoryStatusBadge } from './InventoryStatusBadge'
+import { HoldCountdown } from './HoldCountdown'
 import { InventoryStatusDialog } from './InventoryStatusDialog'
 import { InventoryForm } from './InventoryForm'
 import { InterestedBuyers } from '@/components/matching/InterestedBuyers'
@@ -228,6 +229,7 @@ export function InventoryDetailDrawer({
               {item.status === 'on_hold' && (item as { held_until?: string | null }).held_until && (
                 <p className="mt-1 text-right text-[12px] text-muted">
                   Hold ends {new Date((item as { held_until?: string | null }).held_until as string).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+                  {' · '}<HoldCountdown until={(item as { held_until?: string | null }).held_until as string} />
                 </p>
               )}
 
