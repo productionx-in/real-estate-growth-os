@@ -4,6 +4,7 @@
 // be changed for the buyer in front of you; results update as you type or slide, and can be sent on WhatsApp.
 import { useMemo, useState } from 'react'
 import { Copy, MessageCircle, Plus, X } from 'lucide-react'
+import { UnitCostLoader, SendToBuyer, type LoadedUnit } from '@/components/calculators/UnitCostLoader'
 import { Button, Field, Input, Select } from '@/components/ui'
 import { cn } from '@/lib/utils/cn'
 import { SQFT_PER, convertArea, costSheet, inWords, inr, loanSummary, maxLoan, type AreaUnitKey, type Charge } from '@/lib/calculators/finance'
@@ -82,9 +83,12 @@ function LoanChart({ principal, interest, years }: { principal: number; interest
   )
 }
 
-export function Calculators({ defaults, areaUnit = 'sqft' }: { defaults: CalculatorSettings; areaUnit?: string }) {
+export function Calculators({ defaults, areaUnit = 'sqft', workspace }: {
+  defaults: CalculatorSettings; areaUnit?: string
+  /** Inside a workspace: load units from live inventory and send the sheet to a buyer's lead (not on the public tour). */
+  workspace?: { orgId: string; projects: { id: string; name: string }[] }
+}) {
   const [tab, setTab] = useState<Tab>('cost')
-  const unitLabel = areaUnit === 'sqyd' ? 'sq yd' : 'sq ft'
 
   // Shared between tabs: the cost sheet's total flows into the loan.
   const [area, setArea] = useState(1200)
@@ -112,6 +116,12 @@ export function Calculators({ defaults, areaUnit = 'sqft' }: { defaults: Calcula
   const [areaValue, setAreaValue] = useState(1)
   const [fromUnit, setFromUnit] = useState<AreaUnitKey>('acre')
 
+  // The unit loaded from inventory, if any (its area unit overrides the default; any edit stays possible).
+  const [loaded, setLoaded] = useState<LoadedUnit | null>(null)
+  const unitLabel = (loaded?.areaUnit ?? areaUnit) === 'sqyd' ? 'sq yd' : 'sq ft'
+  const loadUnit = (u: LoadedUnit) => {
+    setLoaded(u); setArea(u.area); setRate(u.rate); setCharges(u.charges); setGst(u.gstPct); setStamp(u.stampDutyPct); setReg(u.registrationPct)
+  }
   const setCharge = (i: number, patch: Partial<Charge>) => setCharges((cs) => cs.map((c, k) => (k === i ? { ...c, ...patch } : c)))
 
   return (
@@ -129,6 +139,8 @@ export function Calculators({ defaults, areaUnit = 'sqft' }: { defaults: Calcula
       {tab === 'cost' && (
         <div className="grid gap-5 lg:grid-cols-[1fr_22rem]">
           <div className="space-y-5 surface-raised rounded-2xl border border-default bg-surface p-5">
+            {workspace && <UnitCostLoader orgId={workspace.orgId} projects={workspace.projects} onLoad={loadUnit} />}
+            {loaded && <p className="text-[12px] text-muted">Quoting <span className="font-medium text-foreground">{loaded.unitNumber}</span>{loaded.projectName ? ` · ${loaded.projectName}` : ''} — PLC and charges from your settings; change anything for this buyer.</p>}
             <Slider label={`Area (${unitLabel})`} value={area} onChange={setArea} min={100} max={10000} step={10} format={(v) => `${v.toLocaleString('en-IN')} ${unitLabel}`} />
             <Slider label={`Rate (₹ per ${unitLabel})`} value={rate} onChange={setRate} min={500} max={50000} step={50} format={(v) => `${inr(v)} / ${unitLabel}`} />
             <fieldset className="space-y-2">
@@ -165,7 +177,19 @@ export function Calculators({ defaults, areaUnit = 'sqft' }: { defaults: Calcula
               </dl>
             </div>
             <Button variant="secondary" size="sm" onClick={() => { setPrice(null); setTab('emi') }}>Work out the loan for this →</Button>
-            <ShareBar text={`Cost sheet — ${area} ${unitLabel} at ${inr(rate)}/${unitLabel}\nBasic price: ${inr(sheet.base)}\n${sheet.lines.map((l) => `${l.label}: ${inr(l.amount)}`).join('\n')}${sheet.lines.length ? '\n' : ''}Agreement value: ${inr(sheet.agreementValue)}\nGST ${gst}%: ${inr(sheet.gst)}\nStamp duty ${stamp}%: ${inr(sheet.stampDuty)}\nRegistration ${reg}%: ${inr(sheet.registration)}\nTotal: ${inr(sheet.total)} (${inWords(sheet.total)})\n\nIndicative; final figures as per the agreement.`} />
+            {(() => {
+              const text = `Cost sheet — ${area} ${unitLabel} at ${inr(rate)}/${unitLabel}\nBasic price: ${inr(sheet.base)}\n${sheet.lines.map((l) => `${l.label}: ${inr(l.amount)}`).join('\n')}${sheet.lines.length ? '\n' : ''}Agreement value: ${inr(sheet.agreementValue)}\nGST ${gst}%: ${inr(sheet.gst)}\nStamp duty ${stamp}%: ${inr(sheet.stampDuty)}\nRegistration ${reg}%: ${inr(sheet.registration)}\nTotal: ${inr(sheet.total)} (${inWords(sheet.total)})\n\nIndicative; final figures as per the agreement.`
+              return (
+                <>
+                  <ShareBar text={loaded ? `${loaded.unitNumber}${loaded.projectName ? ` · ${loaded.projectName}` : ''}\n${text}` : text} />
+                  {workspace && loaded && (
+                    <SendToBuyer orgId={workspace.orgId} unitId={loaded.id} total={sheet.total}
+                      summary={`${area} ${unitLabel} at ${inr(rate)}/${unitLabel} — all-in ${inr(sheet.total)}`}
+                      message={`${loaded.unitNumber}${loaded.projectName ? ` · ${loaded.projectName}` : ''}\n${text}`} />
+                  )}
+                </>
+              )
+            })()}
           </div>
         </div>
       )}
