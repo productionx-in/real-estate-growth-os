@@ -54,6 +54,7 @@ export default async function PlatformLayout({ children }: { children: React.Rea
         ...(can(role, 'addons') ? [{ href: '/platform/addons', label: 'Add-ons', icon: 'addons' as const, badge: counts.addonRequests, badgeTone: 'alert' as const }] : []),
         ...(can(role, 'people') ? [{ href: '/platform/people', label: 'People', icon: 'people' as const }] : []),
         ...(can(role, 'staff') ? [{ href: '/platform/staff', label: 'Staff', icon: 'staff' as const }] : []),
+        ...(can(role, 'demo') ? [{ href: '/platform/demo', label: 'Demo access', icon: 'demo' as const }] : []),
         ...(can(role, 'staff') ? [{ href: '/platform/assistant', label: 'Rio insights', icon: 'assistant' as const }] : []),
         ...(PLATFORM_AUDIT_READERS.includes(access.role) ? [{ href: '/platform/audit', label: 'Audit log', icon: 'audit' as const }] : []),
       ],

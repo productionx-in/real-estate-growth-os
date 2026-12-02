@@ -37,7 +37,7 @@ export function LoginForm({ defaultRedirect, staff = false }: { defaultRedirect?
     const { error: signInErr } = await supabase.auth.signInWithPassword({ email, password })
 
     if (signInErr) {
-      setError(signInErr.message)
+      setError(/banned/i.test(signInErr.message) ? 'This login is switched off. If it is the demo, ask RE to turn demo access on.' : signInErr.message)
       setLoading(false)
       return
     }

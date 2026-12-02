@@ -18,6 +18,8 @@ export const CAN = {
   dashboard: ['super_admin', 'platform_admin', 'finance_admin', 'sales_manager', 'sales_rep', 'support_agent', 'auditor'],
   organisations: ['super_admin', 'platform_admin', 'finance_admin', 'sales_manager', 'sales_rep', 'support_agent', 'auditor'],
   staff: ['super_admin'],
+  /** The showcase demo login: on/off, credentials, reset sample data. */
+  demo: ['super_admin', 'platform_admin'],
   people: ['super_admin', 'platform_admin'],
   email: ['super_admin', 'platform_admin'],
   integrations: ['super_admin', 'platform_admin'],
