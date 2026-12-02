@@ -37,7 +37,9 @@ export default async function ProjectMapPage({ params, searchParams }: {
 }) {
   const { orgSlug, projectId } = await params
   const { layout: wanted, new: adding } = await searchParams
-  const { org, isManager, isAdmin } = await getVerifiedWorkspace(orgSlug)
+  const { org, role, isManager, isAdmin } = await getVerifiedWorkspace(orgSlug)
+  // Hold / Book and Quote from a plot: roles that can hold a unit (the status route checks each change, e.g. Booked needs a manager).
+  const canAct = ['owner', 'admin', 'manager', 'team_lead', 'sales_exec'].includes(role ?? '')
   const { data: project } = await createServiceClient().from('projects').select('id, name').eq('org_id', org.id).eq('id', projectId).maybeSingle()
   if (!project) notFound()
   const back = { href: `/${orgSlug}/projects/${projectId}`, label: project.name }
@@ -117,7 +119,7 @@ export default async function ProjectMapPage({ params, searchParams }: {
         {files && <MapDocuments orgId={org.id} orgSlug={orgSlug} projectId={projectId} layouts={all.map((l) => ({ id: l.id, name: l.name }))} documents={files.documents} versions={files.versions} canApprove={isAdmin} reviews={reviews} />}
         {isManager && <LayoutManager key={current?.id ?? 'new'} orgId={org.id} projectId={projectId} layout={current} />}
         {live ? (
-          <><AutoRefresh seconds={30} /><PlotMap mode="team" viewBox={live.viewBox} geometry={live.geometry} plots={live.plots} showPrices unitHref={back.href} image={live.image} northDeg={live.northDeg} /></>
+          <><AutoRefresh seconds={30} /><PlotMap mode="team" viewBox={live.viewBox} geometry={live.geometry} plots={live.plots} showPrices unitHref={back.href} actions={canAct} image={live.image} northDeg={live.northDeg} /></>
         ) : !isManager && (
           <div className="rounded-xl border border-dashed border-default p-8 text-center text-[13px] text-muted">
             <Link href={back.href} className="inline-flex items-center gap-1 font-medium text-brand"><ArrowLeft aria-hidden className="size-3.5" /> Back to the project</Link>

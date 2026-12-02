@@ -11,6 +11,9 @@ import { Maximize2, MessageCircle, Minus, Phone, Plus, Search, X, RotateCw } fro
 import type { LayoutGeometry, PlotInfo } from '@/lib/dal/plot-layouts'
 import { cn } from '@/lib/utils/cn'
 import { PlotEnquiryForm } from '@/components/plots/PlotEnquiryForm'
+import dynamic from 'next/dynamic'
+// Loaded only when a team member opens a plot, so the public map does not carry the inventory dialogs.
+const PlotUnitActions = dynamic(() => import('@/components/plots/PlotUnitActions').then((m) => m.PlotUnitActions), { ssr: false })
 
 type Mode = 'team' | 'public'
 
@@ -37,6 +40,8 @@ export interface PlotMapProps {
   /** Team mode: where a plot's unit opens. */
   /** Team mode: where "Open in project" goes. A plain string: server pages cannot pass functions to this client component. */
   unitHref?: string
+  /** Team mode: show Hold / Book and Quote for the selected plot (the server still checks each action). */
+  actions?: boolean
   /** Public mode: who to contact about a plot. */
   contact?: { phone: string | null; projectName: string; orgName: string }
   /** A map drawn on the developer's layout page: the page image behind the plots (same coordinate space as viewBox). */
@@ -53,7 +58,7 @@ export interface PlotMapProps {
   costSettings?: { gstPct: number; stampDutyPct: number; registrationPct: number; charges: Charge[] }
 }
 
-export function PlotMap({ mode, viewBox, geometry, plots, showPrices, unitHref, contact, image, enquiryToken, northDeg = 0, initial3d = false, tracking, costSettings }: PlotMapProps) {
+export function PlotMap({ mode, viewBox, geometry, plots, showPrices, unitHref, actions = false, contact, image, enquiryToken, northDeg = 0, initial3d = false, tracking, costSettings }: PlotMapProps) {
   const statusLabels = useStatusLabels()
   const labelOf = (st: string) => statusLabels[st as keyof typeof statusLabels] ?? statusOf(st).label
   const base = useMemo(() => viewBox.split(' ').map(Number) as [number, number, number, number], [viewBox])
@@ -266,9 +271,12 @@ export function PlotMap({ mode, viewBox, geometry, plots, showPrices, unitHref, 
                 </details>
               )
             })()}
-            {mode === 'team' && unitHref && (
+            {mode === 'team' && actions && !sel.unitId.startsWith('sample-') && <PlotUnitActions key={sel.unitId} unitId={sel.unitId} />}
+            {mode === 'team' && unitHref && (actions ? (
+              <a href={unitHref} className="btn-secondary inline-flex min-h-10 w-full items-center justify-center rounded-lg border border-default px-4 text-[13px] font-medium text-foreground hover:bg-surface-hover">Open in project</a>
+            ) : (
               <a href={unitHref} className="btn-primary inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-brand px-4 text-[13px] font-medium text-brand-foreground hover:bg-brand-hover">Open in project</a>
-            )}
+            ))}
             {mode === 'public' && sel.status === 'available' && enquiryToken && <PlotEnquiryForm key={sel.unitNumber} token={enquiryToken} plot={sel.unitNumber} tracking={tracking} />}
             {mode === 'public' && sel.status === 'available' && contact?.phone && (
               <div className="grid gap-2">

@@ -1,7 +1,7 @@
 'use client'
 // components/plots/LayoutManager.tsx — managers upload a project's layout drawing (SVG), see which plots matched
 // units, then publish it and share a public link. The server parses and checks everything (app/api/plot-layouts).
-import { useRef, useState } from 'react'
+import { useRef, useState, useSyncExternalStore } from 'react'
 import { useRouter } from 'next/navigation'
 import { Check, Copy, Link2, RefreshCw, Trash2, Upload } from 'lucide-react'
 import { Alert, Badge, Button, Field, Input, Textarea, Select } from '@/components/ui'
@@ -20,7 +20,9 @@ export function LayoutManager({ orgId, projectId, layout }: { orgId: string; pro
   const [result, setResult] = useState<UploadResult | null>(null)
   const [copied, setCopied] = useState(false)
   const [sites, setSites] = useState((layout?.embedDomains ?? []).map((o) => o.replace(/^https:\/\//, '')).join('\n'))
-  const link = layout?.shareToken ? `${typeof window === 'undefined' ? '' : window.location.origin}/m/${layout.shareToken}` : ''
+  // The page's own origin, read after hydration (the server has no window, so reading it during render mismatched).
+  const origin = useSyncExternalStore(() => () => {}, () => window.location.origin, () => '')
+  const link = layout?.shareToken ? `${origin}/m/${layout.shareToken}` : ''
 
   async function upload() {
     const f = file.current?.files?.[0]
