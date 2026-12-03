@@ -1,18 +1,19 @@
-// components/marketing/MarketingFooter.tsx — every public page linked, from the page map.
-import Link from 'next/link'
+// components/marketing/MarketingFooter.tsx — every public page linked, from the page map; the blurb and any extra
+// Company links come from Console → Website content.
 import { COMPANY_NAME, COMPANY_URL, PRODUCT_DESCRIPTOR, PRODUCT_NAME } from '@/lib/brand'
 import { PxMark } from '@/components/brand/Logo'
 import { pagesIn } from '@/lib/marketing/site-pages'
 import { BrandMark } from './BrandMark'
+import { SiteLink } from './SiteLink'
 
 const link = 'hover:text-inverse'
 
-export function MarketingFooter() {
+export function MarketingFooter({ blurb, extraLinks = [] }: { blurb?: string; extraLinks?: { label: string; href: string }[] }) {
   const cols = [
     { title: 'Product', links: pagesIn('product').map((p) => ({ href: p.path, label: p.label })) },
     { title: 'Solutions', links: pagesIn('solutions').map((p) => ({ href: p.path, label: p.label })) },
     { title: 'Resources', links: [...pagesIn('resources').map((p) => ({ href: p.path, label: p.label.replace(/^Guide: (.)/, (_, c: string) => c.toUpperCase()) })), { href: '/leakage-audit', label: 'Free lead-leakage audit' }] },
-    { title: 'Company', links: [{ href: '/pricing', label: 'Pricing' }, { href: '/demo', label: 'Book a demo' }, { href: '/contact', label: 'Contact' }, { href: '/login', label: 'Sign in' }, { href: '/privacy', label: 'Privacy Policy' }, { href: '/terms', label: 'Terms of Service' }, { href: '/refund-policy', label: 'Refund & Cancellation' }] },
+    { title: 'Company', links: [{ href: '/pricing', label: 'Pricing' }, { href: '/demo', label: 'Book a demo' }, { href: '/contact', label: 'Contact' }, { href: '/login', label: 'Sign in' }, { href: '/privacy', label: 'Privacy Policy' }, { href: '/terms', label: 'Terms of Service' }, { href: '/refund-policy', label: 'Refund & Cancellation' }, ...extraLinks] },
   ]
   return (
     <footer className="band-ink text-[#94a3b8]">
@@ -20,15 +21,14 @@ export function MarketingFooter() {
         <div>
           <BrandMark size={32} />
           <p className="mt-3 text-[13px] max-w-xs leading-relaxed">
-            {PRODUCT_NAME} is the real estate growth OS for real estate developers and channel partner agencies: leads, sales teams,
-            projects and inventory, site visits, bookings and partner workflows in one platform.
+            {blurb ?? `${PRODUCT_NAME} is the real estate growth OS for real estate developers and channel partner agencies: leads, sales teams, projects and inventory, site visits, bookings and partner workflows in one platform.`}
           </p>
         </div>
         {cols.map((c) => (
           <nav key={c.title} aria-label={c.title} className="text-[13px]">
             <p className="font-semibold text-inverse">{c.title}</p>
             <ul className="mt-3 space-y-2">
-              {c.links.map((l) => <li key={l.href}><Link className={link} href={l.href}>{l.label}</Link></li>)}
+              {c.links.map((l) => <li key={l.href + l.label}><SiteLink className={link} href={l.href}>{l.label}</SiteLink></li>)}
             </ul>
           </nav>
         ))}

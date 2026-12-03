@@ -28,6 +28,10 @@ export const CAN = {
   pricing: ['super_admin', 'platform_admin'],
   /** Console → Pricing, read-only (finance and sales see the catalogue and discounts). */
   pricingView: ['super_admin', 'platform_admin', 'finance_admin', 'sales_manager'],
+  /** Console → Website content: edit, preview, publish and restore the public copy. */
+  siteContent: ['super_admin', 'platform_admin'],
+  /** Console → Website content, read-only (sales managers and auditors see drafts and history). */
+  siteContentView: ['super_admin', 'platform_admin', 'sales_manager', 'auditor'],
   /** Interactive Plot Map set-up queue: stages, estimates, assignment, blockers (metadata only). */
   plotMapSetup: ['super_admin', 'platform_admin', 'support_agent'],
   salesRead: ['super_admin', 'sales_manager', 'sales_rep', 'auditor'],

@@ -2,15 +2,16 @@
 // Screenshots in /public/tour are captured from the demo seed (scripts/demo/seed-demo.mjs) — every name, phone number
 // and company in them is fictional.
 import type { Metadata } from 'next'
-import Link from 'next/link'
-import { PRODUCT_NAME } from '@/lib/brand'
+import { siteContent } from '@/lib/site-content/load'
+import { SiteLink } from '@/components/marketing/SiteLink'
 import { MarketingShell } from '@/components/marketing/MarketingShell'
 import { ProductTour, type TourStep } from '@/components/marketing/ProductTour'
 
-export const metadata: Metadata = {
-  title: { absolute: `Product tour — see ${PRODUCT_NAME} with sample data` },
-  description: 'Try RE with sample data: the daily dashboard, leads, routing, inventory, a live 3D plot map, sales calculators and calendar sync. No sign-up.',
-  alternates: { canonical: '/tour' },
+export const revalidate = 300
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { seo } = await siteContent('tour')
+  return { title: { absolute: seo.title }, description: seo.description, alternates: { canonical: '/tour' } }
 }
 
 const STEPS: TourStep[] = [
@@ -117,26 +118,27 @@ const STEPS: TourStep[] = [
   },
 ]
 
-export default function TourPage() {
+export default async function TourPage() {
+  const { intro, closing } = (await siteContent('tour')).sections
   return (
     <MarketingShell>
       <section className="mx-auto max-w-6xl px-4 pt-14 pb-16 sm:px-6 md:pt-20">
-        <p className="text-[13px] font-semibold text-[var(--brand)]">Product tour · about 2 minutes</p>
-        <h1 className="mt-2 max-w-3xl text-[32px] font-extrabold leading-tight tracking-tight sm:text-[40px]">See {PRODUCT_NAME} the way your team will use it</h1>
-        <p className="mt-3 max-w-2xl text-[16px] leading-relaxed text-muted">
-          Real screens with sample data, plus a live 3D plot map and calculators you can use. Tap the numbered dots, or use the arrow keys. Every name and number shown is fictional.
-        </p>
+        {intro.eyebrow && <p className="text-[13px] font-semibold text-[var(--brand)]">{intro.eyebrow}</p>}
+        <h1 className="mt-2 max-w-3xl text-[32px] font-extrabold leading-tight tracking-tight sm:text-[40px]">{intro.headline}</h1>
+        {intro.subheadline && <p className="mt-3 max-w-2xl text-[16px] leading-relaxed text-muted">{intro.subheadline}</p>}
         <div className="mt-10"><ProductTour steps={STEPS} /></div>
-        <div className="ceramic mt-14 flex flex-col items-start gap-4 rounded-2xl p-6 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-[20px] font-bold">Want to see it with your own projects?</h2>
-            <p className="mt-1 text-[15px] text-muted">We set up a walkthrough with your lead sources and inventory.</p>
+        {closing.visible && (
+          <div className="ceramic mt-14 flex flex-col items-start gap-4 rounded-2xl p-6 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-[20px] font-bold">{closing.headline}</h2>
+              {closing.body && <p className="mt-1 text-[15px] text-muted">{closing.body}</p>}
+            </div>
+            <div className="flex gap-2">
+              {closing.cta && <SiteLink href={closing.cta.href} className="inline-flex min-h-11 items-center rounded-full bg-[var(--ink)] px-5 text-[14px] font-semibold text-[#fff] hover:bg-brand">{closing.cta.label}</SiteLink>}
+              {closing.cta2 && <SiteLink href={closing.cta2.href} className="inline-flex min-h-11 items-center rounded-full border border-default bg-surface px-5 text-[14px] font-semibold">{closing.cta2.label}</SiteLink>}
+            </div>
           </div>
-          <div className="flex gap-2">
-            <Link href="/demo" className="inline-flex min-h-11 items-center rounded-full bg-[var(--ink)] px-5 text-[14px] font-semibold text-[#fff] hover:bg-brand">Book a demo</Link>
-            <Link href="/pricing" className="inline-flex min-h-11 items-center rounded-full border border-default bg-surface px-5 text-[14px] font-semibold">See pricing</Link>
-          </div>
-        </div>
+        )}
       </section>
     </MarketingShell>
   )

@@ -52,6 +52,7 @@ export default async function PlatformLayout({ children }: { children: React.Rea
         ...(can(role, 'email') ? [{ href: '/platform/email', label: 'E-mail', icon: 'email' as const, badge: counts.emailAttention, badgeTone: 'alert' as const }] : []),
         ...(can(role, 'integrations') ? [{ href: '/platform/integrations', label: 'Integrations', icon: 'integrations' as const }] : []),
         ...(can(role, 'pricingView') ? [{ href: '/platform/pricing', label: 'Pricing', icon: 'pricing' as const }] : []),
+        ...(can(role, 'siteContentView') ? [{ href: '/platform/website-content', label: 'Website content', icon: 'content' as const }] : []),
         ...(can(role, 'addons') ? [{ href: '/platform/addons', label: 'Add-ons', icon: 'addons' as const, badge: counts.addonRequests, badgeTone: 'alert' as const }] : []),
         ...(can(role, 'people') ? [{ href: '/platform/people', label: 'People', icon: 'people' as const }] : []),
         ...(can(role, 'staff') ? [{ href: '/platform/staff', label: 'Staff', icon: 'staff' as const }] : []),

@@ -31,7 +31,7 @@ test('no contact detail is hard-coded: number from NEXT_PUBLIC_SUPPORT_WHATSAPP,
 })
 
 test('Rio travels the whole journey: website, sign-in, choosing a workspace, invitations, every workspace', () => {
-  assert.match(read('components/marketing/MarketingShell.tsx'), /<SupportBubble context="website" \/>/)
+  assert.match(read('components/marketing/MarketingShell.tsx'), /<SupportBubble context="website"(?: contacts=\{contacts\})? \/>/)
   assert.match(read('components/auth/AuthFrame.tsx'), /<SupportBubble context="auth" \/>/, 'staff sign-in and password reset keep the assistant')
   assert.doesNotMatch(read('components/login/ReLoginPage.tsx'), /SupportBubble/, 'the customer sign-in page stays uncluttered (owner request)')
   assert.match(read('app/(dashboard)/select-org/page.tsx'), /<SupportBubble context="auth" \/>/)
@@ -39,7 +39,7 @@ test('Rio travels the whole journey: website, sign-in, choosing a workspace, inv
   assert.match(read('app/(dashboard)/[orgSlug]/layout.tsx'), /<SupportBubble context="workspace" orgSlug=\{workspace\.org\.slug\}/)
   const bubble = read('components/support/SupportBubble.tsx')
   // Human options come only from configuration (lib/support/contact.ts handoffOptions; tests/rio-assistant.test.mjs).
-  assert.match(bubble, /handoffOptions\(kind, \{ orgSlug: context === 'workspace' \? orgSlug : undefined, page \}\)/, 'buttons only for configured destinations')
+  assert.match(bubble, /handoffOptions\(kind, \{ orgSlug: context === 'workspace' \? orgSlug : undefined, page, env: contacts \}\)/, 'buttons only for configured destinations')
   assert.match(bubble, /rel="noopener noreferrer"/)
   assert.match(bubble, /e\.key === 'Escape'/)
   assert.match(bubble, /virtual assistant/, 'says plainly it is a virtual assistant')

@@ -18,7 +18,8 @@ async function test(name, fn) { await fn(); passed++; console.log(`  ✓ ${name}
 console.log('RIO AI')
 
 await test('knowledge repeats the homepage word for word (FAQ, steps, features, problems, lead sources)', () => {
-  const home = read('app/page.tsx').replace(/&rsquo;/g, '’')
+  // The homepage's words are in lib/site-content/defaults.ts (the built-in copy the page renders).
+  const home = read('lib/site-content/defaults.ts').replace(/&rsquo;/g, '’')
   const H = K.HOME_CONTENT
   for (const [q, a] of H.faq) { assert.ok(home.includes(q), q); assert.ok(home.includes(a), a.slice(0, 40)) }
   for (const [t, b] of [...H.steps, ...H.features, ...H.problems]) { assert.ok(home.includes(t), t); assert.ok(home.includes(b), b.slice(0, 40)) }
