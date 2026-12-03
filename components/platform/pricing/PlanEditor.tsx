@@ -66,6 +66,7 @@ export function PlanPriceForm({ code, current, canEdit }: { code: string; curren
               </Field>
             )}
             <label className="flex items-center gap-2 self-end pb-2 text-[13px]"><input type="checkbox" className="size-4" checked={p.monthlyOffered} onChange={(e) => set('monthlyOffered', e.target.checked)} /> Offer monthly billing</label>
+            {p.setupFeeRupees > 0 && p.annualMode !== 'none' && <label className="flex items-center gap-2 self-end pb-2 text-[13px]"><input type="checkbox" className="size-4" checked={Boolean(p.setupWaivedAnnual)} onChange={(e) => set('setupWaivedAnnual', e.target.checked)} /> Waive the setup fee on annual billing</label>}
           </div>
         )}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -103,7 +104,7 @@ function Preview({ price }: { price: StoredPrice }) {
         </tbody>
       </table>
       {price.pricing_model === 'fixed' && <p className="mt-2 text-[12px] text-muted">Fixed package: more than {price.included_seats} users is not offered.</p>}
-      {price.setup_fee_cents > 0 && <p className="mt-2 text-[12px] text-muted">Plus a one-time setup fee of {rupees(price.setup_fee_cents)}.</p>}
+      {price.setup_fee_cents > 0 && <p className="mt-2 text-[12px] text-muted">Plus a one-time setup fee of {rupees(price.setup_fee_cents)}{price.setup_fee_waived_annual ? ', waived on annual billing' : ''}.</p>}
     </div>
   )
 }

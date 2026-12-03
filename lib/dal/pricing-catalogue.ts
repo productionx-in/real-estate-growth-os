@@ -24,7 +24,7 @@ export interface CataloguePlan {
 }
 export interface PricingSettings { pricesPublished: boolean; defaultCycle: 'monthly' | 'annual'; footnote: string | null }
 
-const VERSION_COLS = 'id, version_number, is_current, included_seats, max_projects, max_inventory_units, max_leads, trial_days, base_price_monthly_cents, base_price_annual_cents, additional_seat_price_cents, features, pricing_model, min_users, annual_pricing, annual_value, annual_seat_months, setup_fee_cents, change_note, created_at'
+const VERSION_COLS = 'id, version_number, is_current, included_seats, max_projects, max_inventory_units, max_leads, trial_days, base_price_monthly_cents, base_price_annual_cents, additional_seat_price_cents, features, pricing_model, min_users, annual_pricing, annual_value, annual_seat_months, setup_fee_cents, setup_fee_waived_annual, change_note, created_at'
 const PLAN_COLS = `id, code, name, target_org_type, tier, description, is_active, public_visible, display_order, highlight_label, audience, limits_label, cta_label, website_features, versions:subscription_plan_versions(${VERSION_COLS})`
 const SYSTEM_PLANS = /^(trial_|developer_legacy|cp_legacy)/
 
@@ -37,7 +37,7 @@ function toVersion(v: Row, subscribers = 0): CatalogueVersion {
     min_users: (v.min_users as number | null) ?? null, monthly_cents: n('base_price_monthly_cents'), annual_cents: n('base_price_annual_cents'),
     seat_cents: n('additional_seat_price_cents'), annual_pricing: (v.annual_pricing as StoredPrice['annual_pricing']) ?? 'explicit',
     annual_value: v.annual_value === null || v.annual_value === undefined ? null : Number(v.annual_value),
-    annual_seat_months: Number(v.annual_seat_months ?? 10), setup_fee_cents: n('setup_fee_cents'),
+    annual_seat_months: Number(v.annual_seat_months ?? 10), setup_fee_cents: n('setup_fee_cents'), setup_fee_waived_annual: Boolean(v.setup_fee_waived_annual),
     maxProjects: (v.max_projects as number | null) ?? null, maxUnits: (v.max_inventory_units as number | null) ?? null,
     maxLeads: (v.max_leads as number | null) ?? null, trialDays: (v.trial_days as number | null) ?? null,
     features: Array.isArray(v.features) ? (v.features as unknown[]).map(String) : [], changeNote: (v.change_note as string | null) ?? null,
@@ -152,7 +152,7 @@ export async function savePrices(db: Db, actor: Actor, code: string, price: Pric
   const { data: vid, error } = await db.rpc('save_plan_version', { p_plan_id: plan.id, p_actor: actor.userId, v: {
     included_seats: p.included_seats, min_users: p.min_users ?? '', monthly_cents: p.monthly_cents, annual_cents: p.annual_cents, seat_cents: p.seat_cents,
     pricing_model: p.pricing_model, annual_pricing: p.annual_pricing, annual_value: p.annual_value ?? '', annual_seat_months: p.annual_seat_months,
-    setup_fee_cents: p.setup_fee_cents, max_projects: limits.maxProjects ?? '', max_inventory_units: limits.maxUnits ?? '', max_leads: limits.maxLeads ?? '',
+    setup_fee_cents: p.setup_fee_cents, setup_fee_waived_annual: Boolean(p.setup_fee_waived_annual), max_projects: limits.maxProjects ?? '', max_inventory_units: limits.maxUnits ?? '', max_leads: limits.maxLeads ?? '',
     trial_days: limits.trialDays ?? '', features: limits.features.filter(Boolean), change_note: limits.changeNote ?? '',
   } })
   if (error || !vid) return fail('Could not save the prices.', 500)

@@ -39,6 +39,8 @@ export interface PriceInput {
   /** Monthly billing offered (when false, only annual). */
   monthlyOffered: boolean
   setupFeeRupees: number
+  /** The setup fee is waived when the customer pays annually. */
+  setupWaivedAnnual?: boolean
 }
 
 export interface StoredPrice {
@@ -52,6 +54,7 @@ export interface StoredPrice {
   annual_value: number | null
   annual_seat_months: number
   setup_fee_cents: number
+  setup_fee_waived_annual?: boolean
 }
 
 const paise = (r: number) => Math.round(r * 100)
@@ -63,7 +66,7 @@ export function toStoredPrice(i: PriceInput): { ok: true; price: StoredPrice } |
   if (!Number.isInteger(i.users) || i.users < 1 || i.users > 10000) return { ok: false, error: i.model === 'per_user' ? 'The minimum number of users must be 1–10,000.' : 'Users included must be 1–10,000.' }
   if (!ok(i.setupFeeRupees)) return { ok: false, error: 'The setup fee cannot be negative.' }
   if (i.model === 'quote') {
-    return { ok: true, price: { pricing_model: 'quote', included_seats: i.users, min_users: null, monthly_cents: 0, annual_cents: 0, seat_cents: 0, annual_pricing: 'none', annual_value: null, annual_seat_months: 10, setup_fee_cents: paise(i.setupFeeRupees) } }
+    return { ok: true, price: { pricing_model: 'quote', included_seats: i.users, min_users: null, monthly_cents: 0, annual_cents: 0, seat_cents: 0, annual_pricing: 'none', annual_value: null, annual_seat_months: 10, setup_fee_cents: paise(i.setupFeeRupees), setup_fee_waived_annual: false } }
   }
   if (!ok(i.monthlyRupees) || !ok(i.perUserRupees)) return { ok: false, error: 'Prices cannot be negative.' }
   const monthlyBase = i.model === 'per_user' ? paise(i.perUserRupees) * i.users : paise(i.monthlyRupees)
@@ -97,6 +100,7 @@ export function toStoredPrice(i: PriceInput): { ok: true; price: StoredPrice } |
     pricing_model: i.model, included_seats: i.users, min_users: i.model === 'per_user' ? i.users : null,
     monthly_cents: monthly, annual_cents: annual, seat_cents: seat, annual_pricing: i.annualMode, annual_value: value,
     annual_seat_months: Math.min(12, Math.max(0.01, months)), setup_fee_cents: paise(i.setupFeeRupees),
+    setup_fee_waived_annual: Boolean(i.setupWaivedAnnual) && i.setupFeeRupees > 0 && annual > 0,
   } }
 }
 
@@ -145,6 +149,7 @@ export function toInput(p: StoredPrice): PriceInput {
     annualValue: p.annual_pricing === 'explicit' ? p.annual_cents / 100 : (p.annual_value ?? 0),
     monthlyOffered: p.monthly_cents > 0 || p.pricing_model === 'quote',
     setupFeeRupees: p.setup_fee_cents / 100,
+    setupWaivedAnnual: Boolean(p.setup_fee_waived_annual),
   }
 }
 

@@ -23,7 +23,7 @@ const Action = z.discriminatedUnion('action', [
     price: z.object({
       model: z.enum(PRICING_MODELS), monthlyRupees: z.number().min(0).max(100_000_000), perUserRupees: z.number().min(0).max(10_000_000),
       users: z.number().int(), annualMode: z.enum(ANNUAL_MODES), annualValue: z.number().min(0).max(1_000_000_000),
-      monthlyOffered: z.boolean(), setupFeeRupees: z.number().min(0).max(100_000_000),
+      monthlyOffered: z.boolean(), setupFeeRupees: z.number().min(0).max(100_000_000), setupWaivedAnnual: z.boolean().optional(),
     }),
     limits: z.object({ maxProjects: intOrNull, maxUnits: intOrNull, maxLeads: intOrNull, trialDays: z.number().int().min(1).max(90).nullable(), features: z.array(z.string().trim().max(160)).max(30), changeNote: text(200) }),
   }),

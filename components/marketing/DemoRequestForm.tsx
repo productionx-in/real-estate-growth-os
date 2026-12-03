@@ -6,7 +6,11 @@
 // The connection id comes from REGROW_DEMO_FORM_CONNECTION_ID (server env, passed in as a prop).
 import { useEffect, useRef, useState } from 'react'
 import { CheckCircle2, Loader2 } from 'lucide-react'
-import { REQUEST_PLANS, type PublicPlan } from '@/lib/marketing/pricing'
+import { REQUEST_PLANS } from '@/lib/marketing/pricing'
+
+/** A plan the visitor can say they're interested in (from Console → Pricing; the built-in list if unavailable). */
+export interface DemoPlanOption { id: string; name: string; companyType: 'developer' | 'channel_partner' }
+const BUILT_IN: DemoPlanOption[] = REQUEST_PLANS.map((p) => ({ id: p.id, name: p.name, companyType: p.companyType }))
 import { INTERESTS, type InterestId } from '@/lib/marketing/interests'
 
 const CURRENT_TOOLS = ['A real estate CRM', 'A general-purpose CRM', 'Excel / Google Sheets / WhatsApp', 'No CRM yet', 'Other']
@@ -16,17 +20,17 @@ const input = 'w-full px-3.5 py-2.5 text-[15px] rounded-xl border border-[var(--
 const label = 'block text-[14px] font-medium mb-1.5'
 
 // connectionId is accepted for compatibility but no longer needed: requests go to /api/website/demo-request.
-export function DemoRequestForm({ initialPlan, initialInterest = 'demo' }: { initialPlan: PublicPlan['id']; connectionId?: string | null; initialInterest?: InterestId }) {
+export function DemoRequestForm({ initialPlan, initialInterest = 'demo', plans = BUILT_IN }: { initialPlan: string; connectionId?: string | null; initialInterest?: InterestId; plans?: DemoPlanOption[] }) {
   const loadedAt = useRef(0)
   useEffect(() => { loadedAt.current = Date.now() }, [])
-  const [planId, setPlanId] = useState<PublicPlan['id']>(initialPlan)
+  const [planId, setPlanId] = useState<string>(plans.some((p) => p.id === initialPlan) ? initialPlan : plans[0]?.id ?? '')
   const [status, setStatus] = useState<'idle' | 'sending' | 'done'>('idle')
   const [error, setError] = useState<string | null>(null)
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
-    const plan = REQUEST_PLANS.find((p) => p.id === planId) ?? REQUEST_PLANS[1]
+    const plan = plans.find((p) => p.id === planId) ?? plans[0] ?? { id: '', name: 'Not sure yet', companyType: 'developer' as const }
     const companyType = f.get('companyType') === 'channel_partner' ? 'Channel-partner agency' : 'Developer / builder'
     const text = (k: string) => String(f.get(k) ?? '').trim()
     const interest = INTERESTS.find((i) => i.id === f.get('interest')) ?? INTERESTS[0]
@@ -94,7 +98,7 @@ export function DemoRequestForm({ initialPlan, initialInterest = 'demo' }: { ini
       <fieldset>
         <legend className={label}>I am interested in</legend>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          {REQUEST_PLANS.map((p) => (
+          {plans.map((p) => (
             <label key={p.id} className={`cursor-pointer rounded-xl border px-3 py-2.5 text-[14px] font-medium text-center transition-colors ${planId === p.id ? 'border-[var(--brand)] bg-[var(--brand-light)] text-[var(--brand)]' : 'border-[var(--border-strong)] hover:bg-[var(--surface-hover)]'}`}>
               <input type="radio" name="plan" value={p.id} checked={planId === p.id} onChange={() => setPlanId(p.id)} className="sr-only" />
               {p.name.replace('RE for ', '')}
@@ -110,7 +114,7 @@ export function DemoRequestForm({ initialPlan, initialInterest = 'demo' }: { ini
         <div><label htmlFor="contactPhone" className={label}>Mobile</label><input id="contactPhone" name="contactPhone" type="tel" required minLength={10} maxLength={20} autoComplete="tel" placeholder="+91" className={input} /></div>
         <div>
           <label htmlFor="companyType" className={label}>We are a</label>
-          <select id="companyType" name="companyType" className={input} defaultValue={planId === 'agencies' ? 'channel_partner' : 'developer'} key={planId}>
+          <select id="companyType" name="companyType" className={input} defaultValue={plans.find((p) => p.id === planId)?.companyType ?? 'developer'} key={planId}>
             <option value="developer">Developer / builder</option>
             <option value="channel_partner">Channel-partner agency</option>
           </select>
