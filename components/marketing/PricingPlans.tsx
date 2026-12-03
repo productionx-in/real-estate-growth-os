@@ -4,7 +4,7 @@
 // in a strip below, then the trust commitments.
 import { useState } from 'react'
 import Link from 'next/link'
-import { Check, Clock, Database, Download, Percent, Tag } from 'lucide-react'
+import { Check, Clock, Database, Download, Tag } from 'lucide-react'
 import { TRUST_BADGES } from '@/lib/marketing/pricing'
 import { annualMonthly, annualSaving, quote, rupees, type StoredPrice } from '@/lib/pricing/model'
 import type { PlanView, PricingView } from '@/lib/marketing/pricing-view'
@@ -101,9 +101,9 @@ export function PricingPlans({ view }: { view: PricingView }) {
 
       {view.footnote && priced.length > 0 && <p className="mt-4 text-center text-[13px] text-[var(--foreground-muted)]">{view.footnote}</p>}
 
-      <ul aria-label="Our commitments" className="mt-8 grid gap-4 md:grid-cols-3">
-        {TRUST_BADGES.map((b, i) => {
-          const Icon = [Percent, Download, Database][i] ?? Check
+      <ul aria-label="Our commitments" className="mt-8 grid gap-4 md:grid-cols-2">
+        {TRUST_BADGES.map((b) => {
+          const Icon = /export/i.test(b.title) ? Download : /data/i.test(b.title) ? Database : Check
           return (
             <li key={b.title} className="flex gap-3 rounded-2xl border border-[var(--border)] bg-white p-5">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-success-bg text-success"><Icon className="h-5 w-5" aria-hidden="true" /></span>

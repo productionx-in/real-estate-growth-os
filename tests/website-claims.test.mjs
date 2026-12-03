@@ -10,6 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const jiti = createJiti(import.meta.url, { alias: { '@': root } })
 const { REQUEST_PLANS: PUBLIC_PLANS, TRUST_BADGES } = await jiti.import(path.join(root, 'lib/marketing/pricing.ts'))
 const { ROADMAP } = await jiti.import(path.join(root, 'lib/marketing/roadmap.ts'))
+const { BLOCKED_PHRASES, VERIFIED_CLAIMS } = await jiti.import(path.join(root, 'lib/marketing/claims.ts'))
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8')
 let passed = 0
 function test(name, fn) { fn(); passed++; console.log(`  ✓ ${name}`) }
@@ -60,12 +61,13 @@ test('legal pages exist, are linked from the footer, and stay out of search unti
   for (const provider of ['Supabase', 'Vercel', 'Resend', 'Razorpay']) assert.match(legal, new RegExp(`name: '${provider}'`))
 })
 
-test('hero: the founder-approved headline and promise; Stage 1 of the Growth OS', () => {
+test('hero: the approved headline; Stage 1 of the Growth OS; no unverified claims anywhere public', () => {
   assert.match(home, /The Real Estate CRM Your Sales Team <span[^>]*>Actually Uses\.<\/span>/)
-  assert.match(home, /live in 48 hours/)
+  // Unverified commercial claims stay out of every public surface until verified (lib/marketing/claims.ts).
+  assert.equal(VERIFIED_CLAIMS.liveIn48Hours, false); assert.equal(VERIFIED_CLAIMS.zeroMarkupPassThrough, false)
+  const pub = ['app/page.tsx', 'app/pricing/page.tsx', 'lib/marketing/pricing.ts', 'lib/marketing/roadmap.ts', 'lib/support/knowledge.ts', 'lib/support/guide.ts', 'components/marketing/PricingPlans.tsx', 'components/marketing/MarketingFooter.tsx']
+  for (const f of pub) for (const re of BLOCKED_PHRASES) assert.doesNotMatch(read(f), re, `${f}: unverified claim ${re}`)
   assert.match(home, /Stage 1 of the Real Estate Growth OS/)
-  // The 48-hour promise is qualified where it is explained: third-party approvals take their own time.
-  assert.match(home, /go live when that approval comes through/)
 })
 
 test('roadmap: unbuilt items say Planned — the e-mail-to-lead parser and portal push APIs are not live', () => {
@@ -81,7 +83,7 @@ test('roadmap: unbuilt items say Planned — the e-mail-to-lead parser and porta
 test('pricing: tiers by name, no amounts, trust commitments shown', () => {
   const plans = read('components/marketing/PricingPlans.tsx')
   assert.match(plans, /TRUST_BADGES\.map/); assert.match(plans, /Talk to us/)
-  assert.deepEqual(TRUST_BADGES.map((b) => b.title), ['0% markup pass-through', 'Permanent 1-click full data export', 'Your data, separated in the database'])
+  assert.deepEqual(TRUST_BADGES.map((b) => b.title), ['Permanent 1-click full data export', 'Your data, separated in the database'])
   assert.ok(fs.existsSync(path.join(root, 'app/api/settings/export/route.ts')), 'the data-export promise needs the owner export (PR 8) to be live')
 })
 
