@@ -38,7 +38,7 @@ export const SETTINGS: SettingsGroup[] = [
     key: 'company', title: 'Your company', description: 'Organisation details, letterhead, plan and billing.',
     pages: [
       { key: 'business', label: 'Business details', description: 'Letterhead, GSTIN, RERA, signatory and bank account on documents.', path: '/settings/business', audience: 'admins', keywords: ['letterhead', 'gstin', 'pan', 'rera', 'bank', 'ifsc', 'logo', 'address', 'signatory'] },
-      { key: 'organization', label: 'Organisation', description: 'Name, type of business and workspace address.', path: '/settings/organization', audience: 'admins', keywords: ['company', 'developer', 'channel partner', 'business type'] },
+      { key: 'organization', label: 'Organisation', description: 'Name, type of business and workspace address.', path: '/settings/organization', audience: 'admins', keywords: ['company', 'developer', 'channel partner', 'business type', 'research', 'data sharing', 'consent', 'anonymised', 'opt in', 'opt out'] },
       { key: 'modules', label: 'Modules', description: 'Hide modules your team doesn’t use. Data and automatic work are kept.', path: '/settings/modules', audience: 'admins', keywords: ['hide', 'show', 'modules', 'features', 'menu', 'navigation', 'simplify', 'turn off'] },
       { key: 'billing', label: 'Plan & billing', description: 'Your plan, seats, invoices and payments.', path: '/billing', audience: 'admins', keywords: ['invoice', 'subscription', 'seats', 'payment', 'gst'] },
       { key: 'report-settings', label: 'Report settings', description: 'When your financial year and week start, for report periods.', path: '/settings/reports', audience: 'admins', keywords: ['financial year', 'fiscal year', 'fy', 'quarter', 'week', 'april', 'reports'] },

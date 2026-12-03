@@ -77,3 +77,12 @@ All other 108 tables are server-only.
   person, audited.
 - Full workspace backup (Settings → Data export): owner only (`canExportWorkspace`), 3 per day per workspace,
   audited; the ZIP sits in the private `workspace-exports` bucket (no storage policies) behind a 10-minute signed link.
+
+## Research console (20260128)
+
+New tables `platform_staff_capabilities` and `research_salt` and the views `research_leads` and
+`platform_client_directory` are server-only: RLS on, no policies, nothing granted to `anon` or `authenticated`
+(`research_salt` is not readable even by `service_role` directly; only the view uses it). The new
+`organisations.research_*` columns are guarded by a trigger, because workspace admins may update their own
+`organisations` row: only the service role can change them, through `set_research_owner_consent` (workspace owner)
+and `set_research_agreement` (Platform Owner), both audited. See `docs/product/RESEARCH_CONSOLE.md`.
