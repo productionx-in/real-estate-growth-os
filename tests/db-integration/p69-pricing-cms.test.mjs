@@ -16,8 +16,8 @@ async function main() {
   if (!actor) { console.log('  (skipped: needs a profile)'); await c.end(); return }
   const tag = `p69${Date.now().toString(36)}`
   const org = (await one(`INSERT INTO public.organisations (name, slug, type) VALUES ($1, $1, 'developer') RETURNING id`, [tag])).id
-  const plan = (await one(`INSERT INTO public.subscription_plans (code, name, target_org_type, tier) VALUES ($1, 'P69 plan', 'developer', 'growth') RETURNING id`, [`${tag}_plan`])).id
-  const quotePlan = (await one(`INSERT INTO public.subscription_plans (code, name, target_org_type, tier) VALUES ($1, 'P69 quote', 'developer', 'growth') RETURNING id`, [`${tag}_quote`])).id
+  const plan = (await one(`INSERT INTO public.subscription_plans (code, name, target_org_type, tier) VALUES ($1, 'P69 plan', 'developer', $1) RETURNING id`, [`${tag}_plan`])).id
+  const quotePlan = (await one(`INSERT INTO public.subscription_plans (code, name, target_org_type, tier) VALUES ($1, 'P69 quote', 'developer', $1) RETURNING id`, [`${tag}_quote`])).id
   const save = (id, v) => c.query(`SELECT public.save_plan_version($1, NULL, $2::jsonb) AS id`, [id, JSON.stringify(v)])
   const pkg = { included_seats: 5, monthly_cents: 100000, annual_cents: 1000000, seat_cents: 10000, pricing_model: 'package', annual_pricing: 'months_free', annual_value: 2, annual_seat_months: 10 }
   const discounts = []
@@ -75,6 +75,18 @@ async function main() {
       await c.query(`UPDATE public.org_subscriptions SET billing_cycle = 'annual', contracted_annual_seat_months = 9.6 WHERE org_id = $1`, [org])
       const id = (await c.query(`SELECT public.billing_issue_seat_invoice($1, 1, $2) AS id`, [org, actor.id])).rows[0].id
       assert.equal(Number((await one(`SELECT unit_price_cents::bigint AS u FROM public.org_subscription_invoices WHERE id = $1`, [id])).u), 96000)
+    })
+    await test('workspace provisioning stays unambiguous: at most one plan per tier and organisation type', async () => {
+      // The same match provision_organisation_atomic uses (tier, exact code, or "<tier>_<org type>").
+      const rows = (await c.query(`SELECT t.tier, o.typ, count(*)::int AS n
+          FROM (VALUES ('free'), ('starter'), ('growth'), ('enterprise')) t(tier) CROSS JOIN (VALUES ('developer'), ('channel_partner')) o(typ)
+          JOIN public.subscription_plans sp ON sp.target_org_type::text = o.typ AND sp.is_active
+           AND (sp.tier = t.tier OR sp.code = t.tier OR sp.code = t.tier || '_' || o.typ)
+          JOIN public.subscription_plan_versions pv ON pv.plan_id = sp.id AND pv.is_current
+         GROUP BY 1, 2 HAVING count(*) > 1`)).rows
+      assert.deepEqual(rows, [])
+      await assert.rejects(c.query(`INSERT INTO public.subscription_plans (code, name, target_org_type, tier) VALUES ('growth', 'x', 'developer', 'x')`), /sp_code_not_reserved/)
+      await assert.rejects(c.query(`INSERT INTO public.subscription_plans (code, name, target_org_type, tier) VALUES ('starter_developer', 'x', 'developer', 'x')`), /sp_code_not_reserved/)
     })
     await test('server-only: anon and authenticated cannot read pricing tables or save versions', async () => {
       for (const role of ['anon', 'authenticated']) {

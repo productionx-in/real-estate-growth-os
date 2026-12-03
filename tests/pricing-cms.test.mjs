@@ -83,6 +83,8 @@ await test('access: Platform Owner and platform admins edit; finance and sales m
   const dal = read('lib/dal/pricing-catalogue.ts')
   assert.equal((dal.match(/if \(!can\(actor\.role, 'pricing'\)\)/g) ?? []).length, 6, 'every write re-checks the role')
   assert.match(dal, /audit\(db, actor, 'pricing\.prices_saved'/)
+  // Catalogue plans can't collide with provisioning-by-tier: reserved codes refused, tier = the plan's own code.
+  assert.match(dal, /tier: i\.code/); assert.match(dal, /RESERVED_PLAN_CODE = \/\^\(free\|starter\|growth\|enterprise\|custom\)\(_\(developer\|channel_partner\)\)\?\$\//)
 })
 
 await test('website: amounts only when published, never for "talk to us"; falls back to built-in plans', () => {

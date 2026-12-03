@@ -101,11 +101,16 @@ export interface PlanDisplayInput {
   highlightLabel: string | null; audience: string | null; limitsLabel: string | null; ctaLabel: string | null; websiteFeatures: PlanFeature[]
 }
 
-export async function createPlan(db: Db, actor: Actor, i: { code: string; orgType: 'developer' | 'channel_partner'; tier: string } & PlanDisplayInput): Promise<Result<{ code: string }>> {
+/** Codes workspace provisioning reads as tier names (provision_organisation_atomic); a catalogue plan can't use them. */
+export const RESERVED_PLAN_CODE = /^(free|starter|growth|enterprise|custom)(_(developer|channel_partner))?$/
+
+export async function createPlan(db: Db, actor: Actor, i: { code: string; orgType: 'developer' | 'channel_partner' } & PlanDisplayInput): Promise<Result<{ code: string }>> {
   if (!can(actor.role, 'pricing')) return fail('Only the Platform Owner and platform admins can change pricing.', 403)
   if (!/^[a-z0-9][a-z0-9_]{1,39}$/.test(i.code) || SYSTEM_PLANS.test(i.code)) return fail('Plan codes are 2–40 lower-case letters, numbers or _ (and not trial_/legacy).')
+  if (RESERVED_PLAN_CODE.test(i.code)) return fail('That code is reserved for workspace provisioning — add a word, e.g. growth_2027.')
+  // The plan's tier is its own code, so it can never make provisioning-by-tier ambiguous.
   const { data, error } = await db.from('subscription_plans').insert({
-    code: i.code, target_org_type: i.orgType, tier: i.tier, ...displayRow(i), updated_by: actor.userId,
+    code: i.code, target_org_type: i.orgType, tier: i.code, ...displayRow(i), updated_by: actor.userId,
   }).select('id').single()
   if (error) return fail(/duplicate|unique/i.test(error.message) ? 'A plan with that code already exists.' : 'Could not create the plan.')
   // Starts as "talk to us" until prices are set.

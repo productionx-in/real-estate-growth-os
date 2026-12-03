@@ -30,11 +30,11 @@ export function PricingSettingsForm({ initial, canEdit }: { initial: PricingSett
 export function NewPlanForm() {
   const router = useRouter()
   const [open, setOpen] = useState(false)
-  const [f, setF] = useState({ code: '', name: '', orgType: 'developer', tier: 'growth', audience: '', description: '' })
+  const [f, setF] = useState({ code: '', name: '', orgType: 'developer', audience: '', description: '' })
   const { busy, run } = usePricingAction()
   if (!open) return <Button size="sm" onClick={() => setOpen(true)}><Plus aria-hidden /> New plan</Button>
   async function save() {
-    const ok = await run({ action: 'createPlan', code: f.code, name: f.name, orgType: f.orgType, tier: f.tier, description: f.description, audience: f.audience,
+    const ok = await run({ action: 'createPlan', code: f.code, name: f.name, orgType: f.orgType, description: f.description, audience: f.audience,
       isActive: true, publicVisible: false, displayOrder: 100, highlightLabel: null, limitsLabel: null, ctaLabel: 'Talk to us', websiteFeatures: [] }, 'Plan created. Set its prices next.')
     if (ok) router.push(`/platform/pricing/${f.code.trim().toLowerCase()}`)
   }
@@ -42,9 +42,8 @@ export function NewPlanForm() {
     <div className="surface-raised w-full space-y-3 rounded-2xl border border-default bg-surface p-5">
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Name" required><Input value={f.name} maxLength={60} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="e.g. Growth" /></Field>
-        <Field label="Code" required hint="Lower-case, used in links and billing (cannot change later)."><Input value={f.code} maxLength={40} onChange={(e) => setF({ ...f, code: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_') })} placeholder="growth_2027" /></Field>
+        <Field label="Code" required hint="Lower-case, used in links and billing (cannot change later). Not free, starter, growth or enterprise."><Input value={f.code} maxLength={40} onChange={(e) => setF({ ...f, code: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_') })} placeholder="growth_2027" /></Field>
         <Field label="For"><Select value={f.orgType} onChange={(e) => setF({ ...f, orgType: e.target.value })}><option value="developer">Developers</option><option value="channel_partner">Channel-partner agencies</option></Select></Field>
-        <Field label="Tier (for entitlements)"><Select value={f.tier} onChange={(e) => setF({ ...f, tier: e.target.value })}><option value="starter">Starter</option><option value="growth">Growth</option><option value="enterprise">Enterprise</option><option value="custom">Custom</option></Select></Field>
         <Field label="Who it is for (website)"><Input value={f.audience} maxLength={120} onChange={(e) => setF({ ...f, audience: e.target.value })} /></Field>
         <Field label="Description"><Textarea rows={1} value={f.description} maxLength={300} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
       </div>

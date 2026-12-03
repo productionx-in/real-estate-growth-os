@@ -46,6 +46,10 @@ ALTER TABLE public.subscription_plans
 DO $$ BEGIN
   ALTER TABLE public.subscription_plans ADD CONSTRAINT sp_code_format_check CHECK (code ~ '^[a-z0-9][a-z0-9_]{1,39}$');
   ALTER TABLE public.subscription_plans ADD CONSTRAINT sp_website_features_array CHECK (jsonb_typeof(website_features) = 'array');
+  -- Workspace provisioning (provision_organisation_atomic) finds a plan by tier name, by exact code, or by
+  -- "<tier>_<org type>". A catalogue plan must never be able to match those, or provisioning becomes ambiguous.
+  ALTER TABLE public.subscription_plans ADD CONSTRAINT sp_code_not_reserved CHECK (
+    code !~ '^(free|starter|growth|enterprise|custom)(_(developer|channel_partner))?$');
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 -- ── 3. Site-wide switch ─────────────────────────────────────────────────────────────────────────
@@ -338,26 +342,27 @@ $$;
 
 -- ── 7. Website set-up of the existing catalogue (no prices change) ───────────────────────────────
 -- The developer tiers from the website become catalogue plans priced "talk to us" (quote) until the Platform
--- Owner sets amounts; the agency plan is shown; the older "leads" plan is kept for billing but not shown.
+-- Owner sets amounts. Their codes and tiers are their own (never free/starter/growth/enterprise), so workspace
+-- provisioning by tier is unchanged; the agency plan is shown; the older "leads" plan is kept for billing but not shown.
 INSERT INTO public.subscription_plans (code, name, target_org_type, tier, description, public_visible, display_order, highlight_label, audience, limits_label, cta_label, website_features)
 VALUES
-  ('pilot', '90-Day Paid Pilot', 'developer', 'starter', 'One live project, set up with you, with a target agreed up front.', true, 10, NULL,
+  ('pilot', '90-Day Paid Pilot', 'developer', 'pilot', 'One live project, set up with you, with a target agreed up front.', true, 10, NULL,
    'Prove it on one live project before you commit', '1 project · your sales team', 'Talk to us',
    '[{"text":"Set up with you: inventory, lead sources, routing and training"},{"text":"A success target agreed up front"},{"text":"Everything in Growth for one project"},{"text":"Moves straight into Growth or Pro, with all your data"}]'),
-  ('growth', 'Growth', 'developer', 'growth', 'For developers selling one or two live projects.', true, 20, 'Recommended',
+  ('growth_plan', 'Growth', 'developer', 'growth_plan', 'For developers selling one or two live projects.', true, 20, 'Recommended',
    'Developers selling one or two live projects', '2 projects · 15 seats', 'Book a demo',
    '[{"text":"Live plot and flat inventory with holds and bookings"},{"text":"1-tap calling desk with callbacks and the last notes on screen"},{"text":"Cost sheets with PLC, loaded from live units"},{"text":"Zero-login channel-partner links with timestamped receipts"},{"text":"Routing, fair rotation, follow-up reminders and escalation"},{"text":"Website forms, CSV and API; Meta and Google lead forms when connected"},{"text":"Reports with date ranges and MIS export"}]'),
-  ('pro', 'Pro Multi-Project', 'developer', 'enterprise', 'For developers running several projects and teams.', true, 30, NULL,
+  ('pro', 'Pro Multi-Project', 'developer', 'pro', 'For developers running several projects and teams.', true, 30, NULL,
    'Developers running several projects and teams', '4 projects · 25 seats', 'Talk to us',
    '[{"text":"Everything in Growth"},{"text":"Teams with their own leaders and projects"},{"text":"Share projects with partner agencies and review their registrations"},{"text":"Performance, leaderboards and rewards"},{"text":"Interactive plot maps linked to inventory (per project)"}]'),
-  ('archive', 'Archive Hold', 'developer', 'starter', 'Between launches: every record kept, read-only.', true, 40, NULL,
+  ('archive', 'Archive Hold', 'developer', 'archive', 'Between launches: every record kept, read-only.', true, 40, NULL,
    'Projects sold out, next launch not yet live', 'Between launches', 'Talk to us',
    '[{"text":"Every lead, booking and document kept, read-only"},{"text":"Full workspace export at any time"},{"text":"Switch back to Growth or Pro when the next project launches"}]')
 ON CONFLICT (code) DO NOTHING;
 INSERT INTO public.subscription_plan_versions (plan_id, version_number, is_current, included_seats, max_projects, pricing_model, annual_pricing, change_note)
 SELECT p.id, 1, true, s.seats, s.projects, 'quote', 'none', 'Created as "talk to us"; set prices in Console → Pricing.'
   FROM public.subscription_plans p
-  JOIN (VALUES ('pilot', 15, 1), ('growth', 15, 2), ('pro', 25, 4), ('archive', 1, NULL::int)) AS s(code, seats, projects) ON s.code = p.code
+  JOIN (VALUES ('pilot', 15, 1), ('growth_plan', 15, 2), ('pro', 25, 4), ('archive', 1, NULL::int)) AS s(code, seats, projects) ON s.code = p.code
  WHERE NOT EXISTS (SELECT 1 FROM public.subscription_plan_versions v WHERE v.plan_id = p.id);
 UPDATE public.subscription_plans SET public_visible = true, display_order = 90, audience = 'Channel-partner agencies and brokerages', cta_label = 'Talk to us',
        website_features = '[{"text":"Every lead source in one inbox"},{"text":"Follow-up reminders"},{"text":"Register buyers with partner developers"},{"text":"Your own independent workspace — your leads stay yours"}]'

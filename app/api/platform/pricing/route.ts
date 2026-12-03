@@ -16,7 +16,7 @@ const display = {
   websiteFeatures: z.array(z.object({ text: z.string().trim().max(160), soon: z.boolean().optional() })).max(20),
 }
 const Action = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('createPlan'), code: z.string().trim().toLowerCase(), orgType: z.enum(['developer', 'channel_partner']), tier: z.enum(['starter', 'growth', 'enterprise', 'custom']), ...display }),
+  z.object({ action: z.literal('createPlan'), code: z.string().trim().toLowerCase(), orgType: z.enum(['developer', 'channel_partner']), ...display }),
   z.object({ action: z.literal('updatePlan'), code: z.string(), ...display }),
   z.object({
     action: z.literal('savePrices'), code: z.string(),
