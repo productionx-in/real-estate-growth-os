@@ -5,6 +5,7 @@
 import { REQUEST_PLANS, PRICES_PUBLISHED, ONBOARDING_FEE_INR, TRUST_BADGES, formatInr } from '@/lib/marketing/pricing'
 import { roadmapText } from '@/lib/marketing/roadmap'
 import { GUIDE_ENTRIES } from '@/lib/support/guide'
+import { MEMBER_ROLES, ROLE_DESCRIPTIONS, ROLE_LABELS } from '@/lib/auth/permissions'
 
 /** Pages Rio may link to on the website (and from sign-in pages). */
 export const WEBSITE_LINKS: Record<string, string> = {
@@ -71,10 +72,17 @@ function packages() {
 
 /** The full knowledge document given to the model. Stable text (no dates), so it caches well. */
 export function buildKnowledge(): string {
-  // Practical-advice answers (adv-*) are for the offline guide; the model gets that guidance in its rules (lib/support/ai.ts).
-  const how = GUIDE_ENTRIES.filter((e) => e.contexts.includes('workspace') && !e.id.startsWith('adv-'))
-    .map((e) => `- ${e.text} (${e.links.map((l) => `${l.label}: ${l.href}`).join(', ') || 'no link'})`).join('\n')
-  return `# RE — product knowledge
+  const line = (e: (typeof GUIDE_ENTRIES)[number]) => {
+    const who = e.roles ? ` [needs: ${e.roles.map((r) => ROLE_LABELS[r]).join(', ')}]` : ''
+    return `- ${e.text.replace(/\n/g, ' ')}${who} (${e.links.map((l) => `${l.label}: ${l.href}`).join(', ') || 'no link'})`
+  }
+  const how = GUIDE_ENTRIES.filter((e) => e.contexts.includes('workspace') && (e.layer ?? 'product') === 'product' && !e.id.startsWith('na-')).map(line).join('\n')
+  const unavailable = GUIDE_ENTRIES.filter((e) => e.id.startsWith('na-')).map((e) => `- ${e.text}`).join('\n')
+  const reference = GUIDE_ENTRIES.filter((e) => e.layer === 'realestate').map((e) => `- ${e.text.replace(/\n/g, ' ')}`).join('\n')
+  const roles = MEMBER_ROLES.map((r) => `- ${ROLE_LABELS[r]}: ${ROLE_DESCRIPTIONS[r]}`).join('\n')
+  return `# RE by PX — Rio's knowledge, in three layers
+
+# LAYER 1 — PRODUCT KNOWLEDGE (primary: always use this for anything about RE by PX)
 
 ## What RE is
 ${HOME.promise}
@@ -129,7 +137,23 @@ ${HOME.faq.map(([q, a]) => `Q: ${q}\nA: ${a}`).join('\n')}
 - Inside a workspace, problems are reported from Help & support as a support case; replies arrive on the same page.
 - Refunds and cancellation: see the refund policy page.
 
-## Using a workspace (where things are)
+## Roles and permissions (what each role can do; the server enforces these)
+${roles}
+
+## Using a workspace: how-to and troubleshooting (paths start with the workspace, e.g. /acme/leads)
 ${how}
+
+## Not available today (say so plainly; offer what exists instead)
+${unavailable}
+
+# LAYER 2 — BASIC REAL-ESTATE REFERENCE (secondary: brief answers only)
+Answer in about 3–5 lines, then offer the Production X real-estate team. No current market figures, no investment
+recommendations, no legal certainty. Example notes:
+${reference}
+
+# LAYER 3 — HUMAN ESCALATION (Production X)
+- Product support (handoff product_support): something in RE by PX the known steps don't fix, a suspected bug, account access, billing disputes, or the person asks for a person. Options shown: Open a support case (in a workspace) and Talk to a Production X Specialist.
+- Real-estate guidance (handoff real_estate_expert): the person wants more than a brief overview — location assessment, project or partner strategy, legal/RERA structuring, pricing strategy. Options shown: Chat with our Real Estate Expert on WhatsApp and Book a 15-minute consultation.
+- Never type phone numbers, e-mail addresses or booking links: the chat shows the configured ones.
 `
 }
