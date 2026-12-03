@@ -63,6 +63,24 @@ await test('editing starts from the stored price (round trip)', () => {
   }
 })
 
+await test('setup fee: one-time, optionally waived on annual billing (only when there is a fee and an annual price)', () => {
+  const p = price({ model: 'package', monthlyRupees: 14400, perUserRupees: 800, users: 10, annualMode: 'explicit', annualValue: 144000, setupFeeRupees: 15000, setupWaivedAnnual: true })
+  assert.deepEqual([p.setup_fee_cents, p.setup_fee_waived_annual, p.annual_seat_months], [1500000, true, 10])
+  assert.equal(price({ model: 'package', monthlyRupees: 14400, perUserRupees: 800, users: 10, annualMode: 'none', setupFeeRupees: 15000, setupWaivedAnnual: true }).setup_fee_waived_annual, false, 'no annual price → nothing to waive on')
+  assert.equal(price({ model: 'package', monthlyRupees: 14400, perUserRupees: 800, users: 10, setupWaivedAnnual: true }).setup_fee_waived_annual, false, 'no fee → nothing to waive')
+  assert.equal(M.toInput(p).setupWaivedAnnual, true)
+  // Founder catalogue (Dec 2026): Starter ₹14,400/mo or ₹1,44,000/yr, 10 users, +₹800/user; 11 users annual = ₹1,52,000.
+  assert.equal(M.quote(p, 11, 'annual'), 14400000 + 80000 * 10)
+  assert.match(read('components/marketing/PricingPlans.tsx'), /no setup fee on annual billing/)
+  assert.match(read('supabase/migrations/20260126_pricing_setup_waiver.sql'), /coalesce\(\(v->>'setup_fee_waived_annual'\)::boolean, false\)/)
+})
+
+await test('demo form lists the plans shown on /pricing (catalogue), with the built-in list as fallback', () => {
+  const demo = read('app/demo/page.tsx')
+  assert.match(demo, /const view = await pricingView\(\)/); assert.match(demo, /plans=\{plans\}/)
+  assert.match(read('components/marketing/DemoRequestForm.tsx'), /plans = BUILT_IN/)
+})
+
 await test('discounts: codes, percent/amount, periods, dates; never below ₹1', () => {
   assert.equal(M.cleanDiscountCode(' launch20 '), 'LAUNCH20'); assert.equal(M.cleanDiscountCode(''), null); assert.equal(M.cleanDiscountCode('a b'), 'INVALID')
   const ok = { code: 'LAUNCH20', name: 'Launch', publicLabel: null, kind: 'percent', value: 20, planCodes: null, cycles: ['annual'], duration: 'once', periods: null, startsAt: null, endsAt: null, maxRedemptions: null, showOnWebsite: false }

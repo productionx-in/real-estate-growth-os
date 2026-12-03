@@ -24,7 +24,7 @@ function PriceBlock({ price, users, annual }: { price: StoredPrice | null; users
     <>
       <p className="flex items-baseline gap-1"><span className="text-[34px] font-extrabold tracking-tight">{rupees(perMonth)}</span><span className="text-[14px] text-[var(--foreground-muted)]">/ month</span></p>
       <p className="text-[13px] text-[var(--foreground-muted)]">{cycle === 'annual' ? `${rupees(total)} billed yearly` : 'Billed monthly'} · {users} user{users === 1 ? '' : 's'}</p>
-      <p className="text-[12px] text-[var(--foreground-subtle)] mt-0.5">{unit}{price.setup_fee_cents > 0 ? ` · ${rupees(price.setup_fee_cents)} one-time setup` : ''} · excludes GST</p>
+      <p className="text-[12px] text-[var(--foreground-subtle)] mt-0.5">{unit}{price.setup_fee_cents > 0 ? (cycle === 'annual' && price.setup_fee_waived_annual ? ' · no setup fee on annual billing' : ` · ${rupees(price.setup_fee_cents)} one-time setup${price.setup_fee_waived_annual ? ' (waived on annual)' : ''}`) : ''} · excludes GST</p>
     </>
   )
 }

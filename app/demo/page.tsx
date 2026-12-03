@@ -3,7 +3,7 @@ import Link from 'next/link'
 import type { Metadata } from 'next'
 import { CalendarCheck, FileBarChart, PlayCircle } from 'lucide-react'
 import { PRODUCT_NAME } from '@/lib/brand'
-import { REQUEST_PLANS, type PublicPlan } from '@/lib/marketing/pricing'
+import { pricingView } from '@/lib/marketing/pricing-view'
 import { MarketingShell } from '@/components/marketing/MarketingShell'
 import { DemoRequestForm } from '@/components/marketing/DemoRequestForm'
 import { INTERESTS, type InterestId } from '@/lib/marketing/interests'
@@ -33,7 +33,10 @@ export default async function DemoPage({ searchParams }: { searchParams: Promise
   const { plan, interest: rawInterest } = await searchParams
   const interest: InterestId = INTERESTS.some((i) => i.id === rawInterest) ? (rawInterest as InterestId) : 'demo'
   const h = HEADINGS[interest]
-  const initialPlan: PublicPlan['id'] = REQUEST_PLANS.some((p) => p.id === plan) ? (plan as PublicPlan['id']) : 'growth'
+  // The plans visitors can pick are the ones shown on /pricing (Console → Pricing); the built-in list if unavailable.
+  const view = await pricingView()
+  const plans = view.plans.map((p) => ({ id: p.code, name: p.name, companyType: p.orgType }))
+  const initialPlan = plans.find((p) => p.id === plan)?.id ?? view.plans.find((p) => p.highlight)?.code ?? plans[0]?.id ?? ''
 
   return (
     <MarketingShell>
@@ -56,7 +59,7 @@ export default async function DemoPage({ searchParams }: { searchParams: Promise
           </ul>
         </div>
         <div className="rounded-3xl border border-[var(--border)] bg-white p-6 sm:p-8 shadow-xl shadow-blue-900/5">
-          <DemoRequestForm initialPlan={initialPlan} initialInterest={interest} connectionId={process.env.REGROW_DEMO_FORM_CONNECTION_ID?.trim() || null} />
+          <DemoRequestForm initialPlan={initialPlan} plans={plans} initialInterest={interest} connectionId={process.env.REGROW_DEMO_FORM_CONNECTION_ID?.trim() || null} />
         </div>
       </section>
     </MarketingShell>

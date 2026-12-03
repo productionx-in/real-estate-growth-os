@@ -11,7 +11,7 @@ is written to the platform audit log.
 | Plans | Create a plan (developers or agencies); name, order, badge (e.g. Recommended), audience line, size line (e.g. 2 projects · 15 seats), button text, website features (each can be marked Coming soon), shown on the website or hidden, active (purchasable) or not |
 | Pricing model | **Package + extra users** (₹X a month includes N users, ₹Y per extra user) · **Per user with a minimum** (₹Y per user, minimum N users, e.g. 5) · **Fixed package** (₹X for up to N users, no extras) · **Talk to us** (no amount; not purchasable) |
 | Billing cycles | Monthly and/or annual. Annual price: set it directly, **% off** 12 months, or **months free**; or monthly only. Unticking monthly makes the plan annual-only |
-| Other | One-time setup fee (shown on the website; invoiced separately), max projects / units / leads, trial days, in-app feature list, a change note |
+| Other | One-time setup fee (shown on the website; invoiced separately), optionally **waived on annual billing**, max projects / units / leads, trial days, in-app feature list, a change note |
 | Discounts | With a **code** (typed at checkout) or **automatic** (no code; the best matching offer applies). Percent or amount off; first invoice only, N billing periods, or for as long as the plan runs; for all plans or chosen ones; monthly, annual or both; start/end dates; use limit; optionally mentioned on the pricing page. Pause, resume or archive any time |
 
 ## Rules that protect customers
@@ -29,3 +29,13 @@ is written to the platform audit log.
 - `/pricing` reads the catalogue (refreshed on every save and at least every 5 minutes). If it can't be read, the
   built-in plans are shown with "Talk to us".
 - In-app **Billing** lists purchasable plans (a price for at least one cycle) and has a discount-code box.
+
+## Notes for configuring
+
+- Plan codes `free`, `starter`, `growth`, `enterprise`, `custom` (and `<those>_developer` / `_channel_partner`) are
+  reserved for workspace provisioning. Use e.g. `starter_plan`, `enterprise_plan`; the display name can be anything.
+- Leave a limit blank for unlimited. Leave trial days blank for no trial on that plan. (The in-app "Start free trial"
+  uses the separate trial plans, which are not part of this catalogue.)
+- Discount codes are typed by the customer at in-app checkout. They can't be restricted to particular customers; share
+  restricted codes privately and set a use limit. Workspaces created by staff use commercial overrides instead.
+- The demo form on the website lists the plans shown on /pricing.

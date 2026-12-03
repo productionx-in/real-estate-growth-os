@@ -26,8 +26,13 @@ async function main() {
   const issue = (cycle, code = null) => c.query(`SELECT public.billing_issue_plan_invoice($1, $2, $3, $4, $5) AS id`, [org, `${tag}_plan`, cycle, actor.id, code])
   const inv = async (id) => one(`SELECT subtotal_cents::bigint AS sub, discount_cents::bigint AS off, discount_id, status FROM public.org_subscription_invoices WHERE id = $1`, [id])
   try {
-    await test('saving prices makes a new version; exactly one is current', async () => {
+    await test('saving prices makes a new version; exactly one is current (and the setup-fee waiver is kept)', async () => {
       await save(plan, { ...pkg, monthly_cents: 90000 }); await save(plan, pkg)
+      if ((await one(`SELECT 1 AS ok FROM information_schema.columns WHERE table_name = 'subscription_plan_versions' AND column_name = 'setup_fee_waived_annual'`))?.ok) {
+        const q = (await one(`SELECT id FROM public.subscription_plans WHERE id = $1`, [quotePlan])).id
+        await save(q, { included_seats: 5, monthly_cents: 0, annual_cents: 0, seat_cents: 0, pricing_model: 'quote', annual_pricing: 'none', setup_fee_cents: 1500000, setup_fee_waived_annual: true })
+        assert.equal((await one(`SELECT setup_fee_waived_annual AS w FROM public.subscription_plan_versions WHERE plan_id = $1 AND is_current`, [q])).w, true)
+      }
       const rows = (await c.query(`SELECT version_number, is_current, base_price_monthly_cents::bigint AS m FROM public.subscription_plan_versions WHERE plan_id = $1 ORDER BY 1`, [plan])).rows
       assert.deepEqual(rows.map((r) => [r.version_number, r.is_current, Number(r.m)]), [[1, false, 90000], [2, true, 100000]])
     })
