@@ -9,6 +9,8 @@ import { can, listStaff, ROLE_LABEL, type Db, type StaffRole } from '@/lib/platf
 import { AddStaffForm, StaffControls } from '@/components/platform/PortalClient'
 import { Badge, Card, CardContent, CardHeader, CardTitle } from '@/components/ui'
 import { PageHeader, TableCard, Td, Th } from '@/components/platform/ConsoleUI'
+import { ResearchAccessSwitches } from '@/components/platform/research/ResearchClient'
+import { listGrants } from '@/lib/dal/research'
 
 export const metadata: Metadata = { title: 'Staff' }
 export const dynamic = 'force-dynamic'
@@ -18,14 +20,16 @@ export default async function StaffPage() {
   if (access.state !== 'ok') return null
   const role = access.role as StaffRole
   if (!can(role, 'staff')) notFound()
-  const r = await listStaff(createServiceClient() as unknown as Db, { userId: access.userId, role })
+  const db = createServiceClient() as unknown as Db
+  const actor = { userId: access.userId, role }
+  const [r, grants] = await Promise.all([listStaff(db, actor), listGrants(db, actor)])
   const rows = r.success ? r.data : []
   return (
     <div className="space-y-5">
       <PageHeader title="Staff" description="Who works in the console and in which role. A staff role never opens a customer's records, and every change here goes into the audit log." />
       <Card className="rounded-2xl"><CardHeader className="px-5 pt-5"><CardTitle className="text-[15px]">Add a staff member</CardTitle></CardHeader><CardContent className="p-5 pt-3"><AddStaffForm /></CardContent></Card>
-      <TableCard minWidth={760}>
-        <thead><tr><Th>Person</Th><Th>Role</Th><Th>Authenticator</Th><Th>Status</Th><Th>Change</Th></tr></thead>
+      <TableCard minWidth={860}>
+        <thead><tr><Th>Person</Th><Th>Role</Th><Th>Authenticator</Th><Th>Status</Th><Th>Research data</Th><Th>Change</Th></tr></thead>
         <tbody>
           {rows.map((s) => (
             <tr key={s.id}>
@@ -33,6 +37,9 @@ export default async function StaffPage() {
               <Td>{ROLE_LABEL[s.role as StaffRole] ?? s.role}</Td>
               <Td>{s.mfa ? <Badge tone="success">Set up</Badge> : <Badge tone="warning">Not yet</Badge>}</Td>
               <Td className={s.is_active ? '' : 'text-muted'}>{!s.is_active ? 'Deactivated' : s.invited ? <Badge tone="warning">Invited — setup not finished</Badge> : 'Active'}</Td>
+              <Td>{s.role === 'super_admin'
+                ? <span className="text-[12px] text-muted">Always (Platform Owner)</span>
+                : <ResearchAccessSwitches userId={s.user_id} view={grants.get(s.user_id)?.has('researchDataView') ?? false} exp={grants.get(s.user_id)?.has('researchDataExport') ?? false} disabled={!s.is_active} />}</Td>
               <Td><StaffControls id={s.id} role={s.role} active={s.is_active} invited={s.invited} self={s.user_id === access.userId} founding={s.founding} /></Td>
             </tr>
           ))}

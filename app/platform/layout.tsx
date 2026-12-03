@@ -8,6 +8,7 @@ import { createServiceClient } from '@/lib/supabase/server'
 import { can, consoleNavCounts, ROLE_LABEL, type Db, type StaffRole } from '@/lib/platform/portal'
 import { MfaGate } from '@/components/platform/MfaGate'
 import { ConsoleShell, type ConsoleNavGroup } from '@/components/platform/ConsoleShell'
+import { researchAccess } from '@/lib/dal/research'
 
 export const metadata: Metadata = { title: { template: '%s | RE console', default: 'RE console' }, robots: { index: false } }
 export const dynamic = 'force-dynamic'
@@ -24,13 +25,18 @@ export default async function PlatformLayout({ children }: { children: React.Rea
     return <ConsoleShell groups={[]} userLabel="RE staff" roleLabel={roleLabel}><MfaGate /></ConsoleShell>
   }
 
-  const counts = await consoleNavCounts(createServiceClient() as unknown as Db, { userId: access.userId, role })
+  const navDb = createServiceClient() as unknown as Db
+  const [counts, research] = await Promise.all([
+    consoleNavCounts(navDb, { userId: access.userId, role }),
+    researchAccess(navDb, { userId: access.userId, role }),
+  ])
   const groups: ConsoleNavGroup[] = [
     { label: 'Overview', items: [{ href: '/platform', label: 'Dashboard', icon: 'dashboard' as const }] },
     {
       label: 'Customers',
       items: [
         ...(can(role, 'organisations') ? [{ href: '/platform/organisations', label: 'Organisations', icon: 'organisations' as const }] : []),
+        ...(research.view ? [{ href: '/platform/research', label: 'Research & client data', icon: 'research' as const }] : []),
         ...(role === 'super_admin' ? [{ href: '/platform/provision', label: 'Provision customer', icon: 'provision' as const }] : []),
         ...(['super_admin', 'finance_admin', 'auditor'].includes(role) ? [{ href: '/platform/payments', label: 'Payments', icon: 'payments' as const }] : []),
       ],

@@ -27,6 +27,8 @@ Invoke by name when the task is known (`/ui-ux-pro-max`, `/postgres-patterns`). 
 - Every query is scoped by organisation. New tables: RLS on, explicit grants, cross-tenant negative tests.
 - Internal (platform) staff never read customer business data or secrets; access to customer data only
   through an audited, time-limited support grant. No impersonation.
+  Sole exception: Console → Research (`research_leads` view, 20260128) shows anonymised, non-PII lead attributes
+  only from workspaces whose owner opted in (revocable) AND whose signed agreement ref is recorded; never widen it.
 - Leads live in `public.leads_all`; `public.leads` is a `security_invoker` view of non-archived rows
   (20260073). New lead columns: alter `leads_all`, then recreate the view. Deleting a lead archives it (30 days).
 - Post-sign-in redirects go through `safeRedirectPath` (`lib/auth/safe-redirect.ts`).
