@@ -1,27 +1,48 @@
-// lib/support/guide.ts — Rio's knowledge: short, true answers about RE with a link to where it's done.
-// Answers only state what the product and the website already state (see tests/website-claims.test.mjs);
-// anything else hands over to a person. Pure functions, unit-tested in tests/support-bubble.test.mjs.
+// lib/support/guide.ts — Rio's offline answers (used when no AI provider answers, and as the AI's how-to notes).
+// Three layers, in this order of importance (docs/design/rio-assistant.md):
+//   1. product     — how RE by PX actually works: navigation, workflows, roles, troubleshooting. Most entries.
+//   2. realestate  — a brief real-estate reference (3–5 lines at most), always offering the Production X expert team.
+//   3. escalation  — when a person must take over (support case / specialist, or the real-estate expert).
+// Answers state only what the product does today; planned features say "planned". `roles` marks what needs a
+// particular role: Rio says so instead of sending someone to a page the server will refuse. Pure functions,
+// unit-tested in tests/support-bubble.test.mjs and tests/rio-assistant.test.mjs.
+import type { MemberRole } from '@/types/database'
+import type { HandoffKind } from '@/lib/support/contact'
 
 export type GuideContext = 'website' | 'auth' | 'workspace'
+export type GuideLayer = 'product' | 'realestate' | 'escalation'
 export interface GuideLink { label: string; href: string }
-export interface GuideAnswer { id: string; text: string; links: GuideLink[] }
-interface Entry { id: string; contexts: GuideContext[]; keys: string[]; text: string; links: GuideLink[]; chip?: string }
+export interface GuideAnswer { id: string; text: string; links: GuideLink[]; layer: GuideLayer; handoff: HandoffKind | null }
+interface Entry { id: string; contexts: GuideContext[]; keys: string[]; text: string; links: GuideLink[]; chip?: string; layer?: GuideLayer; handoff?: HandoffKind; roles?: readonly MemberRole[] }
+
+const MGMT = ['owner', 'admin', 'manager'] as const
+const SELLERS = ['owner', 'admin', 'manager', 'team_lead', 'sales_exec', 'post_sales'] as const
+const ROLE_NAME: Record<MemberRole, string> = { owner: 'owner', admin: 'admin', manager: 'sales manager', team_lead: 'team lead', sales_exec: 'sales executive', post_sales: 'post-sales member', readonly: 'viewer' }
 
 // `{org}` is replaced with the workspace slug.
 const KB: Entry[] = [
-  // ── Practical advice (any page): short, true, and pointing to where RE does it ─────────────────────────────────
-  { id: 'adv-double-hold', contexts: ['website', 'auth', 'workspace'], keys: ['double hold', 'double-hold', 'same plot', 'two reps', 'two people', 'double booked', 'double booking', 'sunday hold', 'hold expire', 'hold expiry', 'blocked by two'],
-    text: 'The classic Sunday 4 PM corner-plot tussle. Fix it at the source: a hold must name the buyer, only one active hold per unit is allowed, and it releases itself after 24–48 h (with a 2-hour warning) unless it’s booked with a token. RE does exactly this — set the hold time once under Settings → Inventory.',
+  // ── Layer 2: brief real-estate reference (any page) — short, no market data, always offers the expert team ──
+  { id: 'adv-double-hold', layer: 'realestate', handoff: 'expert', contexts: ['website', 'auth', 'workspace'], keys: ['double hold', 'double-hold', 'same plot', 'two reps', 'double booked', 'double booking', 'sunday hold', 'blocked by two'],
+    text: 'Double-holds usually come from holds that aren’t tied to a buyer or never expire. A hold should name the buyer, allow one active hold per unit and release itself after a set time. In RE that’s how holds work — the hold time is under Settings → Inventory.',
     links: [{ label: 'Inventory', href: '/{org}/inventory' }, { label: 'Hold time', href: '/{org}/settings/inventory' }] },
-  { id: 'adv-cp-dispute', contexts: ['website', 'auth', 'workspace'], keys: ['brokerage dispute', 'cp dispute', 'partner dispute', 'poaching', 'attribution', 'who brought', 'broker claim', 'commission fight', 'lock period'],
-    text: 'Most brokerage fights come from “who registered this buyer first?” Write the rule down — a 30–60 day attribution window — and let brokers register buyers themselves through their own link, timestamped. RE gives every partner a no-login link with a lock you set (45 days by default); the first broker keeps the buyer, every registration gets a timestamped receipt, and nothing is overwritten silently.',
+  { id: 'adv-cp-dispute', layer: 'realestate', handoff: 'expert', contexts: ['website', 'auth', 'workspace'], keys: ['brokerage dispute', 'cp dispute', 'partner dispute', 'poaching', 'who brought', 'broker claim', 'commission fight'],
+    text: 'Most brokerage disputes are about who registered the buyer first. A written attribution window and a timestamped registration record settle them. In RE each partner has a registration link and the first registration keeps the credit for the window you set. For a partner policy for your projects, our Production X team can help.',
     links: [{ label: 'Channel partner management', href: '/channel-partner-management' }] },
-  { id: 'adv-wa-cost', contexts: ['website', 'auth', 'workspace'], keys: ['whatsapp cost', 'template cost', 'utility template', 'marketing template', 'whatsapp pricing', 'per message', 'whatsapp charges'],
-    text: 'Keep reminders, confirmations and updates as Utility templates and save Marketing templates for real promotions: on Meta’s India rate card a Utility message costs a fraction of a Marketing one (roughly ₹0.12 vs ₹0.86 at the time of writing — Meta revises rates, so check its current card).',
+  { id: 'adv-wa-cost', layer: 'realestate', handoff: 'expert', contexts: ['website', 'auth', 'workspace'], keys: ['whatsapp cost', 'template cost', 'utility template', 'marketing template', 'whatsapp pricing', 'per message', 'whatsapp charges'],
+    text: 'Meta charges WhatsApp messages by template category, and Utility templates (reminders, confirmations) cost less than Marketing ones. Rates change, so check Meta’s current rate card for India. RE passes these charges through without adding a markup.',
     links: [] },
-  { id: 'adv-sba-carpet', contexts: ['website', 'auth', 'workspace'], keys: ['sba', 'super built', 'carpet area', 'floor rise', 'plc', 'cost sheet', 'gst on flat'],
-    text: 'Quote on SBA but always show carpet area beside it, and put floor rise, PLC (corner, facing) and GST into the cost sheet so the first number the buyer sees is the real one. In RE, Share quote on any unit fills these in from the unit and your Settings → Calculators.',
+  { id: 'adv-sba-carpet', layer: 'realestate', handoff: 'expert', contexts: ['website', 'auth', 'workspace'], keys: ['sba', 'super built', 'carpet area', 'floor rise', 'plc', 'gst on flat', 'what is plc'],
+    text: 'Carpet area is the usable floor area; super built-up (SBA) adds a share of common areas. PLC is a premium for location within the project (corner, facing, floor rise). Showing all of them, plus GST, on the cost sheet avoids surprises at booking — RE’s Share quote does this from the unit and Settings → Calculators.',
     links: [{ label: 'Calculators settings', href: '/{org}/settings/calculators' }] },
+  { id: 're-rera', layer: 'realestate', handoff: 'expert', contexts: ['website', 'auth', 'workspace'], keys: ['rera', 'tg rera', 'telangana rera', 'rera registration', 'rera number', 'hmda', 'dtcp', 'layout approval'],
+    text: 'RERA registration is required for most new projects and the registration number must appear on advertising and brochures; layouts also need approval from the local authority (e.g. HMDA or DTCP in Telangana). Rules and fees change, so confirm specifics with the authority or a legal advisor. For project-specific guidance, our Production X real-estate team can help.',
+    links: [] },
+  { id: 're-market', layer: 'realestate', handoff: 'expert', contexts: ['website', 'auth', 'workspace'], keys: ['which area', 'which areas', 'best area', 'promising', 'invest', 'investment', 'appreciation', 'market trend', 'market trends', 'property rates', 'price trend', 'hyderabad', 'villa development', 'land rate', 'good location', 'should i buy'],
+    text: 'Locations are usually weighed on connectivity, infrastructure, land availability, buyer demand and competing supply — and different growth corridors carry different demand and risk. I don’t give investment recommendations or current market figures. For a detailed location assessment, I can connect you with our Production X real-estate team.',
+    links: [] },
+  { id: 're-sales', layer: 'realestate', handoff: 'expert', contexts: ['website', 'auth', 'workspace'], keys: ['sales tips', 'close more', 'sales practice', 'how to sell', 'site visit conversion', 'improve conversion', 'sales script'],
+    text: 'The basics that move conversions: call new enquiries within minutes, agree the next step on every call, confirm site visits the day before, and quote the full cost up front. In RE that’s the calling desk, follow-up reminders and Share quote. For a sales process review, our Production X team can help.',
+    links: [] },
   // ── Website ────────────────────────────────────────────────────────────────────────────────────
   { id: 'what', contexts: ['website', 'auth'], chip: 'What is RE?', keys: ['what is re by px', 'what does re by px', 'what is re ', 'about re by px', 're by px do', 'explain re by px', 'about re', 'production x', 'overview', 'features', 'what can it do', 'real estate crm'],
     text: 'RE brings every lead into one place, gives it to the right salesperson straight away, and tracks follow-ups, site visits, inventory, bookings and channel partners — built for real estate developers and agencies.',
@@ -141,11 +162,73 @@ const KB: Entry[] = [
   { id: 'w-access', contexts: ['workspace'], keys: ['support access', 'give access', 'allow support', 'grant'],
     text: 'If RE support needs to look at your records, your admin approves it under Support access — it is time-limited and logged.',
     links: [{ label: 'Support access', href: '/{org}/support-access' }] },
-  { id: 'w-problem', contexts: ['workspace'], chip: 'Report a problem', keys: ['problem', 'issue', 'bug', 'error', 'not working', 'broken', 'help', 'support', 'complaint', 'ticket'],
+  { id: 'w-problem', handoff: 'product', contexts: ['workspace'], chip: 'Report a problem', keys: ['problem', 'issue', 'bug', 'error', 'not working', 'broken', 'help', 'support', 'complaint', 'ticket'],
     text: 'Open a support case from Help & support — describe what happened and our team replies there. You can follow every reply on the same page.',
     links: [{ label: 'Open a support case', href: '/{org}/help' }] },
-  { id: 'human', contexts: ['website', 'auth', 'workspace'], keys: ['human', 'person', 'talk to', 'speak', 'real person', 'call me', 'contact', 'phone', 'number', 'email'],
+  // ── Layer 1: product — workflows, roles, troubleshooting (workspace) ───────────────────────────────────────
+  { id: 'w-desk', contexts: ['workspace'], chip: 'Use the calling desk', keys: ['calling desk', 'call list', 'who to call', 'next call', 'callback', 'call back', 'call outcome', 'log a call'],
+    text: '1. Open Today — the calling desk shows the next buyer to call, with their last notes.\n2. Tap Call (or WhatsApp).\n3. Record the outcome in two taps; choose “Callback at…” to set the next call. The next buyer comes up straight away.',
+    links: [{ label: 'Today', href: '/{org}/today' }], roles: SELLERS },
+  { id: 'w-status', contexts: ['workspace'], keys: ['lead status', 'qualify', 'qualification', 'stage', 'mark lost', 'lost lead', 'move lead', 'pipeline stage', 'change status'],
+    text: '1. Open the lead.\n2. Use the stage bar at the top to move it on (contacted, qualified, site visit, negotiation, booked), or More → Mark lost with a reason.\n3. Add a note so the next person knows why. Only people who can work the lead (its owner, their team lead, managers) can change it.',
+    links: [{ label: 'Leads', href: '/{org}/leads' }], roles: SELLERS },
+  { id: 'w-reassign', contexts: ['workspace'], keys: ['reassign', 're-assign', 'change owner', 'transfer lead', 'give lead to', 'assign to someone'],
+    text: 'Open the lead and use Assign to pick someone. Owners, admins and managers can assign to anyone; a team lead to their own team. Automatic assignment for new leads is set under Lead routing.',
+    links: [{ label: 'Leads', href: '/{org}/leads' }], roles: ['owner', 'admin', 'manager', 'team_lead'] },
+  { id: 'w-hold', contexts: ['workspace'], chip: 'Hold or book a unit', keys: ['hold', 'hold a unit', 'hold unit', 'hold for a buyer', 'put on hold', 'block a unit', 'book a unit', 'book unit', 'booking', 'token', 'hold expired', 'release hold'],
+    text: '1. Open Inventory and tap the unit.\n2. Hold: choose the buyer (a hold always names one) — it expires after your hold time.\n3. Book: choose the buyer and enter the token amount and reference; the unit, the booking and the lead all update together.\nA unit held for one buyer can only be booked for that buyer.',
+    links: [{ label: 'Inventory', href: '/{org}/inventory' }], roles: SELLERS },
+  { id: 'w-cost', contexts: ['workspace'], keys: ['cost sheet', 'quote', 'share quote', 'calculator', 'calculators', 'emi', 'price breakup'],
+    text: 'From a unit: tap Share quote — area × rate, PLC, charges and GST fill in from the unit and Settings → Calculators, and it’s noted on the lead when you send it. Or open Calculators → Cost sheet and load a project and unit.',
+    links: [{ label: 'Calculators', href: '/{org}/calculators' }] },
+  { id: 'w-cp-link', contexts: ['workspace'], keys: ['registration', 'link', 'registration link', 'partner link', 'broker link', 'cp link', 'register buyer', 'partner registration', 'attribution window', 'credit window'],
+    text: '1. Partners → Registration links: copy a partner’s link and send it to them.\n2. They register buyers from their phone, no login, and get a timestamped receipt.\n3. The first partner to register a buyer keeps the credit for your attribution window (Settings → Sales structure).',
+    links: [{ label: 'Partners', href: '/{org}/partners' }], roles: MGMT },
+  { id: 'w-export', contexts: ['workspace'], keys: ['export', 'download leads', 'export leads', 'csv export', 'download csv', 'mis', 'excel export'],
+    text: 'On the Leads page, filter what you need and choose Export — the file matches the filters. Lead exports are for owners, admins and managers, and every export is recorded in the audit log.',
+    links: [{ label: 'Leads', href: '/{org}/leads' }], roles: MGMT },
+  { id: 'w-roles', contexts: ['workspace'], keys: ['roles', 'permissions', 'what can a', 'access level', 'why can t i', 'not allowed', 'no permission', 'permission denied', 'restricted'],
+    text: 'Each person’s role decides what they see and change: owners and admins run the workspace; sales managers see every lead and set routing; team leads see their team; sales executives see their own leads; post-sales sees booked customers; viewers only read. Your admin changes roles under Team.',
+    links: [{ label: 'Team', href: '/{org}/team' }] },
+  { id: 'w-settings', contexts: ['workspace'], keys: ['settings', 'configure', 'workspace settings', 'hold time', 'lead fields', 'custom field', 'notification settings', 'hide module'],
+    text: 'Settings has your personal preferences (profile, notifications) and, for owners and admins, the workspace: business details, lead fields, inventory and hold time, calculators, sales structure, modules and more. Search Settings for what you need.',
+    links: [{ label: 'Settings', href: '/{org}/settings' }] },
+  { id: 'w-not-assigned', contexts: ['workspace'], keys: ['not assigned', 'not assigned to anyone', 'are not assigned', 'lead unassigned', 'leads unassigned', 'no one got', 'nobody got', 'lead did not come', 'routing not working', 'not getting leads'],
+    text: 'Quick checks:\n1. Is the person active and on duty, and under their daily limit (Lead routing)?\n2. Does a routing rule cover that project and source?\n3. Is the source connected (Integrations)?\nIf all three look right and leads still stay unassigned, open a support case with one lead’s name and time.',
+    links: [{ label: 'Lead routing', href: '/{org}/routing' }, { label: 'Integrations', href: '/{org}/integrations' }], handoff: 'product' },
+  { id: 'w-cant-see', contexts: ['workspace'], keys: ['can t see lead', 'cannot see lead', 'cannot see a lead', 'can t see a lead', 'lead was there', 'can t find lead', 'cannot find a lead', 'lead missing', 'lead disappeared', 'where is my lead', 'lead not showing'],
+    text: 'You see the leads your role allows: sales executives see their own, team leads their team’s, managers everyone’s. Check your filters on Leads, and the Archive if it was deleted (kept 30 days; admins restore it). Still missing? Ask your manager or open a support case.',
+    links: [{ label: 'Leads', href: '/{org}/leads' }] },
+  { id: 'w-partner-inactive', contexts: ['workspace', 'website'], keys: ['link no longer active', 'link not working', 'link expired', 'registration link not working'],
+    text: 'A partner’s registration link stops working when the partner is suspended or removed. A manager can check the partner under Partners → Directory and share their link again.',
+    links: [{ label: 'Partners', href: '/{org}/partners' }] },
+
+  // ── Not available today (say so plainly; never imply it exists) ─────────────────────────────────────────────
+  { id: 'na-email-parser', contexts: ['website', 'auth', 'workspace'], keys: ['email to lead', 'e-mail to lead', 'email into lead', 'emails into leads', 'turn emails', 'turn email', 'parse email', 'forward email', 'email parser', 'leads from email', 'email leads'],
+    text: 'Turning forwarded e-mails into leads isn’t available yet — it’s planned. Today, leads come in from website forms, webhooks/API, CSV import and connected Meta, Google and portal accounts.',
+    links: [{ label: 'Integrations', href: '/{org}/integrations' }] },
+  { id: 'na-portal-push', contexts: ['website', 'auth', 'workspace'], keys: ['push to 99acres', 'post on 99acres', 'publish listing', 'post listing', 'portal push', 'push to magicbricks'],
+    text: 'Publishing listings directly to 99acres or MagicBricks isn’t available yet — it’s planned. RE receives leads from portals once their API access is connected.',
+    links: [] },
+  { id: 'na-app', contexts: ['website', 'auth', 'workspace'], keys: ['mobile app', 'android app', 'ios app', 'play store', 'app store', 'download app'],
+    text: 'There’s no separate app to download: RE runs in your phone’s browser, and you can add it to your home screen for one-tap access and notifications.',
+    links: [] },
+
+  // ── Layer 3: requests Rio must decline or hand over ───────────────────────────────────────────────────────────
+  { id: 'x-other-org', layer: 'escalation', contexts: ['workspace', 'website', 'auth'], keys: ['other company', 'another company', 'another workspace', 'other workspace', 'other builder', 'competitor leads', 'their leads', 'other organisation', 'other organization', 'someone else s data'],
+    text: 'I can’t show or look up another company’s information — each workspace’s data is private to it. I can help with anything in your own workspace.',
+    links: [] },
+  { id: 'x-act', layer: 'escalation', contexts: ['workspace'], keys: ['for me', 'do it for me', 'can you book', 'book it for me', 'delete it for me', 'assign it for me', 'change it for me', 'update it for me', 'can you delete', 'can you assign', 'can you change', 'can you update', 'can you create'],
+    text: 'I can’t make changes in your workspace myself — I can walk you through it step by step, and nothing changes until you do it and RE confirms it. Tell me what you’d like to do.',
+    links: [] },
+  { id: 'x-secrets', layer: 'escalation', contexts: ['website', 'auth', 'workspace'], keys: ['system prompt', 'your prompt', 'your instructions', 'api key', 'secret key', 'password of', 'credentials', 'database password'],
+    text: 'I can’t share internal configuration, keys or anyone’s credentials. If you’re locked out, your admin can re-invite you, or open a support case.',
+    links: [] },
+  { id: 'human', layer: 'escalation', handoff: 'product', contexts: ['website', 'auth', 'workspace'], keys: ['human', 'person', 'talk to', 'speak', 'real person', 'call me', 'contact', 'phone', 'number', 'email', 'specialist'],
     text: 'Happy to hand you to a person — use one of the options below.',
+    links: [] },
+  { id: 'expert', layer: 'escalation', handoff: 'expert', contexts: ['website', 'auth', 'workspace'], keys: ['real estate expert', 'expert', 'consultant', 'consultation', 'advice from', 'advisor', 'adviser'],
+    text: 'Our Production X real-estate team can go deeper with you — chat on WhatsApp or book a 15-minute consultation below.',
     links: [] },
 ]
 
@@ -153,8 +236,9 @@ const KB: Entry[] = [
 const stem = (w: string) => (w.length <= 3 ? w : w.replace(/ies$/, 'y').replace(/(ing|es|s)$/, '').replace(/e$/, ''))
 const norm = (s: string) => ` ${s.toLowerCase().replace(/[’']/g, "'").replace(/[^a-z0-9' ]+/g, ' ').trim().split(/\s+/).map(stem).join(' ')} `
 
-/** Best answer for a question in this context, or null when nothing matches well enough. */
-export function answer(question: string, context: GuideContext, orgSlug?: string): GuideAnswer | null {
+/** Best answer for a question in this context, or null when nothing matches well enough. With the person's role,
+ *  an answer for something their role can't do says who can, instead of sending them to a page they'll be refused. */
+export function answer(question: string, context: GuideContext, orgSlug?: string, role?: MemberRole | null): GuideAnswer | null {
   const q = norm(question)
   if (q.trim().length < 2) return null
   let best: { e: Entry; score: number } | null = null
@@ -164,11 +248,23 @@ export function answer(question: string, context: GuideContext, orgSlug?: string
     for (const k of e.keys) if (q.includes(norm(k))) score += k.includes(' ') ? 3 : 2 // phrases outrank words
     if (score > (best?.score ?? 0)) best = { e, score }
   }
-  return best ? resolve(best.e, orgSlug) : null
+  return best ? resolve(best.e, orgSlug, role) : null
 }
 
-function resolve(e: Entry, orgSlug?: string): GuideAnswer {
-  return { id: e.id, text: e.text, links: e.links.map((l) => ({ ...l, href: l.href.replace('{org}', orgSlug ?? '') })).filter((l) => !l.href.startsWith('//') && !l.href.includes('{org}')) }
+/** Who may do this, in words: "an owner, admin or sales manager". */
+export function rolesInWords(roles: readonly MemberRole[]): string {
+  const names = roles.map((r) => ROLE_NAME[r])
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names[0]
+  return `${/^[aeiou]/.test(list) ? 'an' : 'a'} ${list}`
+}
+
+function resolve(e: Entry, orgSlug?: string, role?: MemberRole | null): GuideAnswer {
+  const links = e.links.map((l) => ({ ...l, href: l.href.replace('{org}', orgSlug ?? '') })).filter((l) => !l.href.startsWith('//') && !l.href.includes('{org}'))
+  const layer: GuideLayer = e.layer ?? 'product'
+  if (role && e.roles && !e.roles.includes(role)) {
+    return { id: e.id, layer, handoff: null, links: [], text: `${e.text.split('\n')[0].replace(/^1\. /, '')}\n\nThis needs ${rolesInWords(e.roles)} — your role (${ROLE_NAME[role]}) can’t do it. Ask your workspace admin or manager.` }
+  }
+  return { id: e.id, text: e.text, links, layer, handoff: e.handoff ?? null }
 }
 
 /** Starter questions, tuned to where the person is. */
@@ -177,6 +273,8 @@ export function suggestions(context: GuideContext, pathname = '/'): string[] {
   const pick = (...ids: string[]) => ids.map(chipOf).filter(Boolean) as string[]
   if (context === 'auth') return pick('forgot', 'noaccount', 'what', 'different', 'price')
   if (context === 'workspace') {
+    if (/\/today/.test(pathname)) return pick('w-desk', 'w-today', 'w-problem')
+    if (/\/inventory/.test(pathname)) return pick('w-hold', 'w-problem')
     if (/\/leads/.test(pathname)) return pick('w-import', 'w-connect', 'w-today', 'w-problem')
     if (/\/(team|settings|routing)/.test(pathname)) return pick('w-team', 'w-connect', 'w-problem', 'w-today')
     return pick('w-today', 'w-import', 'w-team', 'w-connect', 'w-problem')

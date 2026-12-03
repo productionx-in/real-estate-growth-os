@@ -20,7 +20,7 @@ export const REPLY_JSON_SCHEMA = {
   properties: {
     answer: { type: 'string' },
     links: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['label', 'href'], properties: { label: { type: 'string' }, href: { type: 'string' } } } },
-    handoff: { type: 'boolean' },
+    handoff: { type: 'string', enum: ['none', 'product_support', 'real_estate_expert'] },
     callback: {
       anyOf: [{ type: 'null' }, {
         type: 'object', additionalProperties: false, required: ['name', 'phone', 'company', 'companyType', 'teamSize', 'summary'],
@@ -39,7 +39,7 @@ const GEMINI_SCHEMA = {
   properties: {
     answer: { type: 'STRING' },
     links: { type: 'ARRAY', items: { type: 'OBJECT', required: ['label', 'href'], properties: { label: { type: 'STRING' }, href: { type: 'STRING' } } } },
-    handoff: { type: 'BOOLEAN' },
+    handoff: { type: 'STRING', enum: ['none', 'product_support', 'real_estate_expert'] },
     callback: {
       type: 'OBJECT', nullable: true, required: ['name', 'phone', 'companyType', 'summary'],
       properties: {
