@@ -22,7 +22,7 @@ import { rankTags } from '@/lib/leads/tags'
 import {
   FOCI, applyLeadFilters, canShareViews, isEmpty, parseLeadSearch, sameFilters, toLeadSearch,
 } from '@/lib/leads/view-filters'
-import { canCreateLeads, leadScopeOf, type LeadScope } from '@/lib/auth/permissions'
+import { canBulkExportLeads, canCreateLeads, leadScopeOf, type LeadScope } from '@/lib/auth/permissions'
 import { canManageSegments, segmentFilters } from '@/lib/segments/segments'
 
 export const metadata: Metadata = { title: 'Leads' }
@@ -106,7 +106,7 @@ export default async function LeadsPage({ params, searchParams }: PageProps) {
           <ListFilter aria-hidden /> {saveable ? 'Save as segment' : 'Segments'}
         </Link>
       </Button>
-      {role !== 'readonly' && hasLeads && <ExportLeadsButton orgSlug={orgSlug} filterQuery={toLeadSearch(filters)} />}
+      {canBulkExportLeads(role) && hasLeads && <ExportLeadsButton orgSlug={orgSlug} filterQuery={toLeadSearch(filters)} />}
       {isManager && (
         <Button asChild variant="secondary" size="sm">
           <Link href={`/${orgSlug}/leads/import`}><Upload aria-hidden /> Import CSV</Link>
