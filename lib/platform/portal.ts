@@ -24,6 +24,10 @@ export const CAN = {
   email: ['super_admin', 'platform_admin'],
   integrations: ['super_admin', 'platform_admin'],
   addons: ['super_admin', 'platform_admin'],
+  /** Console → Pricing: plans, prices, pricing models, discounts, the website price switch (edit). */
+  pricing: ['super_admin', 'platform_admin'],
+  /** Console → Pricing, read-only (finance and sales see the catalogue and discounts). */
+  pricingView: ['super_admin', 'platform_admin', 'finance_admin', 'sales_manager'],
   /** Interactive Plot Map set-up queue: stages, estimates, assignment, blockers (metadata only). */
   plotMapSetup: ['super_admin', 'platform_admin', 'support_agent'],
   salesRead: ['super_admin', 'sales_manager', 'sales_rep', 'auditor'],

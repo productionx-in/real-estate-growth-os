@@ -44,6 +44,7 @@ export function BillingClient({ orgId, orgSlug, orgName, overview, payOnline }: 
   const [error, setError] = React.useState<string | null>(null)
   const [notice, setNotice] = React.useState<string | null>(null)
   const [cycle, setCycle] = React.useState<'monthly' | 'annual'>('annual')
+  const [discountCode, setDiscountCode] = React.useState('')
   const [seats, setSeats] = React.useState(1)
   const sub = overview.subscription
   const open = overview.invoices.filter((i) => i.status === 'issued')
@@ -189,7 +190,7 @@ export function BillingClient({ orgId, orgSlug, orgName, overview, payOnline }: 
               </form>
             )}
             {sub?.status === 'active' && currentPlan && (
-              <p className="text-[12px] text-subtle">{rupees(currentPlan.seatPaise * (sub.cycle === 'annual' ? 10 : 1))} per seat per {sub.cycle === 'annual' ? 'year' : 'month'} + GST, charged for the rest of this period.</p>
+              <p className="text-[12px] text-subtle">{rupees(Math.ceil(currentPlan.seatPaise * (sub.cycle === 'annual' ? currentPlan.annualSeatMonths : 1)))} per seat per {sub.cycle === 'annual' ? 'year' : 'month'} + GST, charged for the rest of this period.</p>
             )}
           </CardContent>
         </Card>
@@ -204,24 +205,36 @@ export function BillingClient({ orgId, orgSlug, orgName, overview, payOnline }: 
               {(['monthly', 'annual'] as const).map((c) => (
                 <button key={c} type="button" role="radio" aria-checked={cycle === c} onClick={() => setCycle(c)}
                   className={cn('rounded-md px-3 py-1.5 font-medium', cycle === c ? 'bg-brand text-brand-foreground' : 'text-muted hover:text-foreground')}>
-                  {c === 'monthly' ? 'Monthly' : 'Annual · 2 months free'}
+                  {c === 'monthly' ? 'Monthly' : 'Annual'}
                 </button>
               ))}
             </div>
           </div>
+          <label className="flex max-w-sm flex-col gap-1 text-[13px] font-medium">Discount code (optional)
+            <input value={discountCode} onChange={(e) => setDiscountCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 32))}
+              className="h-10 rounded-lg border border-default bg-surface px-3 font-mono text-[14px]" placeholder="e.g. LAUNCH20" autoComplete="off" />
+            <span className="text-[12px] font-normal text-subtle">Applied to the invoice when you choose a plan; any current offer applies automatically.</span>
+          </label>
           <div className="grid gap-4 md:grid-cols-2">
             {overview.plans.map((p) => {
               const price = cycle === 'annual' ? p.annualPaise : p.monthlyPaise
+              if (!(price > 0)) {
+                return (
+                  <Card key={p.code}>
+                    <CardHeader><CardTitle>{p.name}</CardTitle><CardDescription>Offered with {cycle === 'annual' ? 'monthly' : 'annual'} billing only.</CardDescription></CardHeader>
+                  </Card>
+                )
+              }
               return (
                 <Card key={p.code}>
                   <CardHeader>
                     <CardTitle>{p.name}</CardTitle>
-                    <CardDescription>{p.includedSeats} users included · extra users {rupees(p.seatPaise)}/month</CardDescription>
+                    <CardDescription>{p.includedSeats} users included{p.seatPaise > 0 ? ` · extra users ${rupees(p.seatPaise)}/month` : ''}</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-3">
                     <p className="tabular"><span className="text-[26px] font-semibold">{rupees(price)}</span><span className="text-[13px] text-muted"> / {cycle === 'annual' ? 'year' : 'month'} + GST</span></p>
-                    <Button className="w-full" disabled={!!busy} onClick={() => act(`plan-${p.code}`, { action: 'plan', plan: p.code, cycle }, pay)}>
-                      <CreditCard aria-hidden /> {payOnline ? `Choose & pay ${rupees(Math.round(price * 1.18))}` : 'Choose this plan'}
+                    <Button className="w-full" disabled={!!busy} onClick={() => act(`plan-${p.code}`, { action: 'plan', plan: p.code, cycle, discountCode: discountCode || null }, pay)}>
+                      <CreditCard aria-hidden /> {payOnline && !discountCode ? `Choose & pay ${rupees(Math.round(price * 1.18))}` : 'Choose this plan'}
                     </Button>
                   </CardContent>
                 </Card>
