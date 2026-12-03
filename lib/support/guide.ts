@@ -29,7 +29,7 @@ const KB: Entry[] = [
     text: 'Most brokerage disputes are about who registered the buyer first. A written attribution window and a timestamped registration record settle them. In RE each partner has a registration link and the first registration keeps the credit for the window you set. For a partner policy for your projects, our Production X team can help.',
     links: [{ label: 'Channel partner management', href: '/channel-partner-management' }] },
   { id: 'adv-wa-cost', layer: 'realestate', handoff: 'expert', contexts: ['website', 'auth', 'workspace'], keys: ['whatsapp cost', 'template cost', 'utility template', 'marketing template', 'whatsapp pricing', 'per message', 'whatsapp charges'],
-    text: 'Meta charges WhatsApp messages by template category, and Utility templates (reminders, confirmations) cost less than Marketing ones. Rates change, so check Meta’s current rate card for India. RE passes these charges through without adding a markup.',
+    text: 'Meta charges WhatsApp messages by template category, and Utility templates (reminders, confirmations) cost less than Marketing ones. Rates change, so check Meta’s current rate card for India.',
     links: [] },
   { id: 'adv-sba-carpet', layer: 'realestate', handoff: 'expert', contexts: ['website', 'auth', 'workspace'], keys: ['sba', 'super built', 'carpet area', 'floor rise', 'plc', 'gst on flat', 'what is plc'],
     text: 'Carpet area is the usable floor area; super built-up (SBA) adds a share of common areas. PLC is a premium for location within the project (corner, facing, floor rise). Showing all of them, plus GST, on the cost sheet avoids surprises at booking — RE’s Share quote does this from the unit and Settings → Calculators.',
