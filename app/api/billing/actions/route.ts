@@ -8,7 +8,7 @@ import { runBillingAction } from '@/lib/dal/billing'
 const Plan = z.string().regex(/^[a-z_]{2,40}$/)
 const Body = z.discriminatedUnion('action', [
   z.object({ orgId: z.string().uuid(), action: z.literal('trial'), plan: Plan }),
-  z.object({ orgId: z.string().uuid(), action: z.literal('plan'), plan: Plan, cycle: z.enum(['monthly', 'annual']) }),
+  z.object({ orgId: z.string().uuid(), action: z.literal('plan'), plan: Plan, cycle: z.enum(['monthly', 'annual']), discountCode: z.string().trim().max(32).regex(/^[A-Za-z0-9_-]*$/).nullable().optional() }),
   z.object({ orgId: z.string().uuid(), action: z.literal('seats'), seats: z.number().int().min(1).max(500) }),
   z.object({ orgId: z.string().uuid(), action: z.literal('renewal') }),
 ])

@@ -55,7 +55,9 @@ test('product and article pages: unique titles and descriptions, sized for searc
 test('no prices on public pages while prices are unpublished', () => {
   // A line may format a price only when it is gated on PRICES_PUBLISHED.
   for (const p of pages) assert.doesNotMatch(p.src.split('\n').filter((l) => !l.includes('PRICES_PUBLISHED')).join('\n'), /₹\s?\d|formatInr\(/, p.file)
-  assert.match(read('components/marketing/PricingPlans.tsx'), /!PRICES_PUBLISHED \?/)
+  // Amounts reach the plan cards only through the catalogue view, which drops them unless Console → Pricing publishes them.
+  assert.match(read('lib/marketing/pricing-view.ts'), /price: c\.settings\.pricesPublished && p\.current && p\.current\.pricing_model !== 'quote' \? p\.current : null/)
+  assert.match(read('lib/marketing/pricing-view.ts'), /published: false, defaultCycle: 'annual', footnote: null, source: 'built-in'/)
   assert.match(read('components/marketing/RoiCalculator.tsx'), /PRICES_PUBLISHED && \(/)
 })
 
