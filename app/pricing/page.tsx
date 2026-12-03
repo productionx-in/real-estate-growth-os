@@ -10,7 +10,7 @@ import { RoiCalculator } from '@/components/marketing/RoiCalculator'
 
 export const metadata: Metadata = {
   title: { absolute: `Pricing and packages — ${PRODUCT_NAME}` },
-  description: 'RE plans for Indian real estate developers: a 90-day paid pilot, Growth, Pro Multi-Project and Archive Hold, with 0% markup pass-through and full data export.',
+  description: 'RE plans for Indian real estate developers, sized by the projects you sell and the size of your team, with a full data export on every plan.',
   alternates: { canonical: '/pricing' },
 }
 

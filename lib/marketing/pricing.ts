@@ -138,9 +138,8 @@ export const AGENCY_PLAN: PublicPlan = {
 /** Every package a prospect can ask about (demo form, Rio). */
 export const REQUEST_PLANS: PublicPlan[] = [...PUBLIC_PLANS, AGENCY_PLAN]
 
-/** Trust commitments shown on /pricing (founder's wording, revision brief P2.9). */
+/** Trust commitments shown on /pricing. Claims awaiting verification stay out (lib/marketing/claims.ts). */
 export const TRUST_BADGES = [
-  { title: '0% markup pass-through', body: 'Meta’s WhatsApp message charges, and telephony where you use it, are passed through at cost. Nothing is added on top.' },
   { title: 'Permanent 1-click full data export', body: 'The workspace owner can download every record as CSV and JSON at any time, on every plan.' },
   { title: 'Your data, separated in the database', body: 'Each company’s data is isolated by row-level security, not just hidden in the app.' },
 ] as const

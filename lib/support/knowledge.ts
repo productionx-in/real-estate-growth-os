@@ -28,7 +28,7 @@ export const WORKSPACE_LINKS: Record<string, string> = {
 // Homepage content, word for word (tests/rio-ai.test.mjs keeps these in step with app/page.tsx).
 const HOME = {
   promise: 'The Real Estate CRM Your Sales Team Actually Uses.',
-  summary: 'Live plot & flat inventory, 1-tap mobile calling, 10-second RERA cost sheets, and zero-login channel partner links — built for Indian real estate developers, live in 48 hours.',
+  summary: 'Live plot & flat inventory, 1-tap mobile calling, 10-second RERA cost sheets, and zero-login channel partner links — built for Indian real estate developers.',
   sourcesReady: ['Website forms', 'Walk-ins & referrals', 'CSV import', 'Webhooks & API'],
   sourcesWithSetup: ['Meta lead forms', 'Google Ads lead forms', 'WhatsApp Business', '99acres', 'MagicBricks', 'Housing.com'],
   problems: [
@@ -51,7 +51,7 @@ const HOME = {
     ['Your data, locked to your company', 'Each company’s data is separated inside the database itself, not just hidden in the app. Inactive users lose access immediately.'],
   ],
   faq: [
-    ['How long does setup take?', 'We set it up with you, and most teams are live within 48 hours of sharing their inventory and lead list: projects and units loaded, teams and routing rules created, existing leads imported. Sources that need third-party approval (Meta, Google, portals) go live when that approval comes through.'],
+    ['How long does setup take?', 'We set it up with you: connect your lead sources, create your teams and routing rules, and import your existing leads. How long it takes depends mainly on how many sources you connect and whether they need third-party approval (Meta, Google, portals).'],
     ['We already use a CRM. Can we move to RE?', 'Yes. We start with an assessment of your current system and a sample of your data, then plan the import of leads and contacts, project and inventory setup, workflows and team onboarding with you. Many teams run RE alongside their current tools during the transition.'],
     ['What does RE include besides lead management?', 'Projects and property inventory with holds and bookings, site visits, channel partner sharing and buyer registration, sales analytics, roles and an audit log — in the same platform as your leads.'],
     ['What happens to a lead when nobody is available?', 'It stays unassigned instead of going to someone who is off duty or over their daily limit, and your managers are notified straight away.'],
