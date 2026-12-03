@@ -3,8 +3,8 @@
 // Plan cards with a monthly / annual switch and a team-size input that prices extra users live.
 import { useState } from 'react'
 import Link from 'next/link'
-import { Check, Clock } from 'lucide-react'
-import { PRICES_PUBLISHED, PUBLIC_PLANS, formatInr, monthlyPriceFor } from '@/lib/marketing/pricing'
+import { Check, Clock, Database, Download, Percent } from 'lucide-react'
+import { AGENCY_PLAN, PRICES_PUBLISHED, PUBLIC_PLANS, TRUST_BADGES, formatInr, monthlyPriceFor } from '@/lib/marketing/pricing'
 
 export function PricingPlans() {
   const [annual, setAnnual] = useState(true)
@@ -33,7 +33,7 @@ export function PricingPlans() {
         </label>
       </div>}
 
-      <div className="mt-10 grid gap-6 lg:grid-cols-3 items-start">
+      <div className="mt-10 grid gap-6 sm:grid-cols-2 xl:grid-cols-4 items-start">
         {PUBLIC_PLANS.map((plan) => {
           const monthly = monthlyPriceFor(plan, users)
           const extraUsers = plan.includedUsers !== null ? Math.max(0, users - plan.includedUsers) : 0
@@ -41,16 +41,17 @@ export function PricingPlans() {
             <section key={plan.id} aria-labelledby={`plan-${plan.id}`}
               className={`relative rounded-2xl bg-white p-7 ${plan.highlight ? 'border-2 border-[var(--brand)] shadow-xl shadow-blue-900/10 lg:-mt-3' : 'border border-[var(--border)]'}`}>
               {plan.highlight && (
-                <span className="absolute -top-3 left-7 px-3 py-0.5 text-[12px] font-semibold text-white bg-[var(--brand)] rounded-full">Most teams start here</span>
+                <span className="absolute -top-3 left-7 px-3 py-0.5 text-[12px] font-semibold text-white bg-[var(--brand)] rounded-full">Recommended</span>
               )}
               <h2 id={`plan-${plan.id}`} className="text-[18px] font-bold">{plan.name}</h2>
+              {plan.limits && <p className="mt-1 text-[13px] font-semibold text-[var(--brand)]">{plan.limits}</p>}
               <p className="mt-1 text-[14px] text-[var(--foreground-muted)] min-h-[42px]">{plan.audience}</p>
 
               <div className="mt-5 min-h-[92px]">
                 {!PRICES_PUBLISHED ? (
                   <>
-                    <p className="text-[26px] font-extrabold tracking-tight">Price on request</p>
-                    <p className="text-[13px] text-[var(--foreground-muted)]">Sized to your team; we recommend the right package</p>
+                    <p className="text-[26px] font-extrabold tracking-tight">Talk to us</p>
+                    <p className="text-[13px] text-[var(--foreground-muted)]">Hybrid base + project band, sized to your projects and team</p>
                   </>
                 ) : monthly === null ? (
                   <>
@@ -94,6 +95,29 @@ export function PricingPlans() {
           )
         })}
       </div>
+
+      <div className="mt-8 flex flex-col gap-3 rounded-2xl border border-dashed border-[var(--border-strong)] bg-white p-6 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-[16px] font-bold">{AGENCY_PLAN.name}</h2>
+          <p className="mt-1 text-[14px] text-[var(--foreground-muted)]">{AGENCY_PLAN.audience}: {AGENCY_PLAN.features.map((f) => f.text.toLowerCase()).join(' · ')}.</p>
+        </div>
+        <Link href={`/demo?plan=${AGENCY_PLAN.id}`} className="inline-flex shrink-0 items-center justify-center rounded-xl border border-[var(--border-strong)] px-4 py-2.5 text-[14px] font-semibold hover:bg-[var(--surface-hover)]">{AGENCY_PLAN.cta}</Link>
+      </div>
+
+      <ul aria-label="Our commitments" className="mt-8 grid gap-4 md:grid-cols-3">
+        {TRUST_BADGES.map((b, i) => {
+          const Icon = [Percent, Download, Database][i] ?? Check
+          return (
+            <li key={b.title} className="flex gap-3 rounded-2xl border border-[var(--border)] bg-white p-5">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-success-bg text-success"><Icon className="h-5 w-5" aria-hidden="true" /></span>
+              <div>
+                <p className="text-[15px] font-semibold">{b.title}</p>
+                <p className="mt-1 text-[13px] leading-relaxed text-[var(--foreground-muted)]">{b.body}</p>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
     </div>
   )
 }

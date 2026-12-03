@@ -8,7 +8,8 @@ import { createJiti } from 'jiti'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const jiti = createJiti(import.meta.url, { alias: { '@': root } })
-const { PUBLIC_PLANS } = await jiti.import(path.join(root, 'lib/marketing/pricing.ts'))
+const { REQUEST_PLANS: PUBLIC_PLANS, TRUST_BADGES } = await jiti.import(path.join(root, 'lib/marketing/pricing.ts'))
+const { ROADMAP } = await jiti.import(path.join(root, 'lib/marketing/roadmap.ts'))
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8')
 let passed = 0
 function test(name, fn) { fn(); passed++; console.log(`  ✓ ${name}`) }
@@ -57,6 +58,31 @@ test('legal pages exist, are linked from the footer, and stay out of search unti
   // Every service provider the code uses is named in the Privacy Policy list.
   const legal = read('lib/legal.ts')
   for (const provider of ['Supabase', 'Vercel', 'Resend', 'Razorpay']) assert.match(legal, new RegExp(`name: '${provider}'`))
+})
+
+test('hero: the founder-approved headline and promise; Stage 1 of the Growth OS', () => {
+  assert.match(home, /The Real Estate CRM Your Sales Team <span[^>]*>Actually Uses\.<\/span>/)
+  assert.match(home, /live in 48 hours/)
+  assert.match(home, /Stage 1 of the Real Estate Growth OS/)
+  // The 48-hour promise is qualified where it is explained: third-party approvals take their own time.
+  assert.match(home, /go live when that approval comes through/)
+})
+
+test('roadmap: unbuilt items say Planned — the e-mail-to-lead parser and portal push APIs are not live', () => {
+  const items = ROADMAP.flatMap((s) => s.items)
+  for (const unbuilt of [/e-mail-to-lead/i, /99acres/i, /MagicBricks/i, /OTP/i, /buyer portal/i]) {
+    const it = items.find((i) => unbuilt.test(i.text)); assert.ok(it, String(unbuilt)); assert.equal(it.status, 'planned', it.text)
+  }
+  const meta = items.find((i) => /Meta and Google/.test(i.text)); assert.equal(meta.status, 'needs_setup')
+  assert.equal(ROADMAP.length, 4); assert.ok(ROADMAP[0].items.every((i) => i.status !== 'planned'), 'Stage 1 is what is live')
+  assert.match(home, /ROADMAP\.map/)
+})
+
+test('pricing: tiers by name, no amounts, trust commitments shown', () => {
+  const plans = read('components/marketing/PricingPlans.tsx')
+  assert.match(plans, /TRUST_BADGES\.map/); assert.match(plans, /Talk to us/)
+  assert.deepEqual(TRUST_BADGES.map((b) => b.title), ['0% markup pass-through', 'Permanent 1-click full data export', 'Your data, separated in the database'])
+  assert.ok(fs.existsSync(path.join(root, 'app/api/settings/export/route.ts')), 'the data-export promise needs the owner export (PR 8) to be live')
 })
 
 console.log(`\nWebsite claims: ${passed} checks passed.`)

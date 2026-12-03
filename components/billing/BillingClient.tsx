@@ -228,7 +228,7 @@ export function BillingClient({ orgId, orgSlug, orgName, overview, payOnline }: 
               )
             })}
           </div>
-          <p className="text-[12px] text-subtle">Need more than one business unit, single sign-on or a custom contract? <Link className="text-brand hover:underline" href="/demo?plan=enterprise">Talk to us about Enterprise</Link>.</p>
+          <p className="text-[12px] text-subtle">Need more projects, more seats or a custom contract? <Link className="text-brand hover:underline" href="/demo?plan=pro">Talk to us about Pro Multi-Project</Link>.</p>
         </section>
       )}
 

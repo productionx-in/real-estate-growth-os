@@ -10,23 +10,29 @@ const m = await jiti.import(path.join(root, 'lib/marketing/pricing.ts'))
 
 let passed = 0
 const test = (name, fn) => { fn(); passed++; console.log(`  ✓ ${name}`) }
-const leads = m.PUBLIC_PLANS.find((p) => p.id === 'leads')
-const agencies = m.PUBLIC_PLANS.find((p) => p.id === 'agencies')
-const enterprise = m.PUBLIC_PLANS.find((p) => p.id === 'enterprise')
+const leads = m.ROI_REFERENCE_PLAN
+const agencies = m.AGENCY_PLAN
+const growth = m.PUBLIC_PLANS.find((p) => p.id === 'growth')
 
 console.log('MARKETING PRICING')
-test('draft list price (not published): ₹12,000 incl. 10 users, ₹900 extra, annual = 10 months', () => {
+test('developer tiers (brief P2.9): pilot, Growth 2 projects / 15 seats, Pro 4 projects / 25 seats, Archive Hold; no amounts', () => {
+  assert.deepEqual(m.PUBLIC_PLANS.map((p) => p.id), ['pilot', 'growth', 'pro', 'archive'])
+  assert.equal(growth.limits, '2 projects · 15 seats'); assert.equal(m.PUBLIC_PLANS.find((p) => p.id === 'pro').limits, '4 projects · 25 seats')
+  for (const p of m.REQUEST_PLANS) assert.equal(p.monthlyInr, null, `${p.id} has no public amount until the founder approves one`)
+  assert.ok(m.REQUEST_PLANS.some((p) => p.id === 'agencies'), 'agencies can still ask')
+})
+test('draft ROI reference (never shown while unpublished): ₹12,000 incl. 10 users, ₹900 extra, annual = 10 months', () => {
   assert.deepEqual([leads.monthlyInr, leads.includedUsers, leads.extraUserInr, leads.annualInr], [12000, 10, 900, 120000])
 })
 test('monthly price adds extra users only above the included seats', () => {
   assert.equal(m.monthlyPriceFor(leads, 1), 12000)
   assert.equal(m.monthlyPriceFor(leads, 10), 12000)
   assert.equal(m.monthlyPriceFor(leads, 15), 12000 + 5 * 900)
-  assert.equal(m.monthlyPriceFor(agencies, 7), 4999 + 2 * 600)
-  assert.equal(m.monthlyPriceFor(enterprise, 200), null)
+  assert.equal(m.monthlyPriceFor(agencies, 7), null)
+  assert.equal(m.monthlyPriceFor(growth, 200), null)
 })
 test('every plan maps to a plan code the public onboarding endpoint accepts', () => {
-  for (const p of m.PUBLIC_PLANS) assert.ok(['free', 'starter', 'growth', 'enterprise'].includes(p.requestPlanCode), p.id)
+  for (const p of m.REQUEST_PLANS) assert.ok(['free', 'starter', 'growth', 'enterprise'].includes(p.requestPlanCode), p.id)
   assert.equal(agencies.companyType, 'channel_partner')
 })
 test('ROI: ₹5L spend, 1,000 leads, 30% leak, 50% recovered, 10 users', () => {
@@ -45,7 +51,7 @@ test('ROI clamps nonsense input instead of producing NaN or negatives', () => {
   assert.equal(r.subscription, 12000)
 })
 test('feature labels match what is live: follow-ups, escalation and routing are built, so never marked soon', () => {
-  const all = m.PUBLIC_PLANS.flatMap((p) => p.features)
+  const all = m.REQUEST_PLANS.flatMap((p) => p.features)
   const soon = all.filter((f) => f.soon).map((f) => f.text)
   assert.ok(all.some((f) => /reminder/i.test(f.text)), 'follow-up reminders are listed')
   assert.ok(!soon.some((t) => /reminder|escalat|speed-to-lead|routing/i.test(t)), 'live features are not labelled soon')

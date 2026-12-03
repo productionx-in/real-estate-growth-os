@@ -6,7 +6,7 @@
 // The connection id comes from REGROW_DEMO_FORM_CONNECTION_ID (server env, passed in as a prop).
 import { useEffect, useRef, useState } from 'react'
 import { CheckCircle2, Loader2 } from 'lucide-react'
-import { PUBLIC_PLANS, type PublicPlan } from '@/lib/marketing/pricing'
+import { REQUEST_PLANS, type PublicPlan } from '@/lib/marketing/pricing'
 import { INTERESTS, type InterestId } from '@/lib/marketing/interests'
 
 const CURRENT_TOOLS = ['A real estate CRM', 'A general-purpose CRM', 'Excel / Google Sheets / WhatsApp', 'No CRM yet', 'Other']
@@ -26,7 +26,7 @@ export function DemoRequestForm({ initialPlan, initialInterest = 'demo' }: { ini
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
-    const plan = PUBLIC_PLANS.find((p) => p.id === planId) ?? PUBLIC_PLANS[1]
+    const plan = REQUEST_PLANS.find((p) => p.id === planId) ?? REQUEST_PLANS[1]
     const companyType = f.get('companyType') === 'channel_partner' ? 'Channel-partner agency' : 'Developer / builder'
     const text = (k: string) => String(f.get(k) ?? '').trim()
     const interest = INTERESTS.find((i) => i.id === f.get('interest')) ?? INTERESTS[0]
@@ -93,11 +93,11 @@ export function DemoRequestForm({ initialPlan, initialInterest = 'demo' }: { ini
 
       <fieldset>
         <legend className={label}>I am interested in</legend>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          {PUBLIC_PLANS.map((p) => (
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          {REQUEST_PLANS.map((p) => (
             <label key={p.id} className={`cursor-pointer rounded-xl border px-3 py-2.5 text-[14px] font-medium text-center transition-colors ${planId === p.id ? 'border-[var(--brand)] bg-[var(--brand-light)] text-[var(--brand)]' : 'border-[var(--border-strong)] hover:bg-[var(--surface-hover)]'}`}>
               <input type="radio" name="plan" value={p.id} checked={planId === p.id} onChange={() => setPlanId(p.id)} className="sr-only" />
-              {p.name.replace('RE ', '')}
+              {p.name.replace('RE for ', '')}
             </label>
           ))}
         </div>

@@ -9,7 +9,7 @@ import { RoiCalculator } from '@/components/marketing/RoiCalculator'
 
 export const metadata: Metadata = {
   title: { absolute: `Pricing and packages — ${PRODUCT_NAME}` },
-  description: 'RE packages for real estate developers and channel partner agencies, sized to your team. Ask for a recommendation for your projects and team.',
+  description: 'RE plans for Indian real estate developers: a 90-day paid pilot, Growth, Pro Multi-Project and Archive Hold, with 0% markup pass-through and full data export.',
   alternates: { canonical: '/pricing' },
 }
 
@@ -21,7 +21,8 @@ const INCLUDED = [
 ]
 
 const FAQ = [
-  { q: 'How do we find the right package?', a: 'Tell us about your projects, team size and lead sources. We recommend a package and, for larger teams, a pilot with a target agreed up front.' },
+  { q: 'How do we find the right plan?', a: 'Tell us how many projects you are selling and how many people are on the sales team. You can start with the 90-day paid pilot on one project, with a target agreed up front, and move to Growth or Pro with all your data.' },
+  { q: 'What is Archive Hold?', a: 'For the time between a sold-out project and your next launch. Every lead, booking and document stays in RE, read-only, and the owner can export everything. Switch back to Growth or Pro when the next project goes live.' },
   { q: 'What counts as a user?', a: 'Anyone who signs in: salespeople, managers and admins. Deactivated users free their seat straight away.' },
   { q: 'Can we change team size later?', a: 'Yes. Add users at any time; extra users are charged from the date they are added.' },
   { q: 'Are prices inclusive of GST?', a: 'No. Prices are quoted in Indian rupees and exclude GST, which is shown separately on every invoice.' },
@@ -34,8 +35,8 @@ export default function PricingPage() {
       <section className="mx-auto max-w-6xl px-4 sm:px-6 pt-14 pb-16">
         <div className="text-center max-w-2xl mx-auto">
           <p className="text-[13px] font-semibold uppercase tracking-wider text-[var(--brand)]">Pricing</p>
-          <h1 className="mt-2 text-[36px] sm:text-[44px] font-extrabold tracking-tight leading-tight">Packages for developers and for agencies</h1>
-          <p className="mt-4 text-[17px] text-[var(--foreground-muted)]">Separate packages for developer sales teams and channel partner agencies, sized to your team. Every salesperson gets their own login.</p>
+          <h1 className="mt-2 text-[36px] sm:text-[44px] font-extrabold tracking-tight leading-tight">Plans that grow with your projects</h1>
+          <p className="mt-4 text-[17px] text-[var(--foreground-muted)]">A base for your team plus a band for the projects you are selling. Start with a paid pilot on one project; keep your records on Archive Hold between launches.</p>
         </div>
         <div className="mt-12"><PricingPlans /></div>
       </section>

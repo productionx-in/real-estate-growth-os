@@ -7,15 +7,15 @@ import {
   Repeat, ShieldCheck, Shuffle, UserCheck, Users,
 } from 'lucide-react'
 import { PRODUCT_NAME } from '@/lib/brand'
-import { PRODUCT_DESCRIPTOR } from '@/lib/brand'
 import { pagesIn } from '@/lib/marketing/site-pages'
 import { MarketingShell } from '@/components/marketing/MarketingShell'
 import { LeadFlowPreview } from '@/components/marketing/LeadFlowPreview'
+import { ROADMAP, STATUS_LABEL } from '@/lib/marketing/roadmap'
 
 export const metadata: Metadata = {
-  title: { absolute: `${PRODUCT_NAME} — Real estate CRM, inventory and channel partner management software` },
+  title: { absolute: `${PRODUCT_NAME} — The real estate CRM your sales team actually uses` },
   description:
-    'Real estate CRM, property inventory, site visits, bookings and channel partner management in one platform for Indian developers and channel partner agencies.',
+    'Live plot and flat inventory, 1-tap mobile calling, 10-second RERA cost sheets and zero-login channel partner links — a real estate CRM built for Indian developers.',
   alternates: { canonical: '/' },
 }
 
@@ -47,7 +47,7 @@ const FEATURES = [
 ]
 
 const FAQ = [
-  { q: 'How long does setup take?', a: 'We set it up with you: connect your lead sources, create your teams and routing rules, and import your existing leads. How long it takes depends mainly on how many sources you connect and whether they need third-party approval (Meta, Google, portals).' },
+  { q: 'How long does setup take?', a: 'We set it up with you, and most teams are live within 48 hours of sharing their inventory and lead list: projects and units loaded, teams and routing rules created, existing leads imported. Sources that need third-party approval (Meta, Google, portals) go live when that approval comes through.' },
   { q: 'We already use a CRM. Can we move to RE?', a: 'Yes. We start with an assessment of your current system and a sample of your data, then plan the import of leads and contacts, project and inventory setup, workflows and team onboarding with you. Many teams run RE alongside their current tools during the transition.' },
   { q: 'What does RE include besides lead management?', a: 'Projects and property inventory with holds and bookings, site visits, channel partner sharing and buyer registration, sales analytics, roles and an audit log — in the same platform as your leads.' },
   { q: 'What happens to a lead when nobody is available?', a: 'It stays unassigned instead of going to someone who is off duty or over their daily limit, and your managers are notified straight away.' },
@@ -64,14 +64,13 @@ export default function HomePage() {
         <div className="relative mx-auto max-w-6xl px-4 sm:px-6 pt-14 pb-16 md:pt-20 md:pb-24 grid gap-12 md:grid-cols-[1.1fr_1fr] items-center">
           <div>
             <p className="inline-flex items-center gap-2 text-[13px] font-medium text-[var(--brand)] bg-[var(--brand-light)] border border-brand/20 rounded-full px-3 py-1">
-              The {PRODUCT_DESCRIPTOR} for developers and channel partners
+              Stage 1 of the Real Estate Growth OS
             </p>
             <h1 className="mt-5 text-[36px] sm:text-[48px] leading-[1.05] font-extrabold tracking-tight">
-              Every lead answered. Every unit accounted for. <span className="text-[var(--brand)]">Every partner on record.</span>
+              The Real Estate CRM Your Sales Team <span className="text-[var(--brand)]">Actually Uses.</span>
             </h1>
             <p className="mt-5 text-[17px] leading-relaxed text-[var(--foreground-muted)] max-w-xl">
-              {PRODUCT_NAME} connects lead management, sales teams, projects and property inventory, site visits, bookings and channel
-              partner workflows in one platform — so real estate developers and agencies sell from the same, current picture.
+              Live plot &amp; flat inventory, 1-tap mobile calling, 10-second RERA cost sheets, and zero-login channel partner links — built for Indian real estate developers, live in 48 hours.
             </p>
             <div className="mt-8 flex flex-col sm:flex-row gap-3">
               <Link href="/demo" className="inline-flex items-center justify-center gap-2 px-5 py-3 text-[15px] font-semibold text-white bg-[var(--brand)] hover:bg-[var(--brand-hover)] rounded-xl shadow-sm transition-colors">
@@ -82,7 +81,7 @@ export default function HomePage() {
               </Link>
             </div>
             <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-[var(--foreground-muted)]">
-              {['Built for Indian real estate', 'Developers and agencies', 'Set up with you'].map((t) => (
+              {['Built for Indian real estate', '0% markup on WhatsApp charges', 'Export all your data, any time'].map((t) => (
                 <li key={t} className="inline-flex items-center gap-1.5"><Check className="w-4 h-4 text-success" aria-hidden="true" />{t}</li>
               ))}
             </ul>
@@ -187,6 +186,32 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* Roadmap */}
+      <section id="roadmap" aria-labelledby="roadmap-heading" className="mx-auto max-w-6xl px-4 sm:px-6 pb-20 scroll-mt-16">
+        <div className="max-w-2xl">
+          <p className="text-[13px] font-semibold uppercase tracking-wider text-[var(--brand)]">The Real Estate Growth OS</p>
+          <h2 id="roadmap-heading" className="mt-2 text-[30px] sm:text-[36px] font-bold tracking-tight leading-tight">Four stages. Stage 1 is live today.</h2>
+          <p className="mt-3 text-[16px] text-[var(--foreground-muted)] leading-relaxed">What you can use now, and what comes next — each item marked for what it is.</p>
+        </div>
+        <ol className="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
+          {ROADMAP.map((s) => (
+            <li key={s.n} className={`ceramic p-6 ${s.n === 1 ? 'ring-2 ring-[var(--brand)]' : ''}`}>
+              <p className="text-[12px] font-mono text-[var(--foreground-subtle)]">Stage {s.n} · {s.when}</p>
+              <h3 className="mt-1 text-[17px] font-semibold">{s.name}</h3>
+              <p className="mt-1 text-[13px] text-[var(--foreground-muted)]">{s.summary}</p>
+              <ul className="mt-4 space-y-2.5">
+                {s.items.map((i) => (
+                  <li key={i.text} className="text-[13px] leading-snug">
+                    <span className={`mr-1.5 inline-block rounded px-1.5 py-px text-[11px] font-semibold ${i.status === 'planned' ? 'bg-[var(--surface-hover)] text-[var(--foreground-muted)]' : 'bg-success-bg text-success'}`}>{STATUS_LABEL[i.status]}</span>
+                    {i.text}
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ol>
+      </section>
+
       {/* Audiences */}
       <section aria-labelledby="audiences-heading" className="mx-auto max-w-6xl px-4 sm:px-6 pb-20">
         <h2 id="audiences-heading" className="sr-only">Who RE is for</h2>
@@ -241,15 +266,15 @@ export default function HomePage() {
       <section aria-labelledby="price-heading" className="mx-auto max-w-6xl px-4 sm:px-6 py-20">
         <div className="rounded-3xl band-ink text-[#fff] p-8 md:p-12 grid gap-8 md:grid-cols-[1.3fr_1fr] items-center">
           <div>
-            <h2 id="price-heading" className="text-[28px] sm:text-[34px] font-bold tracking-tight leading-tight">Packages for developers and for agencies</h2>
+            <h2 id="price-heading" className="text-[28px] sm:text-[34px] font-bold tracking-tight leading-tight">Start with a 90-day paid pilot</h2>
             <p className="mt-3 text-[16px] text-[#c7d2fe] leading-relaxed">
-              Separate packages for developer sales teams and channel partner agencies, sized to your team. Tell us about your projects and
-              team and we will recommend the right package.
+              Prove it on one project, then grow into Growth (2 projects, 15 seats) or Pro Multi-Project (4 projects, 25 seats). Archive
+              Hold keeps your records between launches. 0% markup on pass-through charges, and your data is always yours to export.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row md:flex-col lg:flex-row gap-3 md:justify-self-end">
             <Link href="/pricing" className="inline-flex items-center justify-center px-5 py-3 text-[15px] font-semibold text-[var(--brand)] bg-[#fff] hover:bg-brand-light rounded-xl transition-colors">
-              See packages
+              See plans
             </Link>
             <Link href="/demo?interest=consultation" className="inline-flex items-center justify-center px-5 py-3 text-[15px] font-semibold text-white border border-white/40 hover:bg-white/10 rounded-xl transition-colors">
               Request a consultation
