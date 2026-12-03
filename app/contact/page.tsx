@@ -63,7 +63,7 @@ export default function ContactPage() {
         </div>
         <div className="rounded-3xl border border-[var(--border)] bg-surface p-6 sm:p-8 shadow-sm">
           <h2 className="text-[20px] font-bold">Send us a message</h2>
-          <div className="mt-5"><DemoRequestForm initialPlan="leads" initialInterest="contact" connectionId={process.env.REGROW_DEMO_FORM_CONNECTION_ID?.trim() || null} /></div>
+          <div className="mt-5"><DemoRequestForm initialPlan="growth" initialInterest="contact" connectionId={process.env.REGROW_DEMO_FORM_CONNECTION_ID?.trim() || null} /></div>
         </div>
       </section>
     </MarketingShell>

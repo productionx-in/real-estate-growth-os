@@ -131,3 +131,11 @@ export const isManagement = (role: MemberRole | null | undefined) => !!role && M
 
 /** May add leads by hand. Post-sales works customers who already booked; viewers change nothing. */
 export const canCreateLeads = (role: MemberRole | null | undefined) => !!role && ASSIGNABLE_ROLES.includes(role)
+
+/** Bulk lead export (CSV of the lead list) takes customer contact data out of RE: owners, admins and managers only.
+ *  Sales executives, team leads and read-only members can't export, whatever they can see on screen. */
+export const BULK_EXPORT_ROLES: readonly MemberRole[] = ['owner', 'admin', 'manager']
+export const canBulkExportLeads = (role: MemberRole | null | undefined) => !!role && BULK_EXPORT_ROLES.includes(role)
+
+/** The full workspace backup (every record, Settings → Data export): the owner only. */
+export const canExportWorkspace = (role: MemberRole | null | undefined) => role === 'owner'

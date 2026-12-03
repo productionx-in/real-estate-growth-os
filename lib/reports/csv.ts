@@ -17,3 +17,19 @@ export function catalogueCsv(report: 'funnel' | 'sources' | 'team' | 'leads', c:
     case 'leads': return rows(['Day (IST)', 'New leads'], c.daily.map((d) => [d.day, d.leads]))
   }
 }
+
+/** The MIS pack: one file with a header block and every catalogue report for the range, as titled sections. */
+export function misCsv(c: Catalogue & { capped?: boolean }, names: Map<string, string>, meta: { org: string; range: string; generatedAt: string }): string {
+  const t = c.totals
+  const head = rows(['MIS report', meta.org], [
+    ['Period', meta.range], ['Generated (IST)', meta.generatedAt],
+    ['Leads created', t.leads], ['Contacted', t.contacted], ['Site visit done', t.visited], ['Booked', t.booked], ['Booking value (INR)', t.value],
+    ...(c.capped ? [['Note', 'First 50,000 leads of the period']] : []),
+  ])
+  const section = (title: string, body: string) => `\r\n${cell(title)}\r\n${body}`
+  return head
+    + section('Funnel', catalogueCsv('funnel', c, names))
+    + section('Sources', catalogueCsv('sources', c, names))
+    + section('Team', catalogueCsv('team', c, names))
+    + section('New leads per day', catalogueCsv('leads', c, names))
+}

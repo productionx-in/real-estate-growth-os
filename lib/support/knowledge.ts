@@ -2,7 +2,8 @@
 // Built only from what RE already publishes: the homepage (FAQ, steps, features, lead sources — kept word for
 // word, checked by tests/rio-ai.test.mjs), the package list in lib/marketing/pricing.ts, and how the product works
 // (lib/support/guide.ts). Prices appear only once they are published (NEXT_PUBLIC_PRICES_PUBLISHED).
-import { PUBLIC_PLANS, PRICES_PUBLISHED, ONBOARDING_FEE_INR, formatInr } from '@/lib/marketing/pricing'
+import { REQUEST_PLANS, PRICES_PUBLISHED, ONBOARDING_FEE_INR, TRUST_BADGES, formatInr } from '@/lib/marketing/pricing'
+import { roadmapText } from '@/lib/marketing/roadmap'
 import { GUIDE_ENTRIES } from '@/lib/support/guide'
 import { MEMBER_ROLES, ROLE_DESCRIPTIONS, ROLE_LABELS } from '@/lib/auth/permissions'
 
@@ -27,8 +28,8 @@ export const WORKSPACE_LINKS: Record<string, string> = {
 
 // Homepage content, word for word (tests/rio-ai.test.mjs keeps these in step with app/page.tsx).
 const HOME = {
-  promise: 'Every lead answered. Every unit accounted for. Every partner on record.',
-  summary: 'RE connects lead management, sales teams, projects and property inventory, site visits, bookings and channel partner workflows in one platform — so real estate developers and agencies sell from the same, current picture.',
+  promise: 'The Real Estate CRM Your Sales Team Actually Uses.',
+  summary: 'Live plot & flat inventory, 1-tap mobile calling, 10-second RERA cost sheets, and zero-login channel partner links — built for Indian real estate developers, live in 48 hours.',
   sourcesReady: ['Website forms', 'Walk-ins & referrals', 'CSV import', 'Webhooks & API'],
   sourcesWithSetup: ['Meta lead forms', 'Google Ads lead forms', 'WhatsApp Business', '99acres', 'MagicBricks', 'Housing.com'],
   problems: [
@@ -51,7 +52,7 @@ const HOME = {
     ['Your data, locked to your company', 'Each company’s data is separated inside the database itself, not just hidden in the app. Inactive users lose access immediately.'],
   ],
   faq: [
-    ['How long does setup take?', 'We set it up with you: connect your lead sources, create your teams and routing rules, and import your existing leads. How long it takes depends mainly on how many sources you connect and whether they need third-party approval (Meta, Google, portals).'],
+    ['How long does setup take?', 'We set it up with you, and most teams are live within 48 hours of sharing their inventory and lead list: projects and units loaded, teams and routing rules created, existing leads imported. Sources that need third-party approval (Meta, Google, portals) go live when that approval comes through.'],
     ['We already use a CRM. Can we move to RE?', 'Yes. We start with an assessment of your current system and a sample of your data, then plan the import of leads and contacts, project and inventory setup, workflows and team onboarding with you. Many teams run RE alongside their current tools during the transition.'],
     ['What does RE include besides lead management?', 'Projects and property inventory with holds and bookings, site visits, channel partner sharing and buyer registration, sales analytics, roles and an audit log — in the same platform as your leads.'],
     ['What happens to a lead when nobody is available?', 'It stays unassigned instead of going to someone who is off duty or over their daily limit, and your managers are notified straight away.'],
@@ -61,11 +62,11 @@ const HOME = {
 export const HOME_CONTENT = HOME
 
 function packages() {
-  return PUBLIC_PLANS.map((p) => {
+  return REQUEST_PLANS.map((p) => {
     const price = !PRICES_PUBLISHED ? 'Price: shared by the team in a demo (public prices are not published yet).'
       : p.monthlyInr === null ? 'Price: on request.'
         : `Price: ${formatInr(p.monthlyInr)} a month or ${formatInr(p.annualInr ?? 0)} a year, excluding GST, with ${p.includedUsers} users included and ${formatInr(p.extraUserInr ?? 0)} a month per extra user.`
-    return `- ${p.name} — for ${p.audience}. ${price}\n  Includes: ${p.features.filter((f) => !f.soon).map((f) => f.text).join('; ')}.`
+    return `- ${p.name}${p.limits ? ` (${p.limits})` : ''} — for ${p.audience}. ${price}\n  Includes: ${p.features.filter((f) => !f.soon).map((f) => f.text).join('; ')}.`
   }).join('\n')
 }
 
@@ -108,15 +109,18 @@ ${HOME.features.map(([t, b]) => `- ${t}: ${b}`).join('\n')}
 - Interactive plot map (paid add-on per project), site visits with check-in, calendars, reports, roles and an audit log.
 
 ## Planned, not live yet (say "planned", never "available")
-- Direct push to property portals (99acres, MagicBricks) — Stage 2. Reading leads from forwarded portal e-mails — planned.
-- One-tap full workspace data export for owners — being built.
+- Direct push to property portals (99acres, MagicBricks) — Stage 2. Reading leads from forwarded portal e-mails (e-mail-to-lead parser) — planned, not live.
+
+## Roadmap: the Real Estate Growth OS (each item marked Live, Live once your account is connected, or Planned)
+${roadmapText()}
 
 ## Lead sources
 Ready to use: ${HOME.sourcesReady.join(', ')}.
 Need your own business account or API access first: ${HOME.sourcesWithSetup.join(', ')}. Never say these work without setup.
 
-## Packages
+## Packages (developer plans: hybrid base + project band; agencies have their own plan)
 ${packages()}
+Commitments on every plan: ${TRUST_BADGES.map((b) => `${b.title} — ${b.body}`).join(' ')}
 ${PRICES_PUBLISHED ? `One-time onboarding: ${formatInr(ONBOARDING_FEE_INR)}, excluding GST.` : 'Do not state or estimate any price, discount or fee: prices are not published yet. Offer a demo or the plans page.'}
 
 ## Frequently asked

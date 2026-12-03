@@ -58,11 +58,13 @@ export default async function OrgLayout({ children, params }: OrgLayoutProps) {
   const liveSupport = (await liveGrantsForOrg(workspace.org.id)).sort((a, b) => (b.expires_at ?? '').localeCompare(a.expires_at ?? ''))[0]
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-[var(--background)]">
+    <div className="flex h-dvh overflow-hidden bg-[var(--background)] print:block print:h-auto print:overflow-visible">
       <NavProgress />
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-[13px] focus:font-medium focus:shadow-md">
         Skip to content
       </a>
+      {/* App chrome is left out of printouts (MIS reports, documents): only the page content prints. */}
+      <div className="contents print:hidden">
       <Sidebar
         orgName={workspace.org.name}
         orgSlug={workspace.org.slug}
@@ -71,7 +73,9 @@ export default async function OrgLayout({ children, params }: OrgLayoutProps) {
         availableOrgs={workspace.availableOrgs}
         disabledModules={navDisabled}
       />
-      <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
+      </div>
+      <div className="flex flex-col flex-1 min-w-0 overflow-hidden print:block print:overflow-visible">
+        <div className="contents print:hidden">
         <Header
           takesLeads={canTakeLeads(workspace.role, sales)}
           orgId={workspace.org.id}
@@ -89,19 +93,22 @@ export default async function OrgLayout({ children, params }: OrgLayoutProps) {
         {liveSupport?.expires_at && (
           <SupportAccessBanner orgSlug={workspace.org.slug} until={liveSupport.expires_at} emergency={liveSupport.emergency} canManage={workspace.isAdmin} />
         )}
+        </div>
         {/* On phones, leave room for the tab bar (and the home indicator) below the content. */}
         {/* Bottom clearance so the last buttons on any page can scroll clear of Rio’s launcher (and the phone bottom bar). */}
-        <main id="main" className="min-w-0 flex-1 overflow-x-clip overflow-y-auto pb-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom)+5rem)] md:pb-24">
+        <main id="main" className="min-w-0 flex-1 overflow-x-clip overflow-y-auto pb-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom)+5rem)] md:pb-24 print:overflow-visible print:pb-0">
           {/* In the page flow (scrolls away with the content) rather than pinned above it, so it never covers the page. */}
-          <PushAlertsPrompt />
+          <div className="contents print:hidden"><PushAlertsPrompt /></div>
           <WorkspacePrefsProvider value={{ areaUnitBuilt: inv.areaUnitBuilt, areaUnitLand: inv.areaUnitLand, canDeleteInventory: workspace.isAdmin, statusLabels: inv.statusLabels, ownerSells: sales.ownerSells, teamsEnabled: sales.teamsEnabled }}><ModuleGate disabled={disabledModules} hidden={hiddenModules} canShow={workspace.isAdmin} orgSlug={workspace.org.slug} labels={{ ...MODULES }}>{children}</ModuleGate></WorkspacePrefsProvider>
         </main>
       </div>
+      <div className="contents print:hidden">
       <Toaster />
       <LiveAlerts orgId={workspace.org.id} orgSlug={workspace.org.slug} settings={alerts} />
       <BottomNav orgSlug={workspace.org.slug} role={workspace.role} orgType={workspace.org.type} disabledModules={navDisabled} />
       <SupportBubble context="workspace" orgSlug={workspace.org.slug} orgName={workspace.org.name} />
       <CommandPalette orgId={workspace.org.id} orgSlug={workspace.org.slug} role={workspace.role} orgType={workspace.org.type} disabledModules={navDisabled} />
+      </div>
     </div>
   )
 }

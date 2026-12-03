@@ -11,7 +11,7 @@ const c: ProductPageContent = {
   h1: 'Run every project’s sales — leads, teams, inventory and partners — from one system',
   intro:
     'Your marketing team buys the leads, your sales team works them, your channel partners bring more, and your inventory changes every day. RE connects all of it, so you can see what is happening across every project and act before a lead or a unit slips.',
-  primaryCta: { label: 'Book a developer demo', href: '/demo?plan=leads' },
+  primaryCta: { label: 'Book a developer demo', href: '/demo?plan=growth' },
   outcomes: [
     { title: 'Every campaign lead answered', body: 'Leads from your website, imports and connected ad, portal and WhatsApp accounts are assigned in seconds, with escalation if nobody calls.' },
     { title: 'Sales team control', body: 'Teams per project, fair rotation, daily caps and on-duty status — and a manager view of who has each lead and why.' },
