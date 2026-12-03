@@ -23,8 +23,9 @@ test('partner registration: workspace and partner come from the code only; stric
   assert.match(r, /if \(b\.website\) return/)
   assert.match(r, /broker:ip:/); assert.match(r, /broker:code:/)
   assert.match(r, /const orgId = partner\.orgId \/\/ from the code only/)
-  assert.match(r, /lockedToOtherPartner\(sdb, r\.duplicateOfId, partner\.id\)/)
-  assert.match(r, /\.from\('projects'\)\.select\('id'\)\.eq\('id', b\.project\)\.eq\('org_id', orgId\)/)
+  // A repeat buyer (phone + project) is checked across every live lead, atomically: another partner's credit is kept.
+  assert.match(r, /claim_partner_attribution/); assert.match(r, /p_receipt: true/)
+  assert.match(r, /\.from\('projects'\)\.select\('id, name'\)\.eq\('id', b\.project\)\.eq\('org_id', orgId\)/)
   assert.match(read('proxy.ts'), /\^\\\/b\\\/\[A-Za-z0-9\]\{6,12\}\$/)
   assert.match(read('app/api/sales/channel-partners/[id]/link/route.ts'), /authorizeOrgAccess\(parsed\.data\.orgId, \['owner', 'admin', 'manager'\]\)/)
 })

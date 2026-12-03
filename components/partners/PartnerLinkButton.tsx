@@ -14,7 +14,7 @@ export function PartnerLinkButton({ orgId, partnerId }: { orgId: string; partner
     try { await navigator.clipboard.writeText(out.url); setState('copied') } catch { window.prompt('Registration link', out.url); setState('idle') }
   }
   return (
-    <Button size="sm" variant="secondary" onClick={() => void copy()} loading={state === 'busy'} title="Brokers register buyers from this link without logging in; buyers are credited to them for 45 days">
+    <Button size="sm" variant="secondary" onClick={() => void copy()} loading={state === 'busy'} title="Brokers register buyers from this link without logging in; the first broker to register a buyer is credited for the workspace's attribution window">
       {state === 'copied' ? <Check aria-hidden /> : <Link2 aria-hidden />} {state === 'copied' ? 'Link copied' : state === 'error' ? 'Try again' : 'Registration link'}
     </Button>
   )

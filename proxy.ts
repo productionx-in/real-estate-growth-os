@@ -105,6 +105,7 @@ export async function proxy(request: NextRequest) {
     /^\/d\/[A-Za-z0-9_-]{43}$/.test(pathname) || // documents shared with buyers (the link is the key)
     /^\/m\/[A-Za-z0-9_-]{43}$/.test(pathname) || // plot maps shared with buyers (the link is the key)
     /^\/b\/[A-Za-z0-9]{6,12}$/.test(pathname) || // a channel partner's no-login buyer registration (the code is the key)
+    /^\/b\/?$/.test(pathname) || /^\/cp\/[A-Za-z0-9]{1,20}$/.test(pathname) || // aliases: /b?cp=CODE and /cp/CODE → /b/CODE
     /^\/u\/[0-9a-f-]{36}$/.test(pathname) || // marketing e-mail unsubscribe (the link is the key; nothing private is shown)
     /^\/p\/[a-z0-9-]{1,80}$/.test(pathname) // a project's public showroom: the page itself shows only published microsites
   const hasSessionCookie = request.cookies.getAll().some((c) => /^sb-.+-auth-token/.test(c.name))

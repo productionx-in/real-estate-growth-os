@@ -1,6 +1,6 @@
 // app/(dashboard)/[orgSlug]/partners/page.tsx — Partners (revision brief P1.5): one place for channel partners.
 // Developers get three tabs — Directory (their brokers, add a partner), Partner network (agencies on RE) and
-// Registration links (each broker's no-login link). Agencies see their partner network. Owners, admins and managers of a
+// Registration links (each broker's no-login link, and the timestamped receipts of what they registered). Agencies see their partner network. Owners, admins and managers of a
 // developer or an agency. Data is read on the server, shaped per side by lib/dal/partners.ts: a developer sees
 // only what agencies registered with it; an agency sees only its own registrations and the projects shared with it.
 import type { Metadata } from 'next'
@@ -16,6 +16,8 @@ import Link from 'next/link'
 import { cn } from '@/lib/utils/cn'
 import { getChannelPartners } from '@/lib/dal/sales'
 import { PartnerDirectory } from '@/components/partners/PartnerDirectory'
+import { RegistrationReceipts } from '@/components/partners/RegistrationReceipts'
+import { getPartnerSettings, recentRegistrationReceipts } from '@/lib/dal/partner-settings'
 
 export const metadata: Metadata = { title: 'Partners' }
 export const dynamic = 'force-dynamic'
@@ -48,11 +50,15 @@ export default async function PartnersPage({ params, searchParams }: { params: P
       </nav>
     )
     if (tab !== 'network') {
-      const partners = await getChannelPartners(org.id)
+      const links = tab === 'links'
+      const [partners, settings, receipts] = await Promise.all([
+        getChannelPartners(org.id), getPartnerSettings(org.id), links ? recentRegistrationReceipts(org.id) : Promise.resolve([]),
+      ])
       return (
         <PageShell title="Partners" description="Your brokers and channel-partner agencies, and the links they register buyers with.">
           {tabs}
-          <PartnerDirectory orgId={org.id} partners={partners} canManage={canManagePartnerships(role)} linksOnly={tab === 'links'} />
+          <PartnerDirectory orgId={org.id} partners={partners} canManage={canManagePartnerships(role)} linksOnly={links} days={settings.attributionDays} />
+          {links && <div className="mt-6"><RegistrationReceipts orgSlug={orgSlug} rows={receipts} days={settings.attributionDays} /></div>}
         </PageShell>
       )
     }

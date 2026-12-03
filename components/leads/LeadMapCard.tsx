@@ -1,6 +1,6 @@
 'use client'
 // components/leads/LeadMapCard.tsx — the lead on the plot map: the plots/units they asked about, a channel partner's
-// 45-day credit, and "Share the map" — a link for this buyer only; when they open it you get an alert.
+// attribution credit, and "Share the map" — a link for this buyer only; when they open it you get an alert.
 import { useState } from 'react'
 import Link from 'next/link'
 import { Check, Copy, MapPinned, MessageCircle } from 'lucide-react'
