@@ -123,7 +123,10 @@ export async function proxy(request: NextRequest) {
 
   // Allow public routes and invite verification
   if (isPublic) {
-    if (user && (pathname === '/login' || pathname === '/')) {
+    // Staff previewing a website-content draft (/api/platform/site-content/preview sets Next's draft-mode cookie)
+    // see the home page instead of being sent to their workspaces. Next verifies the cookie before showing a draft.
+    const previewing = pathname === '/' && request.cookies.has('__prerender_bypass')
+    if (user && !previewing && (pathname === '/login' || pathname === '/')) {
       const url = request.nextUrl.clone()
       url.pathname = '/select-org'
       return NextResponse.redirect(url)

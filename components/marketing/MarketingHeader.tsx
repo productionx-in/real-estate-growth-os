@@ -1,11 +1,12 @@
 // components/marketing/MarketingHeader.tsx — public site navigation from the page map (lib/marketing/site-pages.ts).
 // Desktop: Product and Solutions menus open on hover and on keyboard focus (no JavaScript needed). Phones: a menu
-// button opens the full list (MobileMenu).
+// button opens the full list (MobileMenu). The header button's words and link come from Console → Website content.
 import Link from 'next/link'
 import { ChevronDown } from 'lucide-react'
 import { pagesIn } from '@/lib/marketing/site-pages'
 import { BrandMark } from './BrandMark'
 import { MobileMenu } from './MobileMenu'
+import { SiteLink } from './SiteLink'
 
 const MENUS = [
   { label: 'Product', items: pagesIn('product') },
@@ -18,7 +19,7 @@ const LINKS = [
   { href: '/tour', label: 'Tour' },
 ]
 
-export function MarketingHeader() {
+export function MarketingHeader({ cta = { label: 'Book a demo', href: '/demo' } }: { cta?: { label: string; href: string } }) {
   return (
     <header className="sticky top-0 z-30 bg-gradient-to-b from-[var(--background)] from-60% to-transparent px-3 pb-2 pt-3 sm:px-4">
       <div className="ceramic mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 !rounded-full px-4 sm:px-5">
@@ -49,9 +50,9 @@ export function MarketingHeader() {
         </nav>
         <div className="flex items-center gap-2">
           <Link href="/login" className="hidden sm:inline-flex px-3 py-2 text-[14px] font-medium text-foreground hover:text-[var(--brand)]">Sign in</Link>
-          <Link href="/demo" className="rounded-full bg-[var(--ink)] px-4 py-2 text-[14px] font-semibold text-[#fff] shadow-sm transition-colors hover:bg-brand">
-            Book a demo
-          </Link>
+          <SiteLink href={cta.href} className="rounded-full bg-[var(--ink)] px-4 py-2 text-[14px] font-semibold text-[#fff] shadow-sm transition-colors hover:bg-brand">
+            {cta.label}
+          </SiteLink>
           <MobileMenu groups={[...MENUS.map((m) => ({ label: m.label, links: m.items.map((p) => ({ href: p.path, label: p.label })) })),
             { label: 'More', links: [...LINKS, { href: '/contact', label: 'Contact the team' }, { href: '/login', label: 'Sign in' }] }]} />
         </div>

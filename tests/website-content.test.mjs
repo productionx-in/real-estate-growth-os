@@ -12,6 +12,7 @@ const jiti = createJiti(import.meta.url, { alias: { '@': root } })
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8')
 const { SITE_PAGES } = await jiti.import(path.join(root, 'lib/marketing/site-pages.ts'))
 const { CAPABILITIES } = await jiti.import(path.join(root, 'lib/marketing/capabilities.ts'))
+const { DEFAULTS: SITE_DEFAULTS } = await jiti.import(path.join(root, 'lib/site-content/defaults.ts'))
 let passed = 0
 function test(name, fn) { fn(); passed++; console.log(`  ✓ ${name}`) }
 
@@ -49,12 +50,20 @@ test('product and article pages: unique titles and descriptions, sized for searc
     if (t) { assert.ok(t.length <= 80, `${p.file} title ${t.length} chars`); assert.ok(!titles.has(t), `duplicate title ${t}`); titles.set(t, p.file) }
     if (d) { assert.ok(d.length >= 70 && d.length <= 200, `${p.file} description ${d.length} chars`); assert.ok(!descs.has(d), `duplicate description in ${p.file}`); descs.set(d, p.file) }
   }
+  // Pages whose words come from Console → Website content: the built-in copy's search title and description.
+  for (const [k, c] of Object.entries(SITE_DEFAULTS)) {
+    if (!c.seo) continue
+    const t = c.seo.title.replace(/ \| RE$/, ''), d = c.seo.description
+    assert.ok(t.length <= 80, `defaults ${k} title`); assert.ok(d.length >= 70 && d.length <= 200, `defaults ${k} description`)
+    if (titles.get(t) !== undefined) assert.fail(`duplicate title ${t}`); titles.set(t, `defaults:${k}`)
+    if (descs.has(d)) assert.fail(`duplicate description ${k}`); descs.set(d, `defaults:${k}`)
+  }
   assert.ok(titles.size >= 12, `titles found: ${titles.size}`)
 })
 
 test('no prices on public pages while prices are unpublished', () => {
   // A line may format a price only when it is gated on PRICES_PUBLISHED.
-  for (const p of pages) assert.doesNotMatch(p.src.split('\n').filter((l) => !l.includes('PRICES_PUBLISHED')).join('\n'), /₹\s?\d|formatInr\(/, p.file)
+  for (const p of [...pages, { file: 'lib/site-content/defaults.ts', src: read('lib/site-content/defaults.ts') }]) assert.doesNotMatch(p.src.split('\n').filter((l) => !l.includes('PRICES_PUBLISHED')).join('\n'), /₹\s?\d|formatInr\(/, p.file)
   // Amounts reach the plan cards only through the catalogue view, which drops them unless Console → Pricing publishes them.
   assert.match(read('lib/marketing/pricing-view.ts'), /price: c\.settings\.pricesPublished && p\.current && p\.current\.pricing_model !== 'quote' \? p\.current : null/)
   assert.match(read('lib/marketing/pricing-view.ts'), /published: false, defaultCycle: 'annual', footnote: null, source: 'built-in'/)
@@ -63,7 +72,7 @@ test('no prices on public pages while prices are unpublished', () => {
 
 test('no invented trust signals or unqualified promises', () => {
   const banned = /aggregateRating|reviewCount|ratingValue|\b(?:#1|number one|best-in-class|award-winning|guarantee[ds]?|trusted by \d|\d+\+? (?:customers|developers|clients))\b|automatic migration|migrates automatically|any CRM|all CRMs|live in a day/i
-  for (const f of [...pages.map((p) => p.file), 'components/marketing/JsonLd.tsx', 'components/marketing/ProductPage.tsx', 'lib/marketing/capabilities.ts', 'app/llms.txt/route.ts']) {
+  for (const f of [...pages.map((p) => p.file), 'lib/site-content/defaults.ts', 'components/marketing/JsonLd.tsx', 'components/marketing/ProductPage.tsx', 'lib/marketing/capabilities.ts', 'app/llms.txt/route.ts']) {
     const src = read(f).replace(/^\s*\/\/.*$/gm, '')
     assert.doesNotMatch(src, banned, f)
   }
