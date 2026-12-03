@@ -1,6 +1,6 @@
 // app/api/leads/export/route.ts
 // Streams a formatted CSV export of leads.
-// Access-controlled: owner, admin, manager can export all leads; sales_exec can only export assigned leads.
+// Owners, admins and managers only (canBulkExportLeads); rate-limited and audited. The same filters as the leads page.
 import { getWorkspaceSettings } from '@/lib/dal/workspace-settings'
 import { displayValue } from '@/lib/settings/fields'
 import { CSV_FORMULA } from '@/lib/utils/csv'
@@ -12,7 +12,8 @@ import type { MemberRole } from '@/types/database'
 import { applyLeadFilters, parseLeadSearch } from '@/lib/leads/view-filters'
 import { auditMember } from '@/lib/dal/org-audit'
 import { resolveLeadViewer } from '@/lib/dal/viewer'
-import { leadScopeOf } from '@/lib/auth/permissions'
+import { canBulkExportLeads, leadScopeOf } from '@/lib/auth/permissions'
+import { checkDistributedRateLimit } from '@/lib/integrations/webhooks/rate-limiter'
 
 interface LeadExportRecord {
   id: string
@@ -70,7 +71,7 @@ export async function GET(request: NextRequest) {
       .eq('profile_id', auth.profile.id)
       .maybeSingle()
 
-    if (!membership || membership.role === 'readonly') {
+    if (!membership || !canBulkExportLeads(membership.role as MemberRole)) {
       return NextResponse.json(
         { error: 'Forbidden. Insufficient permissions to export leads.' },
         { status: 403 }
@@ -78,6 +79,8 @@ export async function GET(request: NextRequest) {
     }
 
     const role = membership.role as MemberRole
+    const limit = await checkDistributedRateLimit({ key: `lead-export:${org.id}:${auth.profile.id}`, limit: 20, windowMs: 3_600_000 })
+    if (!limit.allowed) return NextResponse.json({ error: 'Too many exports this hour. Please try again later.' }, { status: 429 })
 
     // 4. Query leads — sales_exec is strictly constrained to assigned leads
     let query = service
