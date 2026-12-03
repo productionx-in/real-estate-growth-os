@@ -39,3 +39,20 @@ is written to the platform audit log.
 - Discount codes are typed by the customer at in-app checkout. They can't be restricted to particular customers; share
   restricted codes privately and set a use limit. Workspaces created by staff use commercial overrides instead.
 - The demo form on the website lists the plans shown on /pricing.
+
+## Console layout (redesign)
+
+- **Status strip** at the top: *Public prices on website* switch (asks for confirmation before turning on), default
+  billing (Annual / Monthly), the price footnote, and a link to the live `/pricing` page.
+- **Tabs:** *Plans* (plans on the website in website order — move with the arrows; *Show on website* switch per plan;
+  everything hidden or not for sale is folded into *Hidden / legacy plans*), *Discounts & codes* (one card per
+  discount with a plain summary such as `HYDFOUNDER20 · 20% off first annual invoice · 0/10 used`; create and edit in a
+  side panel), *Website preview* (the real `/pricing` cards as visitors see them, or with prices on).
+- **Plan editor:** left — 1 Pricing & billing, 2 Limits & entitlements (blank = unlimited), 3 Website card & features;
+  right — the plan's card exactly as `/pricing` renders it, and what a customer pays for 5 / 15 / 25 users. One save
+  bar appears when something changes: website-only edits save without a new price version; prices, limits or in-app
+  features create the next version, with an optional change note for the audit log.
+- **Feature checklist:** one list, each item tagged *App + website*, *In-app only*, *Website only* or *Coming soon*.
+  It is stored as before: in-app items on the price version, website items (with the coming-soon flag) on the plan.
+
+The schema, API (`/api/platform/pricing`), versioning, audit and RLS are unchanged by the redesign.

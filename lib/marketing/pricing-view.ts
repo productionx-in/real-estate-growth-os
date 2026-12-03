@@ -4,6 +4,7 @@
 import { publicCatalogue, websiteOffers } from '@/lib/dal/pricing-catalogue'
 import { AGENCY_PLAN, PUBLIC_PLANS } from '@/lib/marketing/pricing'
 import type { StoredPrice } from '@/lib/pricing/model'
+export { planView } from '@/lib/pricing/studio'
 
 export interface PlanView {
   code: string; name: string; orgType: 'developer' | 'channel_partner'; limits: string | null; audience: string | null

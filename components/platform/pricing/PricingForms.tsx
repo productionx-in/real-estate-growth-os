@@ -1,29 +1,75 @@
 'use client'
-// components/platform/pricing/PricingForms.tsx — the website price switch and the "New plan" form (Console → Pricing).
+// components/platform/pricing/PricingForms.tsx — Console → Pricing: the status bar (public prices, default billing,
+// price note) and the "New plan" form.
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Plus } from 'lucide-react'
+import { ExternalLink, Plus } from 'lucide-react'
 import { Alert, Button, Field, Input, Select, Textarea } from '@/components/ui'
+import { Segmented, Switch } from '@/components/ui/switch'
+import { cn } from '@/lib/utils/cn'
 import type { PricingSettings } from '@/lib/dal/pricing-catalogue'
 import { usePricingAction } from './usePost'
 
-export function PricingSettingsForm({ initial, canEdit }: { initial: PricingSettings; canEdit: boolean }) {
+/**
+ * The strip across the top of Console → Pricing: the public-prices switch (amber "Talk to us" when off, green when on),
+ * which billing period the website shows first, the note under the prices, and a link to the live page. Turning
+ * prices on asks for confirmation first; everything else saves as soon as it changes.
+ */
+export function PricingStatusBar({ initial, canEdit }: { initial: PricingSettings; canEdit: boolean }) {
   const [s, setS] = useState(initial)
+  const [confirming, setConfirming] = useState(false)
   const { busy, run } = usePricingAction()
-  const changed = JSON.stringify(s) !== JSON.stringify(initial)
+  async function save(next: PricingSettings, msg: string) {
+    const prev = s
+    setS(next)
+    if (!(await run({ action: 'settings', ...next }, msg))) setS(prev)
+  }
+  const live = s.pricesPublished
   return (
-    <section className="surface-raised space-y-3 rounded-2xl border border-default bg-surface p-5" aria-labelledby="site-h">
-      <h2 id="site-h" className="text-[15px] font-semibold">Website</h2>
-      <label className="flex items-start gap-3 text-[14px]">
-        <input type="checkbox" className="mt-1 size-4" checked={s.pricesPublished} disabled={!canEdit} onChange={(e) => setS({ ...s, pricesPublished: e.target.checked })} />
-        <span><span className="font-medium">Show amounts on the website</span><span className="block text-[13px] text-muted">Off: every plan says “Talk to us”. On: plans with a price show it; “Talk to us” plans stay as they are.</span></span>
-      </label>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Billing shown first"><Select value={s.defaultCycle} disabled={!canEdit} onChange={(e) => setS({ ...s, defaultCycle: e.target.value as PricingSettings['defaultCycle'] })}><option value="annual">Annual</option><option value="monthly">Monthly</option></Select></Field>
-        <Field label="Note under the prices" hint="e.g. Prices exclude GST."><Input value={s.footnote ?? ''} maxLength={300} disabled={!canEdit} onChange={(e) => setS({ ...s, footnote: e.target.value })} /></Field>
+    <section aria-label="Website pricing status" className="surface-raised rounded-2xl border border-default bg-surface p-4">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <div className="flex items-center gap-3">
+          <Switch label="Public prices on website" checked={live} tone="success" disabled={!canEdit || busy}
+            onChange={(on) => (on ? setConfirming(true) : void save({ ...s, pricesPublished: false }, 'Prices hidden. The website shows “Talk to us”.'))} />
+          <span className={cn('inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold', live ? 'bg-success-bg text-success' : 'bg-warning-bg text-warning')}>
+            <span aria-hidden className={cn('size-1.5 rounded-full', live ? 'bg-success' : 'bg-warning')} />
+            {live ? 'ON · Live prices' : 'OFF · Showing “Talk to us”'}
+          </span>
+        </div>
+        <div className="flex items-center gap-2 text-[13px]">
+          <span className="text-muted">Default billing</span>
+          <Segmented label="Billing shown first on the website" value={s.defaultCycle} disabled={!canEdit || busy}
+            options={[{ value: 'annual', label: 'Annual' }, { value: 'monthly', label: 'Monthly' }]}
+            onChange={(v) => void save({ ...s, defaultCycle: v }, 'Default billing saved.')} />
+        </div>
+        <FootnoteInput value={s.footnote ?? ''} disabled={!canEdit || busy} onSave={(f) => void save({ ...s, footnote: f || null }, 'Price note saved.')} />
+        <a href="/pricing" target="_blank" rel="noopener noreferrer" className="ml-auto inline-flex min-h-9 items-center gap-1 text-[13px] font-medium text-brand hover:underline">
+          View live /pricing <ExternalLink aria-hidden className="size-3.5" />
+        </a>
       </div>
-      {canEdit && <Button onClick={() => void run({ action: 'settings', ...s }, 'Website pricing saved.')} loading={busy} disabled={!changed}>Save</Button>}
+      {confirming && (
+        <div role="alertdialog" aria-labelledby="pub-h" className="mt-3 rounded-xl border border-warning/30 bg-warning-bg p-3">
+          <p id="pub-h" className="text-[13px] font-semibold text-foreground">Show prices on the public website now?</p>
+          <p className="mt-0.5 text-[13px] text-muted">Every visible plan with a price shows it immediately on /pricing. “Talk to us” plans stay as they are.</p>
+          <div className="mt-2 flex gap-2">
+            <Button size="sm" loading={busy} onClick={async () => { await save({ ...s, pricesPublished: true }, 'Prices are live on the website.'); setConfirming(false) }}>Yes, publish prices</Button>
+            <Button size="sm" variant="secondary" onClick={() => setConfirming(false)}>Cancel</Button>
+          </div>
+        </div>
+      )}
     </section>
+  )
+}
+
+function FootnoteInput({ value, disabled, onSave }: { value: string; disabled: boolean; onSave: (v: string) => void }) {
+  const [v, setV] = useState(value)
+  const dirty = v.trim() !== value.trim()
+  return (
+    <form className="flex min-w-[260px] flex-1 items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (dirty) onSave(v.trim()) }}>
+      <label htmlFor="price-footnote" className="shrink-0 text-[13px] text-muted">Price footnote</label>
+      <Input id="price-footnote" value={v} maxLength={300} disabled={disabled} placeholder="e.g. Prices exclude 18% GST" onChange={(e) => setV(e.target.value)} className="h-9" />
+      {dirty && <Button type="submit" size="sm" variant="secondary" disabled={disabled}>Save</Button>}
+    </form>
   )
 }
 

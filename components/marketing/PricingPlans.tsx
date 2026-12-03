@@ -9,7 +9,7 @@ import { TRUST_BADGES } from '@/lib/marketing/pricing'
 import { annualMonthly, annualSaving, quote, rupees, type StoredPrice } from '@/lib/pricing/model'
 import type { PlanView, PricingView } from '@/lib/marketing/pricing-view'
 
-function PriceBlock({ price, users, annual }: { price: StoredPrice | null; users: number; annual: boolean }) {
+export function PriceBlock({ price, users, annual }: { price: StoredPrice | null; users: number; annual: boolean }) {
   if (!price) {
     return <><p className="text-[26px] font-extrabold tracking-tight">Talk to us</p><p className="text-[13px] text-[var(--foreground-muted)]">Hybrid base + project band, sized to your projects and team</p></>
   }
@@ -29,7 +29,7 @@ function PriceBlock({ price, users, annual }: { price: StoredPrice | null; users
   )
 }
 
-function PlanCard({ plan, users, annual, offer }: { plan: PlanView; users: number; annual: boolean; offer: string | null }) {
+export function PlanCard({ plan, users, annual, offer }: { plan: PlanView; users: number; annual: boolean; offer: string | null }) {
   const highlight = Boolean(plan.highlight)
   return (
     <section aria-labelledby={`plan-${plan.code}`} className={`relative rounded-2xl bg-white p-7 ${highlight ? 'border-2 border-[var(--brand)] shadow-xl shadow-blue-900/10 xl:-mt-3' : 'border border-[var(--border)]'}`}>
