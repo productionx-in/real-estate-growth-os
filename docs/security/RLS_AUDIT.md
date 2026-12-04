@@ -93,3 +93,15 @@ and `set_research_agreement` (Platform Owner), both audited. See `docs/product/R
 server-only: RLS on, no policies, nothing granted to `anon` or `authenticated`. It is read and written by
 `/api/leads/import/columns` after `authorizeOrgAccess(orgId, ['owner', 'admin', 'manager'])`, scoped by `org_id`.
 Covered by `tests/db-integration/p73-smart-import.test.mjs`. See `docs/product/SMART_IMPORT.md`.
+
+## Project & inventory importer (20260130)
+
+`project_import_extractions` (24-hour draft cache and the daily AI-read count), `project_import_batches` (one row per
+confirmed import) and `project_import_aliases` (learned column titles and abbreviations, per workspace; never unit,
+price or buyer data) are server-only: RLS on, no policies, nothing granted to `anon` or `authenticated`.
+`project_import_commit` and `project_import_undo` are `SECURITY DEFINER`, executable by `service_role` only, and
+re-check that the actor is an active owner, admin or manager of the workspace and that an existing project belongs to
+it. The `project-import-tmp` bucket is private (15 MB); the browser uploads with a one-time signed URL into
+`{org_id}/{uuid}`, and the server downloads and deletes the object before reading it. Routes authorise with
+`authorizeOrgAccess` / `authorizeProjectAccess` and `PROJECT_IMPORT_ROLES` first. Covered by
+`tests/db-integration/p74-project-import.test.mjs`. See `docs/product/PROJECT_IMPORT.md`.
