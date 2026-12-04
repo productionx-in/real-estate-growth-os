@@ -232,8 +232,10 @@ export async function POST(request: NextRequest) {
         budget_max: lead.budget_max ?? null,
         notes: lead.notes || null,
         status: lead.status,
-        ...(lead.created_at ? { created_at: lead.created_at } : {}),
-        ...(ownerId ? { assigned_to: ownerId } : {}),
+        // Every row carries the same keys: in a bulk insert a key missing from one row is sent as NULL, not the
+        // column default, so a sheet where only some rows have a date failed on created_at NOT NULL.
+        created_at: lead.created_at ?? importedAt,
+        assigned_to: ownerId,
         // imported_at keeps bulk imports quiet: no per-lead alerts or response clocks (migration 20260041).
         custom_fields: {
           imported_at: importedAt,
@@ -245,7 +247,7 @@ export async function POST(request: NextRequest) {
 
     const { data: inserted, error: insertError } = await service
       .from('leads')
-      .insert(insertPayload)
+      .insert(insertPayload, { defaultToNull: false })
       .select('id')
 
     if (insertError) {

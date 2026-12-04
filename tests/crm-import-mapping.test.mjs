@@ -1,5 +1,6 @@
 // tests/crm-import-mapping.test.mjs — CRM export → RE mapping (real lib/import/crm-mapping.ts via jiti).
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createJiti } from 'jiti'
@@ -30,5 +31,13 @@ test('created dates: Indian formats kept; future and absurd dates dropped', () =
 test('name normalisation for owner matching', () => {
   assert.equal(m.normaliseName('  Asha  K. '), 'asha k.')
   assert.equal(m.normaliseName('ASHA.K@Skyline.in'), 'asha.k@skyline.in')
+})
+test('import route: every row carries created_at and assigned_to, and missing keys use column defaults', () => {
+  const route = fs.readFileSync(path.join(root, 'app/api/leads/import/route.ts'), 'utf8')
+  // A sheet where only some rows have a date used to fail: in a bulk insert a key missing from one row is sent as NULL.
+  assert.match(route, /created_at: lead\.created_at \?\? importedAt,/)
+  assert.match(route, /assigned_to: ownerId,/)
+  assert.ok(!/\.\.\.\(lead\.created_at \?/.test(route), 'no conditional created_at key')
+  assert.match(route, /\.insert\(insertPayload, \{ defaultToNull: false \}\)/)
 })
 console.log(`\nALL ${passed} CRM IMPORT MAPPING TESTS PASSED`)
