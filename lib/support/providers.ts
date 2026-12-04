@@ -12,7 +12,9 @@ export type ProviderName = 'anthropic' | 'openai' | 'gemini'
 export interface ChatTurn { role: 'user' | 'assistant'; text: string }
 /** A reply shape other than Rio's chat answer (e.g. lib/import/rio-columns.ts), in both schema dialects. */
 export interface ReplyShape { name: string; json: Record<string, unknown>; gemini: Record<string, unknown>; instruction: string }
-export interface ProviderInput { system: string; systemTail: string; messages: ChatTurn[]; shape?: ReplyShape }
+/** A document or picture the model reads with the last user message (the project importer). */
+export interface Attachment { mime: 'application/pdf' | 'image/png' | 'image/jpeg'; base64: string; filename: string }
+export interface ProviderInput { system: string; systemTail: string; messages: ChatTurn[]; shape?: ReplyShape; attachment?: Attachment; maxOutputTokens?: number }
 export interface ProviderOutput { json: unknown; inputTokens: number | null; outputTokens: number | null; refused: boolean }
 export interface Provider { name: ProviderName; model: string; complete(input: ProviderInput): Promise<ProviderOutput> }
 
@@ -57,14 +59,23 @@ const JSON_INSTRUCTION = 'Reply with a single JSON object with the keys answer, 
 function anthropicProvider(model: string): Provider {
   return {
     name: 'anthropic', model,
-    async complete({ system, systemTail, messages, shape }) {
+    async complete({ system, systemTail, messages, shape, attachment, maxOutputTokens }) {
       const client = new Anthropic()
+      const last = messages.length - 1
       const response = await client.beta.messages.create({
-        model, max_tokens: 4000,
+        model, max_tokens: maxOutputTokens ?? 4000,
         betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
         output_config: { effort: 'low', format: { type: 'json_schema', schema: shape?.json ?? (REPLY_JSON_SCHEMA as unknown as Record<string, unknown>) } },
         system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }, { type: 'text', text: systemTail }],
-        messages: messages.map((m) => ({ role: m.role, content: m.text })),
+        messages: messages.map((m, i) => ({
+          role: m.role,
+          content: attachment && i === last ? [
+            attachment.mime === 'application/pdf'
+              ? { type: 'document' as const, source: { type: 'base64' as const, media_type: 'application/pdf' as const, data: attachment.base64 } }
+              : { type: 'image' as const, source: { type: 'base64' as const, media_type: attachment.mime, data: attachment.base64 } },
+            { type: 'text' as const, text: m.text },
+          ] : m.text,
+        })),
       })
       if (response.stop_reason === 'refusal') return { json: null, inputTokens: response.usage.input_tokens, outputTokens: response.usage.output_tokens, refused: true }
       const text = response.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('')
@@ -76,16 +87,27 @@ function anthropicProvider(model: string): Provider {
 function openaiProvider(model: string, key: string): Provider {
   return {
     name: 'openai', model,
-    async complete({ system, systemTail, messages, shape }) {
+    async complete({ system, systemTail, messages, shape, attachment, maxOutputTokens }) {
+      const last = messages.length - 1
+      const dataUrl = attachment ? `data:${attachment.mime};base64,${attachment.base64}` : ''
       const res = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
         body: JSON.stringify({
           model,
-          messages: [{ role: 'system', content: `${system}\n\n${systemTail}\n\n${shape?.instruction ?? JSON_INSTRUCTION}` }, ...messages.map((m) => ({ role: m.role, content: m.text }))],
+          messages: [{ role: 'system', content: `${system}\n\n${systemTail}\n\n${shape?.instruction ?? JSON_INSTRUCTION}` }, ...messages.map((m, i) => ({
+            role: m.role,
+            content: attachment && i === last ? [
+              attachment.mime === 'application/pdf'
+                ? { type: 'file', file: { filename: attachment.filename, file_data: dataUrl } }
+                : { type: 'image_url', image_url: { url: dataUrl, detail: 'high' } },
+              { type: 'text', text: m.text },
+            ] : m.text,
+          }))],
+          ...(maxOutputTokens ? { max_completion_tokens: maxOutputTokens } : {}),
           response_format: { type: 'json_schema', json_schema: { name: shape?.name ?? 'rio_reply', strict: true, schema: shape?.json ?? REPLY_JSON_SCHEMA } },
         }),
-        signal: AbortSignal.timeout(45_000),
+        signal: AbortSignal.timeout(attachment ? 90_000 : 45_000),
       })
       if (!res.ok) throw new Error(`openai ${res.status}: ${(await res.text()).slice(0, 300)}`)
       const data = await res.json() as { choices?: { message?: { content?: string | null; refusal?: string | null } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } }
@@ -100,16 +122,20 @@ function openaiProvider(model: string, key: string): Provider {
 function geminiProvider(model: string, key: string): Provider {
   return {
     name: 'gemini', model,
-    async complete({ system, systemTail, messages, shape }) {
+    async complete({ system, systemTail, messages, shape, attachment, maxOutputTokens }) {
+      const last = messages.length - 1
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: `${system}\n\n${systemTail}\n\n${shape?.instruction ?? JSON_INSTRUCTION}` }] },
-          contents: messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.text }] })),
-          generationConfig: { responseMimeType: 'application/json', responseSchema: shape?.gemini ?? GEMINI_SCHEMA },
+          contents: messages.map((m, i) => ({
+            role: m.role === 'assistant' ? 'model' : 'user',
+            parts: attachment && i === last ? [{ inline_data: { mime_type: attachment.mime, data: attachment.base64 } }, { text: m.text }] : [{ text: m.text }],
+          })),
+          generationConfig: { responseMimeType: 'application/json', responseSchema: shape?.gemini ?? GEMINI_SCHEMA, ...(maxOutputTokens ? { maxOutputTokens } : {}) },
         }),
-        signal: AbortSignal.timeout(45_000),
+        signal: AbortSignal.timeout(attachment ? 90_000 : 45_000),
       })
       if (!res.ok) throw new Error(`gemini ${res.status}: ${(await res.text()).slice(0, 300)}`)
       const data = await res.json() as { candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[]; usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number } }

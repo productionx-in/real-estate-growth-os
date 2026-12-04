@@ -147,6 +147,13 @@ const KB: Entry[] = [
   { id: 'w-inventory', contexts: ['workspace'], keys: ['project', 'projects', 'inventory', 'unit', 'units', 'tower', 'availability', 'block'],
     text: 'Projects holds your towers and units; Inventory shows live availability and holds.',
     links: [{ label: 'Projects', href: '/{org}/projects' }, { label: 'Inventory', href: '/{org}/inventory' }] },
+  { id: 'w-project-import', contexts: ['workspace'], roles: MGMT,
+    keys: ['brochure', 'rate card', 'price list', 'price sheet', 'layout pdf', 'layout image', 'import project', 'import inventory', 'import units', 'upload brochure', 'upload pdf', 'pdf', 'screenshot', 'hmda', 'dtcp', 'rera number', 'bulk import', 'add units from excel'],
+    text: 'Import inventory (Projects → Import inventory) adds a project and its units from a file. Files can’t be sent in this chat.\n'
+      + '1. A CSV or Excel price list is read straight away (no AI): review it, fix anything amber or red, choose a new or an existing project, and confirm. It is saved in one step and can be undone for 7 days, until a unit is held, booked or linked to a lead.\n'
+      + '2. A PDF brochure or rate card (up to 10 pages) or a layout / price-sheet picture is sent to Production X as a setup request. We prepare the draft and it appears on the same page as “Ready for your review” — check it, ask for changes if needed, then confirm. Nothing is added until you do.\n'
+      + 'For an interactive plot map, open the project and choose Map. Owners, admins and managers only; plan limits apply.',
+    links: [{ label: 'Import inventory', href: '/{org}/projects/import' }, { label: 'Projects', href: '/{org}/projects' }] },
   { id: 'w-partners', contexts: ['workspace'], keys: ['partner', 'partners', 'channel partner', 'broker', 'agent', 'commission'],
     text: 'The Partner network is where you work with channel partners: registrations, who brought which buyer, deals and commissions.',
     links: [{ label: 'Partner network', href: '/{org}/partners' }] },

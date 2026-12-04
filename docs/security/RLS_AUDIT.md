@@ -93,3 +93,25 @@ and `set_research_agreement` (Platform Owner), both audited. See `docs/product/R
 server-only: RLS on, no policies, nothing granted to `anon` or `authenticated`. It is read and written by
 `/api/leads/import/columns` after `authorizeOrgAccess(orgId, ['owner', 'admin', 'manager'])`, scoped by `org_id`.
 Covered by `tests/db-integration/p73-smart-import.test.mjs`. See `docs/product/SMART_IMPORT.md`.
+
+## Project & inventory importer (20260130)
+
+`project_import_extractions` (24-hour draft cache and the daily AI-read count), `project_import_batches` (one row per
+confirmed import), `project_import_aliases` (learned column titles and abbreviations, per workspace; never unit,
+price or buyer data) and `project_import_requests` (setup requests: a PDF or picture the workspace sent to Production X)
+are server-only: RLS on, no policies, nothing granted to `anon` or `authenticated`.
+`project_import_commit` and `project_import_undo` are `SECURITY DEFINER`, executable by `service_role` only, and
+re-check that the actor is an active owner, admin or manager of the workspace and that an existing project belongs to
+it. Without a request the commit accepts sheets only; a PDF or picture needs a request of the same workspace that is
+`ready_for_client` and, if it named a project, the same project. A trigger keeps requests to their workspace's
+projects, at most 3 open new-project requests, one open request per project, and never edits the file, workspace or a
+closed request. Both buckets are private (15 MB): `project-import-tmp` (browser uploads with a one-time signed URL into
+`{org_id}/{uuid}`; the server downloads and deletes it at once) and `project-import-requests` (the file of an open
+request, deleted when it closes). Workspace routes authorise with `authorizeOrgAccess` / `authorizeProjectAccess` and
+`PROJECT_IMPORT_ROLES` first.
+
+**Scoped staff access (customer-initiated).** Production X staff (super_admin, platform_admin, support_agent; MFA)
+read a request's file and draft, and run the reader, only because the workspace sent that request, only while it is
+open, and only that request — no other workspace data. Every action is in `platform_audit` and the workspace's
+`org_audit_logs` (`actor_kind = 'platform'`). Staff cannot import: only a workspace owner, admin or manager confirms.
+Covered by `tests/db-integration/p74-project-import.test.mjs`. See `docs/product/PROJECT_IMPORT.md`.

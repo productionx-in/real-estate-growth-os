@@ -10,7 +10,7 @@ import {
   Microscope,
   Bot, Building2, ChevronDown, CreditCard, LayoutDashboard, LifeBuoy, LogOut, Menu, PlusCircle, ScrollText, ShieldCheck, TrendingUp, UserCog, Users, Mail, Plug, Puzzle, MapPinned, X,
   type LucideIcon,
-  Globe, PlayCircle, UserRound, Tags, FileText,
+  Globe, PlayCircle, UserRound, Tags, FileText, FileUp,
 } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
 import { ConsoleSearch } from '@/components/platform/ConsoleSearch'
@@ -20,13 +20,13 @@ import { AppearanceMenu } from '@/components/theme/AppearanceMenu'
 import { UserAvatar } from '@/components/ui/user-avatar'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 
-export type ConsoleIcon = 'dashboard' | 'organisations' | 'provision' | 'sales' | 'support' | 'payments' | 'audit' | 'staff' | 'people' | 'email' | 'integrations' | 'addons' | 'assistant' | 'maps' | 'website' | 'demo' | 'pricing' | 'content' | 'research'
+export type ConsoleIcon = 'dashboard' | 'organisations' | 'provision' | 'sales' | 'support' | 'payments' | 'audit' | 'staff' | 'people' | 'email' | 'integrations' | 'addons' | 'assistant' | 'maps' | 'website' | 'demo' | 'pricing' | 'content' | 'research' | 'imports'
 export interface ConsoleNavItem { href: string; label: string; icon: ConsoleIcon; badge?: number; badgeTone?: 'alert' | 'info' }
 export interface ConsoleNavGroup { label: string; items: ConsoleNavItem[] }
 
 const ICONS: Record<ConsoleIcon, LucideIcon> = {
   dashboard: LayoutDashboard, organisations: Building2, provision: PlusCircle, sales: TrendingUp,
-  support: LifeBuoy, payments: CreditCard, audit: ScrollText, staff: UserCog, people: Users, email: Mail, integrations: Plug, addons: Puzzle, assistant: Bot, maps: MapPinned, website: Globe, demo: PlayCircle, pricing: Tags, content: FileText, research: Microscope,
+  support: LifeBuoy, payments: CreditCard, audit: ScrollText, staff: UserCog, people: Users, email: Mail, integrations: Plug, addons: Puzzle, assistant: Bot, maps: MapPinned, website: Globe, demo: PlayCircle, pricing: Tags, content: FileText, research: Microscope, imports: FileUp,
 }
 
 function isActive(pathname: string, href: string) {

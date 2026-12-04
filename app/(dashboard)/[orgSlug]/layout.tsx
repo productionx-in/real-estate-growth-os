@@ -106,7 +106,7 @@ export default async function OrgLayout({ children, params }: OrgLayoutProps) {
       <Toaster />
       <LiveAlerts orgId={workspace.org.id} orgSlug={workspace.org.slug} settings={alerts} />
       <BottomNav orgSlug={workspace.org.slug} role={workspace.role} orgType={workspace.org.type} disabledModules={navDisabled} />
-      <SupportBubble context="workspace" orgSlug={workspace.org.slug} orgName={workspace.org.name} />
+      <SupportBubble context="workspace" orgSlug={workspace.org.slug} orgName={workspace.org.name} role={workspace.role} />
       <CommandPalette orgId={workspace.org.id} orgSlug={workspace.org.slug} role={workspace.role} orgType={workspace.org.type} disabledModules={navDisabled} />
       </div>
     </div>

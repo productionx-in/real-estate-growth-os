@@ -13,9 +13,11 @@ import { handoffOptions, type HandoffKind, type HandoffOption } from '@/lib/supp
 import { answer, answerChip, suggestions, type GuideContext, type GuideLink } from '@/lib/support/guide'
 import { cn } from '@/lib/utils/cn'
 import { readRioOpacity, RIO_OPACITY_EVENT } from '@/lib/support/rio-prefs'
+import type { MemberRole } from '@/types/database'
 
 /** contacts: the website's expert WhatsApp and walkthrough link set in Console → Website content (override the env). */
-type Props = { context: GuideContext; orgSlug?: string; orgName?: string; contacts?: { expert?: string; walkthrough?: string } }
+/** role: the member's workspace role, so Rio says who can do something the person can't (no files are taken here). */
+type Props = { context: GuideContext; orgSlug?: string; orgName?: string; role?: MemberRole; contacts?: { expert?: string; walkthrough?: string } }
 type Msg = { from: 'rio' | 'me'; text: string; links?: GuideLink[]; handoff?: boolean; handoffKind?: HandoffKind; id?: string; rating?: 1 | -1 }
 const kindOf = (k: string | undefined): HandoffKind => (k === 'real_estate_expert' || k === 'expert' ? 'expert' : 'product')
 const OPTION_ICON: Record<HandoffOption['id'], LucideIcon> = { support_case: LifeBuoy, specialist_whatsapp: MessageCircle, specialist_call: Phone, expert_whatsapp: MessageCircle, walkthrough: CalendarCheck, email: Mail }
@@ -27,7 +29,7 @@ const HELLO: Record<GuideContext, string> = {
   workspace: 'Hi, I’m Rio, your RE by PX assistant 👋 Tell me what you’re trying to do — I’ll show you where it is and walk you through it.',
 }
 
-export function SupportBubble({ context, orgSlug, orgName, contacts }: Props) {
+export function SupportBubble({ context, orgSlug, orgName, role, contacts }: Props) {
   const pathname = usePathname() ?? '/'
   const storeKey = `repx-rio-chat:${context}:${orgSlug ?? ''}`
   // One random id per browser session and context: groups the turns of a conversation for research. No identity.
@@ -91,7 +93,7 @@ export function SupportBubble({ context, orgSlug, orgName, contacts }: Props) {
     setMsgs(history)
     setTyping(true)
     const local = () => {
-      const a = (viaChip ? answerChip(q, context, orgSlug) : null) ?? answer(q, context, orgSlug)
+      const a = (viaChip ? answerChip(q, context, orgSlug) : null) ?? answer(q, context, orgSlug, role)
       return a
         ? { from: 'rio' as const, text: a.text, links: a.links, handoff: a.handoff !== null, handoffKind: a.handoff ?? undefined }
         : { from: 'rio' as const, text: context === 'workspace' ? 'Let me get the right person from our team on this — the quickest way is below.' : 'That one’s best answered by our team — they can walk you through it on a quick call:', handoff: true, handoffKind: 'product' as const }
