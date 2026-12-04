@@ -6,7 +6,8 @@ import { ArrowLeft } from 'lucide-react'
 import { getVerifiedWorkspace } from '@/lib/dal/workspace'
 import { createServiceClient } from '@/lib/supabase/server'
 import { PageShell } from '@/components/layout/PageShell'
-import { CsvImportDropzone } from '@/components/leads/CsvImportDropzone'
+import { SmartLeadImport } from '@/components/leads/SmartLeadImport'
+import { aiConfigured } from '@/lib/support/ai'
 
 export const metadata: Metadata = { title: 'Import Leads' }
 
@@ -33,23 +34,19 @@ export default async function ImportLeadsPage({ params }: PageProps) {
   return (
     <PageShell
       title="Import Leads"
-      description="Upload a CSV spreadsheet to bulk import leads into your CRM"
+      description="Bring leads in from any spreadsheet or CRM export — columns are matched and values cleaned for you"
     >
       <div className="mb-5">
         <Link
           href={`/${orgSlug}/leads`}
-          className="inline-flex items-center gap-1.5 text-[13px] text-[var(--foreground-muted)] hover:text-[var(--foreground)] transition-colors"
+          className="inline-flex items-center gap-1.5 text-[13px] text-muted transition-colors hover:text-foreground"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           Back to leads
         </Link>
       </div>
 
-      <CsvImportDropzone
-        orgSlug={orgSlug}
-        orgId={workspace.org.id}
-        projects={projects ?? []}
-      />
+      <SmartLeadImport orgSlug={orgSlug} orgId={workspace.org.id} projects={projects ?? []} rioAvailable={aiConfigured()} />
     </PageShell>
   )
 }

@@ -1,48 +1,20 @@
 // app/api/leads/import/route.ts
-// Handles batch CSV lead imports (up to 500 leads) with tenant isolation and validation.
+// Handles batch lead imports (up to 500 leads per request) with tenant isolation and validation. The rows come from
+// the smart import screen (lib/import/smart.ts) and are validated again here with the same schema (lib/import/lead-row.ts).
 import { assignableRolesFor } from '@/lib/dal/sales-structure'
 import { NextResponse, type NextRequest } from 'next/server'
 import { authenticateCaller } from '@/lib/auth/tenant'
 import { createServiceClient } from '@/lib/supabase/server'
 import { z } from 'zod'
 import { normaliseName } from '@/lib/import/crm-mapping'
+import { ImportLeadSchema } from '@/lib/import/lead-row'
 import { auditMember } from '@/lib/dal/org-audit'
-import { ASSIGNABLE_ROLES } from '@/lib/auth/permissions'
 
 const ImportPayloadSchema = z.object({
   orgId: z.string().uuid().optional(),
   projectId: z.string().uuid().optional().nullable(),
   leads: z
-    .array(
-      z.object({
-        name: z.string().min(1, 'Name is required').max(100),
-        phone: z.string().min(6, 'Valid phone number required').max(20),
-        email: z.string().email().optional().nullable().or(z.literal('')),
-        source: z
-          .enum([
-            'website',
-            'meta_ads',
-            'google_ads',
-            '99acres',
-            'housing',
-            'magicbricks',
-            'whatsapp',
-            'referral',
-            'walk_in',
-            'csv_import',
-            'other',
-          ])
-          .default('csv_import'),
-        priority: z.enum(['low', 'medium', 'high']).default('medium'),
-        budget_min: z.coerce.number().min(0).optional().nullable(),
-        budget_max: z.coerce.number().min(0).optional().nullable(),
-        notes: z.string().max(2000).optional().nullable(),
-        created_at: z.string().datetime().optional().nullable(),
-        status: z.enum(['new', 'contacted', 'qualified', 'site_visit_scheduled', 'site_visited', 'negotiation', 'booked', 'lost', 'junk']).default('new'),
-        owner: z.string().max(200).optional().nullable(),
-        project_name: z.string().max(200).optional().nullable(),
-      })
-    )
+    .array(ImportLeadSchema)
     .min(1, 'At least one lead is required')
     .max(500, 'Batch limit is 500 leads per import'),
 })
@@ -232,6 +204,9 @@ export async function POST(request: NextRequest) {
         budget_max: lead.budget_max ?? null,
         notes: lead.notes || null,
         status: lead.status,
+        campaign_name: lead.campaign_name ?? null,
+        req_configurations: lead.req_configurations ?? [],
+        req_locations: lead.req_locations ?? [],
         // Every row carries the same keys: in a bulk insert a key missing from one row is sent as NULL, not the
         // column default, so a sheet where only some rows have a date failed on created_at NOT NULL.
         created_at: lead.created_at ?? importedAt,

@@ -86,3 +86,10 @@ New tables `platform_staff_capabilities` and `research_salt` and the views `rese
 `organisations.research_*` columns are guarded by a trigger, because workspace admins may update their own
 `organisations` row: only the service role can change them, through `set_research_owner_consent` (workspace owner)
 and `set_research_agreement` (Platform Owner), both audited. See `docs/product/RESEARCH_CONSOLE.md`.
+
+## Smart lead import (20260129)
+
+`lead_import_columns` (column title → lead field, per workspace; titles and field names only, no lead data) is
+server-only: RLS on, no policies, nothing granted to `anon` or `authenticated`. It is read and written by
+`/api/leads/import/columns` after `authorizeOrgAccess(orgId, ['owner', 'admin', 'manager'])`, scoped by `org_id`.
+Covered by `tests/db-integration/p73-smart-import.test.mjs`. See `docs/product/SMART_IMPORT.md`.
