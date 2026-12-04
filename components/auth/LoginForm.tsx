@@ -7,6 +7,7 @@ import { Input } from '@/components/ui'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Shield, KeyRound, CheckCircle2, ArrowLeft, Loader2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
+import { signInErrorMessage } from '@/lib/auth/sign-in-message'
 import { safeRedirectPath } from '@/lib/auth/safe-redirect'
 import { appUrl } from '@/lib/site/urls'
 import { PasswordInput } from '@/components/auth/PasswordInput'
@@ -27,17 +28,16 @@ export function LoginForm({ defaultRedirect, staff = false }: { defaultRedirect?
   const [isForgotMode, setIsForgotMode] = useState(searchParams.get('mode') === 'forgot')
   const [resetSuccess, setResetSuccess] = useState(false)
 
-  const supabase = createClient()
-
   async function handleSignIn(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
     setLoading(true)
 
-    const { error: signInErr } = await supabase.auth.signInWithPassword({ email, password })
+    let signInErr: { message: string } | null
+    try { ({ error: signInErr } = await createClient().auth.signInWithPassword({ email, password })) } catch (err) { signInErr = { message: (err as Error).message } }
 
     if (signInErr) {
-      setError(/banned/i.test(signInErr.message) ? 'This login is switched off. If it is the demo, ask RE to turn demo access on.' : signInErr.message)
+      setError(signInErrorMessage(signInErr.message))
       setLoading(false)
       return
     }
@@ -63,19 +63,19 @@ export function LoginForm({ defaultRedirect, staff = false }: { defaultRedirect?
     setLoading(true)
 
     try {
-      const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      const { error: resetErr } = await createClient().auth.resetPasswordForEmail(email.trim(), {
         // The address must be on Supabase's Redirect URLs allowlist (docs/operations/ENVIRONMENT.md). If the e-mail
         // template uses {{ .TokenHash }} instead, the link goes to /auth/confirm and works on any device.
         redirectTo: `${appUrl() ?? window.location.origin}/auth/callback?next=/reset-password`,
       })
 
       if (resetErr) {
-        setError(resetErr.message)
+        setError(signInErrorMessage(resetErr.message))
       } else {
         setResetSuccess(true)
       }
-    } catch {
-      setError('Failed to send password reset request. Please try again.')
+    } catch (err) {
+      setError(signInErrorMessage(err))
     } finally {
       setLoading(false)
     }
