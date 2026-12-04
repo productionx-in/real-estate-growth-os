@@ -2,7 +2,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ArrowLeft, Building2, MapPin, Pencil, MapPinned, Sparkles } from 'lucide-react'
+import { ArrowLeft, Building2, MapPin, Pencil, MapPinned, Upload } from 'lucide-react'
 import { createServiceClient } from '@/lib/supabase/server'
 import { PageShell } from '@/components/layout/PageShell'
 import { ProjectDetailTabs } from '@/components/projects/ProjectDetailTabs'
@@ -122,8 +122,8 @@ export default async function ProjectDetailPage({ params }: PageProps) {
             href={`/${orgSlug}/projects/import?project=${projectId}`}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[13px] font-medium bg-[var(--surface)] text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--surface-muted)] transition-colors shadow-sm"
           >
-            <Sparkles className="w-3.5 h-3.5 text-[var(--brand)]" />
-            Import with Rio <span className="hidden sm:inline">(PDF / Image / Sheet)</span>
+            <Upload className="w-3.5 h-3.5 text-[var(--brand)]" />
+            Import inventory
           </Link>
         ) : null}
         {isManager ? (

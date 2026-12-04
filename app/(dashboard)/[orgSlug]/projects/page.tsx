@@ -1,7 +1,7 @@
 // app/(dashboard)/[orgSlug]/projects/page.tsx
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { Plus, FolderOpen, Building2, MapPin, Sparkles } from 'lucide-react'
+import { Plus, FolderOpen, Building2, MapPin, Upload } from 'lucide-react'
 import { createServiceClient } from '@/lib/supabase/server'
 import { allRows } from '@/lib/supabase/all-rows'
 import { Button, Input } from '@/components/ui'
@@ -69,8 +69,8 @@ export default async function ProjectsPage({ params, searchParams }: PageProps) 
       href={`/${orgSlug}/projects/import`}
       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[13px] font-medium bg-[var(--surface)] text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--surface-muted)] transition-colors shadow-sm"
     >
-      <Sparkles className="w-3.5 h-3.5 text-[var(--brand)]" />
-      Import with Rio <span className="hidden sm:inline">(PDF / Image / Sheet)</span>
+      <Upload className="w-3.5 h-3.5 text-[var(--brand)]" />
+      Import inventory
     </Link>
     <Link
       href={`/${orgSlug}/projects/new`}

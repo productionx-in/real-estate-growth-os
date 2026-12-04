@@ -40,7 +40,7 @@ export function classifyImportFile(bytes: Uint8Array, name: string): { ok: true;
 
 /** The friendly page-limit message (shown instead of a generic upload error). */
 export function tooManyPagesMessage(pages: number) {
-  return `This PDF has ${pages} pages. Rio reads up to ${IMPORT_LIMITS.pdfPages} pages at a time — upload just the price-sheet and layout pages (most PDF viewers can “Print → Save as PDF” a page range).`
+  return `This PDF has ${pages} pages. We read up to ${IMPORT_LIMITS.pdfPages} pages per request — upload just the price-sheet and layout pages (most PDF viewers can “Print → Save as PDF” a page range).`
 }
 
 function looksLikeText(b: Uint8Array) {

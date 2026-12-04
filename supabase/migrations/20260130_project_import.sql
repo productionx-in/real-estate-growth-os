@@ -1,4 +1,4 @@
--- 20260130_project_import.sql — Rio Project & Inventory Importer (docs/product/PROJECT_IMPORT.md). Additive only.
+-- 20260130_project_import.sql — Import inventory: project & inventory importer (docs/product/PROJECT_IMPORT.md). Additive only.
 --
 --   • project_import_extractions — a 24-hour cache of drafts read from an uploaded file, keyed by the file's SHA-256,
 --     and the count behind the 20-AI-reads-per-workspace-per-day limit. Holds the extracted draft (project facts and
@@ -8,20 +8,28 @@
 --   • project_import_aliases — per workspace, learned column titles and abbreviations ("E/F" → facing East,
 --     "HMDA LP No." → approval number) saved from confirmed imports so the local parser reads the next file better.
 --     Titles and short values only; never unit, price or buyer data. Never shared between workspaces.
+--   • project_import_requests — setup requests: a PDF brochure / rate card or a layout / price-sheet picture the
+--     workspace sends to Production X (no AI runs when it is sent). Staff run the reader from Console → Import
+--     requests, send the draft back, and the workspace reviews and confirms it. CSV / Excel stay self-serve (no AI).
+--     Staff see only the sent file and its draft, only while the request is open; the file is deleted when it closes.
 --   • project_import_commit(...) — creates the project (optional) and all units in one transaction, writes the batch
---     and the workspace audit entry. Any invalid row, duplicate unit code or plan limit cancels everything.
+--     and the workspace audit entry. Any invalid row, duplicate unit code or plan limit cancels everything. Sheets
+--     commit directly; a PDF / picture only through a request that is ready for the workspace (closed in the same
+--     transaction).
 --   • project_import_undo(...) — within 7 days, removes the batch's units (and the project if the import created it),
 --     refused once any unit's status has changed since the import (held, booked, sold…) or it is linked to anything else (a lead, booking, visit, map shape…).
 --
 --   • storage bucket project-import-tmp — private hand-over area so files up to 15 MB can reach the server (request
 --     bodies are capped at 4.5 MB on the host). The browser puts the file there with a one-time signed URL; the server
 --     downloads it and deletes it straight away, before reading it. Left-overs older than an hour are swept.
+--   • storage bucket project-import-requests — private; the file of an open setup request, deleted when it closes.
 --
--- All three tables and both functions are server-only (service role): the API routes check the caller is an owner,
+-- All four tables and both functions are server-only (service role): the API routes check the caller is an owner,
 -- admin or manager of the workspace first, and the functions check it again.
 
 INSERT INTO storage.buckets (id, name, public, file_size_limit)
-VALUES ('project-import-tmp', 'project-import-tmp', false, 15728640)
+VALUES ('project-import-tmp', 'project-import-tmp', false, 15728640),
+       ('project-import-requests', 'project-import-requests', false, 15728640)
 ON CONFLICT (id) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS public.project_import_extractions (
@@ -72,11 +80,79 @@ CREATE TABLE IF NOT EXISTS public.project_import_aliases (
 );
 CREATE INDEX IF NOT EXISTS idx_project_import_aliases_updated_by ON public.project_import_aliases (updated_by);
 
+-- Setup requests: a PDF or picture the workspace sends to Production X. Nothing is read by AI when it is sent; staff
+-- run the reader from the console, send the draft back, and the workspace reviews and confirms it (commit, below).
+CREATE TABLE IF NOT EXISTS public.project_import_requests (
+  id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  org_id         UUID NOT NULL REFERENCES public.organisations(id) ON DELETE CASCADE,
+  project_id     UUID REFERENCES public.projects(id) ON DELETE CASCADE,          -- NULL: a new project
+  file_kind      TEXT NOT NULL CHECK (file_kind IN ('pdf', 'png', 'jpeg')),
+  file_name      TEXT NOT NULL CHECK (char_length(file_name) BETWEEN 1 AND 255),
+  file_bytes     INTEGER NOT NULL CHECK (file_bytes > 0 AND file_bytes <= 15728640),
+  file_sha256    TEXT NOT NULL CHECK (file_sha256 ~ '^[0-9a-f]{64}$'),
+  storage_path   TEXT CHECK (storage_path IS NULL OR char_length(storage_path) <= 200), -- NULL once the file is deleted
+  note           TEXT CHECK (note IS NULL OR char_length(note) <= 1000),
+  status         TEXT NOT NULL DEFAULT 'pending_review'
+                 CHECK (status IN ('pending_review', 'processing', 'ready_for_client', 'imported', 'rejected', 'cancelled')),
+  draft          JSONB,
+  draft_source   TEXT CHECK (draft_source IS NULL OR draft_source IN ('ai', 'local')),
+  provider       TEXT CHECK (provider IS NULL OR char_length(provider) <= 40),
+  staff_message  TEXT CHECK (staff_message IS NULL OR char_length(staff_message) <= 1000),
+  submitted_by   UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  handled_by     UUID REFERENCES auth.users(id) ON DELETE SET NULL,            -- the staff member, not a member
+  batch_id       UUID REFERENCES public.project_import_batches(id) ON DELETE SET NULL,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  sent_at        TIMESTAMPTZ,
+  closed_at      TIMESTAMPTZ,
+  CHECK (status <> 'ready_for_client' OR (draft IS NOT NULL AND draft_source IS NOT NULL))
+);
+-- One open request per existing project.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_project_import_requests_open_project ON public.project_import_requests (project_id)
+  WHERE project_id IS NOT NULL AND status IN ('pending_review', 'processing', 'ready_for_client');
+CREATE INDEX IF NOT EXISTS idx_project_import_requests_org ON public.project_import_requests (org_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_project_import_requests_queue ON public.project_import_requests (status, created_at);
+CREATE INDEX IF NOT EXISTS idx_project_import_requests_submitted_by ON public.project_import_requests (submitted_by);
+CREATE INDEX IF NOT EXISTS idx_project_import_requests_handled_by ON public.project_import_requests (handled_by);
+CREATE INDEX IF NOT EXISTS idx_project_import_requests_batch ON public.project_import_requests (batch_id);
+
+-- The project must be the workspace's own; at most 3 open new-project requests per workspace; the file and the
+-- workspace never change after the request is sent.
+CREATE OR REPLACE FUNCTION public.guard_project_import_request()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NEW.project_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.projects WHERE id = NEW.project_id AND org_id = NEW.org_id) THEN
+    RAISE EXCEPTION 'project import: that project is not in this workspace' USING ERRCODE = 'foreign_key_violation';
+  END IF;
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.status <> 'pending_review' THEN RAISE EXCEPTION 'project import: a new request starts as pending review' USING ERRCODE = 'check_violation'; END IF;
+    IF NEW.project_id IS NULL AND (SELECT count(*) FROM public.project_import_requests r WHERE r.org_id = NEW.org_id AND r.project_id IS NULL
+          AND r.status IN ('pending_review', 'processing', 'ready_for_client')) >= 3 THEN
+      RAISE EXCEPTION 'project import: you already have 3 new-project requests in progress — wait for one to finish' USING ERRCODE = 'check_violation';
+    END IF;
+  ELSE
+    IF NEW.org_id <> OLD.org_id OR NEW.project_id IS DISTINCT FROM OLD.project_id OR NEW.file_kind <> OLD.file_kind
+       OR NEW.file_sha256 <> OLD.file_sha256 OR NEW.submitted_by IS DISTINCT FROM OLD.submitted_by OR NEW.created_at <> OLD.created_at THEN
+      RAISE EXCEPTION 'project import: a sent request is not edited' USING ERRCODE = 'check_violation';
+    END IF;
+    IF OLD.status IN ('imported', 'rejected', 'cancelled') AND NEW.status <> OLD.status THEN
+      RAISE EXCEPTION 'project import: this request is closed' USING ERRCODE = 'check_violation';
+    END IF;
+    NEW.updated_at := now();
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS trg_guard_project_import_request ON public.project_import_requests;
+CREATE TRIGGER trg_guard_project_import_request BEFORE INSERT OR UPDATE ON public.project_import_requests
+  FOR EACH ROW EXECUTE FUNCTION public.guard_project_import_request();
+
 ALTER TABLE public.project_import_extractions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.project_import_batches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.project_import_aliases ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON TABLE public.project_import_extractions, public.project_import_batches, public.project_import_aliases FROM PUBLIC, anon, authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.project_import_extractions, public.project_import_batches, public.project_import_aliases TO service_role;
+ALTER TABLE public.project_import_requests ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.project_import_extractions, public.project_import_batches, public.project_import_aliases, public.project_import_requests FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.project_import_extractions, public.project_import_batches, public.project_import_aliases, public.project_import_requests TO service_role;
+REVOKE ALL ON FUNCTION public.guard_project_import_request() FROM PUBLIC, anon, authenticated;
 
 -- The caller must be an active owner, admin or manager of the workspace (checked again here, after the route).
 CREATE OR REPLACE FUNCTION public.project_import_assert_role(p_org UUID, p_actor UUID)
@@ -107,8 +183,25 @@ DECLARE
   v_slug     TEXT;
   v_dupe     TEXT;
   v_label    TEXT;
+  v_request  public.project_import_requests%ROWTYPE;
+  v_kind     TEXT := p_payload ->> 'file_kind';
+  v_source   TEXT := p_payload ->> 'source';
 BEGIN
   PERFORM public.project_import_assert_role(p_org, p_actor);
+  -- A draft Production X prepared from a setup request: only while it waits for the workspace, only for its project.
+  IF nullif(p_payload ->> 'request_id', '') IS NOT NULL THEN
+    SELECT * INTO v_request FROM public.project_import_requests WHERE id = (p_payload ->> 'request_id')::uuid AND org_id = p_org FOR UPDATE;
+    IF NOT FOUND OR v_request.status <> 'ready_for_client' THEN
+      RAISE EXCEPTION 'project import: this setup request is not ready to import' USING ERRCODE = 'check_violation';
+    END IF;
+    IF v_request.project_id IS NOT NULL AND (v_mode <> 'existing' OR (p_payload ->> 'project_id')::uuid IS DISTINCT FROM v_request.project_id) THEN
+      RAISE EXCEPTION 'project import: this setup request is for another project' USING ERRCODE = 'check_violation';
+    END IF;
+    v_kind := v_request.file_kind; v_source := v_request.draft_source;
+  ELSIF v_source IS DISTINCT FROM 'sheet' OR v_kind NOT IN ('csv', 'xlsx') THEN
+    -- PDFs and pictures come only through a setup request.
+    RAISE EXCEPTION 'project import: PDFs and pictures are imported through a setup request' USING ERRCODE = 'check_violation';
+  END IF;
   IF v_count = 0 THEN RAISE EXCEPTION 'project import: there are no units to import' USING ERRCODE = 'check_violation'; END IF;
   IF v_count > 5000 THEN RAISE EXCEPTION 'project import: at most 5,000 units per import' USING ERRCODE = 'check_violation'; END IF;
 
@@ -164,15 +257,19 @@ BEGIN
     FROM jsonb_array_elements(v_units) u;
 
   INSERT INTO public.project_import_batches (id, org_id, project_id, created_project, actor_profile_id, file_kind, file_sha256, source, unit_count, unit_statuses)
-  VALUES (v_batch, p_org, v_project, v_created, p_actor, p_payload ->> 'file_kind', nullif(p_payload ->> 'file_sha256', ''), p_payload ->> 'source', v_count,
+  VALUES (v_batch, p_org, v_project, v_created, p_actor, v_kind, COALESCE(v_request.file_sha256, nullif(p_payload ->> 'file_sha256', '')), v_source, v_count,
           (SELECT COALESCE(jsonb_object_agg(i.id::text, i.status::text), '{}'::jsonb) FROM public.inventory_items i
             WHERE i.org_id = p_org AND i.import_reference_id = v_batch::text));
 
   SELECT nullif(p.full_name, '') INTO v_label FROM public.profiles p WHERE p.id = p_actor;
   INSERT INTO public.org_audit_logs (org_id, actor_kind, actor_profile_id, actor_label, action, target_type, target_id, metadata)
   VALUES (p_org, 'member', p_actor, v_label, 'project.imported', 'project', v_project::text,
-          jsonb_build_object('batch_id', v_batch, 'file_kind', p_payload ->> 'file_kind', 'source', p_payload ->> 'source',
-                             'unit_count', v_count, 'created_project', v_created));
+          jsonb_build_object('batch_id', v_batch, 'file_kind', v_kind, 'source', v_source,
+                             'unit_count', v_count, 'created_project', v_created, 'request_id', v_request.id));
+
+  IF v_request.id IS NOT NULL THEN
+    UPDATE public.project_import_requests SET status = 'imported', batch_id = v_batch, closed_at = now() WHERE id = v_request.id;
+  END IF;
 
   RETURN jsonb_build_object('batch_id', v_batch, 'project_id', v_project, 'created_project', v_created, 'unit_count', v_count);
 END;
@@ -249,4 +346,5 @@ GRANT EXECUTE ON FUNCTION public.project_import_undo(UUID, UUID, UUID) TO servic
 
 COMMENT ON TABLE public.project_import_extractions IS 'Project importer: 24-hour cache of extracted drafts by file hash + daily AI-read count. Server only.';
 COMMENT ON TABLE public.project_import_batches IS 'Project importer: one row per confirmed import; units carry the id in inventory_items.import_reference_id. Server only.';
+COMMENT ON TABLE public.project_import_requests IS 'Project importer: PDFs / pictures sent to Production X; staff prepare a draft in the console, the workspace confirms it. Server only.';
 COMMENT ON TABLE public.project_import_aliases IS 'Project importer: learned column titles / abbreviations per workspace (no unit or buyer data). Server only.';

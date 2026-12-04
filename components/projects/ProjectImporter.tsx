@@ -1,7 +1,9 @@
 'use client'
-// components/projects/ProjectImporter.tsx — Import with Rio (docs/product/PROJECT_IMPORT.md).
-//   1. Upload  — PDF (≤10 MB, ≤10 pages), PNG/JPG (≤10 MB) or CSV/XLSX (≤15 MB, ≤5,000 rows). The file goes to a
-//                private hand-over area with a one-time URL; the server reads it, deletes it and returns a draft.
+// components/projects/ProjectImporter.tsx — Import inventory (docs/product/PROJECT_IMPORT.md).
+//   1. Upload  — CSV/XLSX (≤15 MB, ≤5,000 rows) is read straight away (no AI): the file goes to a private hand-over
+//                area with a one-time URL; the server reads it, deletes it and returns a draft.
+//                PDF (≤10 MB, ≤10 pages) or PNG/JPG (≤10 MB) is sent to Production X as a setup request instead —
+//                nothing is read by AI from here. When their draft is ready it opens in the same review screen.
 //   2. Review  — create a new project or add to an existing one; edit the project card (amber = check this) and the
 //                unit table (inline edit, add/delete rows, duplicates in red). Sheets: re-match columns and map
 //                unrecognised facing / status words. Nothing is saved until Confirm.
@@ -10,11 +12,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { AlertTriangle, ArrowLeft, CheckCircle2, FileText, Loader2, Plus, RotateCcw, Sparkles, Trash2, UploadCloud } from 'lucide-react'
-import { Alert, Badge, Button, Card, Field, Input, Select } from '@/components/ui'
+import { AlertTriangle, ArrowLeft, CheckCircle2, Clock, FileText, Loader2, Plus, RotateCcw, Send, Sparkles, Trash2, UploadCloud, X } from 'lucide-react'
+import { Alert, Badge, Button, Card, Field, Input, Select, Textarea } from '@/components/ui'
 import { Table, TableShell, TBody, TD, TH, THead } from '@/components/ui/table'
 import { createClient } from '@/lib/supabase/client'
-import { takePendingImportFile } from '@/lib/import/pending-file'
 import {
   AREA_LABEL, AREA_UNITS, AUTHORITIES, FACINGS, KIND_LABEL, PROJECT_KINDS, UNIT_STATUSES, emptyUnit, reviewDraft,
   type Draft, type DraftProject, type DraftUnit, type ProjectKind,
@@ -24,12 +25,21 @@ import { IMPORT_LIMITS, KIND_NAME, type ImportFileKind } from '@/lib/import/proj
 import { cn } from '@/lib/utils/cn'
 
 interface Limit { used: number; max: number | null }
+type RequestStatus = 'pending_review' | 'processing' | 'ready_for_client' | 'imported' | 'rejected' | 'cancelled'
+export interface RequestRow {
+  id: string; projectId: string | null; fileName: string; fileKind: 'pdf' | 'png' | 'jpeg'; status: RequestStatus
+  note: string | null; staffMessage: string | null; createdAt: string
+}
+export interface RequestDraft { id: string; projectId: string | null; fileName: string; fileKind: 'pdf' | 'png' | 'jpeg'; staffMessage: string | null; draft: Draft }
 interface Props {
   orgSlug: string
   orgId: string
   projects: { id: string; name: string; kind: ProjectKind }[]
   initialProjectId: string | null
   limits: { projects: Limit; units: Limit }
+  requests: RequestRow[]
+  /** A draft Production X prepared from one of this workspace's setup requests, opened for review. */
+  requestDraft: RequestDraft | null
 }
 interface Extracted {
   kind: ImportFileKind; sha256: string; cached: boolean; provider: string | null
@@ -41,22 +51,39 @@ interface Extracted {
 interface Saved { batch_id: string; project_id: string; created_project: boolean; unit_count: number }
 
 const ACCEPT = '.pdf,.png,.jpg,.jpeg,.csv,.xlsx,application/pdf,image/png,image/jpeg,text/csv'
+const isSheet = (name: string) => /\.(csv|xlsx|txt)$/i.test(name)
+const REQUEST_LABEL: Record<RequestStatus, string> = {
+  pending_review: 'Waiting for Production X', processing: 'Being prepared', ready_for_client: 'Ready for your review',
+  imported: 'Imported', rejected: 'Returned', cancelled: 'Cancelled',
+}
+const REQUEST_TONE: Record<RequestStatus, 'neutral' | 'brand' | 'success' | 'warning' | 'danger' | 'info'> = {
+  pending_review: 'info', processing: 'info', ready_for_client: 'brand', imported: 'success', rejected: 'warning', cancelled: 'neutral',
+}
+const day = (iso: string) => new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(new Date(iso))
 const PAGE = 50
 const STATUS_LABEL: Record<DraftUnit['status'], string> = { available: 'Available', on_hold: 'On hold', booked: 'Booked', sold: 'Sold', blocked: 'Blocked' }
 const inr = (n: number | null) => (n == null ? '' : String(n))
 const numOrNull = (s: string) => { const t = s.replace(/[,\s₹]/g, ''); if (!t) return null; const n = Number(t); return Number.isFinite(n) && n >= 0 ? n : null }
 const textOrNull = (s: string) => (s.trim() ? s : null)
 
-export function ProjectImporter({ orgSlug, orgId, projects, initialProjectId, limits }: Props) {
+export function ProjectImporter({ orgSlug, orgId, projects, initialProjectId, limits, requests, requestDraft }: Props) {
   const router = useRouter()
   const fileInput = useRef<HTMLInputElement>(null)
-  const [phase, setPhase] = useState<'upload' | 'reading' | 'review' | 'saving' | 'done'>('upload')
-  const [fileName, setFileName] = useState('')
+  // Kept for this mount: once confirmed, the request closes and the page no longer sends its draft.
+  const [rd] = useState(requestDraft)
+  const [phase, setPhase] = useState<'upload' | 'reading' | 'request' | 'sending' | 'review' | 'saving' | 'done'>(rd ? 'review' : 'upload')
+  const [fileName, setFileName] = useState(rd?.fileName ?? '')
   const [error, setError] = useState<{ text: string; code?: string } | null>(null)
-  const [ex, setEx] = useState<Extracted | null>(null)
-  const [draft, setDraft] = useState<Draft | null>(null)
-  const [mode, setMode] = useState<'new' | 'existing'>(initialProjectId ? 'existing' : 'new')
-  const [projectId, setProjectId] = useState(initialProjectId ?? '')
+  const [ex, setEx] = useState<Extracted | null>(rd ? { kind: rd.fileKind, sha256: '', cached: false, provider: null, sheet: null, fields: null, unknown: { facing: [], status: [] } } : null)
+  const [draft, setDraft] = useState<Draft | null>(rd?.draft ?? null)
+  const [mode, setMode] = useState<'new' | 'existing'>(rd ? (rd.projectId ? 'existing' : 'new') : initialProjectId ? 'existing' : 'new')
+  const [projectId, setProjectId] = useState(rd ? rd.projectId ?? '' : initialProjectId ?? '')
+  const [pending, setPending] = useState<File | null>(null)
+  const [requestProject, setRequestProject] = useState(initialProjectId ?? '')
+  const [requestNote, setRequestNote] = useState('')
+  const [sent, setSent] = useState(false)
+  const [busyRequest, setBusyRequest] = useState<string | null>(null)
+  const [changes, setChanges] = useState<{ open: boolean; note: string; error?: string }>({ open: false, note: '' })
   const [codesFor, setCodesFor] = useState<{ id: string; codes: string[] }>({ id: '', codes: [] })
   const [fields, setFields] = useState<(UnitField | null)[]>([])
   const [changedColumns, setChangedColumns] = useState<Record<string, string>>({})
@@ -66,9 +93,6 @@ export function ProjectImporter({ orgSlug, orgId, projects, initialProjectId, li
   const [onlyIssues, setOnlyIssues] = useState(false)
   const [saved, setSaved] = useState<Saved | null>(null)
   const [undo, setUndo] = useState<{ state: 'idle' | 'working' | 'done'; error?: string }>({ state: 'idle' })
-
-  // A file attached in Rio's chat arrives here.
-  useEffect(() => { const f = takePendingImportFile(); if (f) void read(f) }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Unit numbers already in the chosen project, for duplicate warnings.
   useEffect(() => {
@@ -84,19 +108,55 @@ export function ProjectImporter({ orgSlug, orgId, projects, initialProjectId, li
   const kind: ProjectKind = (mode === 'existing' ? target?.kind : draft?.project.kind) ?? 'mixed'
   const review = useMemo(() => (draft ? reviewDraft(draft, { mode, existingCodes }) : null), [draft, mode, existingCodes])
 
+  // The file goes to the private hand-over area with a one-time URL (request bodies are capped on the host).
+  async function upload(file: File): Promise<string> {
+    const start = await fetch('/api/projects/import/extract', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orgId, action: 'start' }) })
+    const ticket = await start.json()
+    if (!start.ok) throw new Error(ticket.error ?? 'The upload could not be started.')
+    const { error: upErr } = await createClient().storage.from('project-import-tmp').uploadToSignedUrl(ticket.path, ticket.token, file, { contentType: 'application/octet-stream' })
+    if (upErr) throw new Error('The file could not be uploaded. Check your connection and try again.')
+    return ticket.path as string
+  }
+
+  // A sheet is read now; a PDF or picture goes to Production X as a setup request.
+  function choose(file: File) {
+    setError(null); setSent(false); setSaved(null); setUndo({ state: 'idle' })
+    const cap = isSheet(file.name) ? IMPORT_LIMITS.sheetBytes : file.type.startsWith('image/') ? IMPORT_LIMITS.imageBytes : IMPORT_LIMITS.pdfBytes
+    if (file.size > cap) { setError({ text: `This file is ${Math.round(file.size / 1048576)} MB; the limit is ${Math.round(cap / 1048576)} MB.${/\.pdf$/i.test(file.name) ? ' Upload just the price-sheet or layout pages.' : ''}` }); return }
+    if (isSheet(file.name)) { void read(file); return }
+    setPending(file); setFileName(file.name); setPhase('request')
+  }
+
+  async function sendRequest() {
+    if (!pending) return
+    setPhase('sending'); setError(null)
+    try {
+      const path = await upload(pending)
+      const res = await fetch('/api/projects/import/requests', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orgId, path, fileName: pending.name, projectId: requestProject || null, note: requestNote.trim() || null }) })
+      const d = await res.json().catch(() => ({}))
+      if (!res.ok) { setError({ text: d.error ?? 'The request could not be sent.' }); setPhase('request'); return }
+      setPending(null); setRequestNote(''); setSent(true); setPhase('upload'); if (fileInput.current) fileInput.current.value = ''
+      router.refresh()
+    } catch (e) { setError({ text: (e as Error).message || 'Something went wrong. Please try again.' }); setPhase('request') }
+  }
+
+  async function requestAction(id: string, action: 'cancel' | 'changes', note?: string): Promise<string | null> {
+    setBusyRequest(id)
+    try {
+      const res = await fetch(`/api/projects/import/requests/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orgId, action, note: note ?? null }) })
+      const d = await res.json().catch(() => ({}))
+      if (!res.ok) return d.error ?? 'Could not update the request.'
+      router.refresh(); return null
+    } catch { return 'Network error. Please try again.' } finally { setBusyRequest(null) }
+  }
+
   async function read(file: File) {
     setError(null); setFileName(file.name); setPhase('reading'); setSaved(null); setUndo({ state: 'idle' })
-    const cap = /\.(csv|xlsx)$/i.test(file.name) ? IMPORT_LIMITS.sheetBytes : file.type.startsWith('image/') ? IMPORT_LIMITS.imageBytes : IMPORT_LIMITS.pdfBytes
-    if (file.size > cap) { setError({ text: `This file is ${Math.round(file.size / 1048576)} MB; the limit is ${Math.round(cap / 1048576)} MB.${/\.pdf$/i.test(file.name) ? ' Upload just the price-sheet or layout pages.' : ''}` }); setPhase('upload'); return }
     try {
-      const start = await fetch('/api/projects/import/extract', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orgId, action: 'start' }) })
-      const ticket = await start.json()
-      if (!start.ok) throw new Error(ticket.error ?? 'The upload could not be started.')
-      const { error: upErr } = await createClient().storage.from('project-import-tmp').uploadToSignedUrl(ticket.path, ticket.token, file, { contentType: 'application/octet-stream' })
-      if (upErr) throw new Error('The file could not be uploaded. Check your connection and try again.')
-      const res = await fetch('/api/projects/import/extract', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orgId, action: 'read', path: ticket.path, fileName: file.name }) })
+      const path = await upload(file)
+      const res = await fetch('/api/projects/import/extract', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orgId, action: 'read', path, fileName: file.name }) })
       const d = await res.json()
-      if (!res.ok) { setError({ text: d.error ?? 'Rio could not read this file.', code: d.code }); setPhase('upload'); return }
+      if (!res.ok) { setError({ text: d.error ?? 'This sheet could not be read.', code: d.code }); setPhase('upload'); return }
       setEx(d); setDraft(d.draft); setFields(d.fields ?? []); setChangedColumns({}); setFacingMap({}); setStatusMap({}); setPage(1); setOnlyIssues(false)
       if (!initialProjectId) setMode('new')
       setPhase('review')
@@ -130,7 +190,7 @@ export function ProjectImporter({ orgSlug, orgId, projects, initialProjectId, li
     const learnFacing = Object.fromEntries(Object.entries(facingMap).filter(([, v]) => v))
     const learnStatus = Object.fromEntries(Object.entries(statusMap).filter(([, v]) => v))
     const body = {
-      orgId, mode, projectId: mode === 'existing' ? projectId : null, fileKind: ex.kind, fileSha256: ex.sha256,
+      orgId, mode, projectId: mode === 'existing' ? projectId : null, fileKind: ex.kind, fileSha256: ex.sha256 || null, requestId: rd?.id ?? null,
       draft: { ...draft, units: draft.units.map((u) => ({ ...u, code: u.code.trim() })) },
       columns: Object.keys(changedColumns).length ? changedColumns : undefined,
       learn: { facing: learnFacing, status: learnStatus },
@@ -152,42 +212,102 @@ export function ProjectImporter({ orgSlug, orgId, projects, initialProjectId, li
     setUndo({ state: 'done' }); router.refresh()
   }
 
-  function reset() { setPhase('upload'); setEx(null); setDraft(null); setError(null); setSaved(null); setUndo({ state: 'idle' }); if (fileInput.current) fileInput.current.value = '' }
+  function reset() {
+    if (rd) { router.push(`/${orgSlug}/projects/import`); return }
+    setPhase('upload'); setEx(null); setDraft(null); setError(null); setSaved(null); setUndo({ state: 'idle' }); setPending(null); if (fileInput.current) fileInput.current.value = ''
+  }
 
-  // ── Upload ────────────────────────────────────────────────────────────────────────────────────────────────
-  if (phase === 'upload' || phase === 'reading') {
+  // ── Upload / send a setup request ────────────────────────────────────────────────────────────────────────
+  if (phase === 'upload' || phase === 'reading' || phase === 'request' || phase === 'sending') {
+    const open = requests.filter((r) => r.status === 'pending_review' || r.status === 'processing' || r.status === 'ready_for_client')
+    const busyProjects = new Set(open.map((r) => r.projectId).filter(Boolean))
     return (
       <div className="mx-auto max-w-2xl space-y-4">
+        {sent && <Alert tone="success" title="Sent to Production X">We’ll prepare the project and units from your file and let you know here when the draft is ready for your review. Nothing is added to your inventory until you confirm.</Alert>}
         {error && (
-          <Alert tone={error.code === 'pages' || error.code === 'limit' ? 'warning' : 'danger'} title={error.code === 'pages' ? 'Too many pages' : error.code === 'unavailable' ? 'Rio’s reader is busy' : 'Couldn’t read this file'}>
+          <Alert tone={error.code === 'pages' || error.code === 'limit' ? 'warning' : 'danger'} title={phase === 'request' ? 'Not sent' : 'Couldn’t read this file'}>
             <p>{error.text}</p>
-            {(error.code === 'unavailable' || error.code === 'limit' || error.code === 'unreadable') && (
-              <p className="mt-1">You can also <Link className="underline" href={`/${orgSlug}/inventory`}>import units from a CSV or Excel sheet</Link> without AI.</p>
-            )}
           </Alert>
         )}
-        <Card className="p-0">
-          <button
-            type="button"
-            disabled={phase === 'reading'}
-            onClick={() => fileInput.current?.click()}
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) void read(f) }}
-            className="flex w-full cursor-pointer flex-col items-center gap-3 rounded-xl border-2 border-dashed border-default px-6 py-12 text-center hover:border-brand/60 hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-wait"
-          >
-            {phase === 'reading' ? <Loader2 className="size-8 animate-spin text-brand" aria-hidden /> : <UploadCloud className="size-8 text-brand" aria-hidden />}
-            <span className="text-[15px] font-semibold text-foreground">{phase === 'reading' ? `Rio is reading ${fileName}…` : 'Choose a file or drop it here'}</span>
-            <span className="max-w-md text-[13px] text-muted">
-              {phase === 'reading' ? 'Brochures and pictures can take up to a minute.' : 'PDF brochure or rate card (up to 10 pages), a layout or price-sheet picture (PNG/JPG), or a CSV / Excel price list.'}
-            </span>
-          </button>
-          <input ref={fileInput} type="file" accept={ACCEPT} className="sr-only" aria-label="Choose a file to import" onChange={(e) => { const f = e.target.files?.[0]; if (f) void read(f) }} />
-        </Card>
-        <ul className="grid gap-2 text-[13px] text-muted sm:grid-cols-3">
-          <li className="rounded-lg bg-surface-muted p-3"><strong className="block text-foreground">Nothing is saved yet</strong>You review and edit every value before confirming.</li>
-          <li className="rounded-lg bg-surface-muted p-3"><strong className="block text-foreground">Your file isn’t kept</strong>It is read once and deleted straight away.</li>
-          <li className="rounded-lg bg-surface-muted p-3"><strong className="block text-foreground">Undo for 7 days</strong>Until a unit is held, booked or linked to a lead.</li>
-        </ul>
+        {phase === 'request' || phase === 'sending' ? (
+          <Card className="space-y-4 p-4">
+            <div className="flex items-start gap-3">
+              <FileText className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden />
+              <div className="min-w-0">
+                <h2 className="text-[15px] font-semibold">Send {fileName} for setup</h2>
+                <p className="text-[13px] text-muted">Production X turns brochures, rate cards and layout pictures into a project and its units. You review and confirm the draft here before anything is saved — usually within one working day.</p>
+              </div>
+            </div>
+            <Field label="Which project is it for?">
+              <Select value={requestProject} onChange={(e) => setRequestProject(e.target.value)} disabled={phase === 'sending'}>
+                <option value="">A new project</option>
+                {projects.map((x) => <option key={x.id} value={x.id} disabled={busyProjects.has(x.id)}>{x.name}{busyProjects.has(x.id) ? ' — request in progress' : ''}</option>)}
+              </Select>
+            </Field>
+            <Field label="Anything we should know? (optional)" hint="For example: “only phase 2”, or “plots 1–40 are sold”.">
+              <Textarea value={requestNote} maxLength={1000} rows={3} onChange={(e) => setRequestNote(e.target.value)} disabled={phase === 'sending'} />
+            </Field>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="ghost" onClick={() => { setPending(null); setPhase('upload'); setError(null); if (fileInput.current) fileInput.current.value = '' }} disabled={phase === 'sending'}>Choose another file</Button>
+              <Button onClick={sendRequest} disabled={phase === 'sending'}>{phase === 'sending' ? <Loader2 className="animate-spin" aria-hidden /> : <Send aria-hidden />} Send to Production X</Button>
+            </div>
+          </Card>
+        ) : (
+          <Card className="p-0">
+            <button
+              type="button"
+              disabled={phase === 'reading'}
+              onClick={() => fileInput.current?.click()}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) choose(f) }}
+              className="flex w-full cursor-pointer flex-col items-center gap-3 rounded-xl border-2 border-dashed border-default px-6 py-12 text-center hover:border-brand/60 hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-wait"
+            >
+              {phase === 'reading' ? <Loader2 className="size-8 animate-spin text-brand" aria-hidden /> : <UploadCloud className="size-8 text-brand" aria-hidden />}
+              <span className="text-[15px] font-semibold text-foreground">{phase === 'reading' ? `Reading ${fileName}…` : 'Choose a file or drop it here'}</span>
+              <span className="max-w-md text-[13px] text-muted">
+                {phase === 'reading' ? 'This takes a few seconds.' : 'A CSV or Excel price list is read straight away. A PDF brochure or rate card (up to 10 pages) or a layout / price-sheet picture (PNG/JPG) is sent to Production X to set up for you.'}
+              </span>
+            </button>
+          </Card>
+        )}
+        <input ref={fileInput} type="file" accept={ACCEPT} className="sr-only" aria-label="Choose a file to import" onChange={(e) => { const f = e.target.files?.[0]; if (f) choose(f) }} />
+        {phase !== 'request' && phase !== 'sending' && (
+          <ul className="grid gap-2 text-[13px] text-muted sm:grid-cols-3">
+            <li className="rounded-lg bg-surface-muted p-3"><strong className="block text-foreground">Nothing is saved yet</strong>You review and edit every value before confirming.</li>
+            <li className="rounded-lg bg-surface-muted p-3"><strong className="block text-foreground">Sheets aren’t kept</strong>They are read once and deleted straight away.</li>
+            <li className="rounded-lg bg-surface-muted p-3"><strong className="block text-foreground">Undo for 7 days</strong>Until a unit is held, booked or linked to a lead.</li>
+          </ul>
+        )}
+        {requests.length > 0 && (
+          <Card className="space-y-2 p-4">
+            <h2 className="text-[14px] font-semibold">Setup requests</h2>
+            <ul className="divide-y divide-default">
+              {requests.map((r) => {
+                const project = r.projectId ? projects.find((x) => x.id === r.projectId)?.name ?? 'A project' : 'New project'
+                const isOpen = r.status === 'pending_review' || r.status === 'processing' || r.status === 'ready_for_client'
+                return (
+                  <li key={r.id} className="flex flex-wrap items-start justify-between gap-2 py-2.5">
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="truncate text-[13px] font-medium text-foreground">{r.fileName}</p>
+                      <p className="text-[12px] text-muted">{project} · sent {day(r.createdAt)}</p>
+                      {r.staffMessage && (r.status === 'ready_for_client' || r.status === 'rejected') && <p className="text-[12px] text-muted">Production X: {r.staffMessage}</p>}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge tone={REQUEST_TONE[r.status]}>{r.status === 'ready_for_client' ? <CheckCircle2 className="size-3" aria-hidden /> : isOpen ? <Clock className="size-3" aria-hidden /> : null}{REQUEST_LABEL[r.status]}</Badge>
+                      {r.status === 'ready_for_client' && <Button asChild size="sm"><Link href={`/${orgSlug}/projects/import?request=${r.id}`}>Review draft</Link></Button>}
+                      {isOpen && (
+                        <Button variant="ghost" size="sm" disabled={busyRequest === r.id} aria-label={`Cancel the request for ${r.fileName}`}
+                          onClick={async () => { const e = await requestAction(r.id, 'cancel'); if (e) setError({ text: e }) }}>
+                          {busyRequest === r.id ? <Loader2 className="animate-spin" aria-hidden /> : <X aria-hidden />} Cancel
+                        </Button>
+                      )}
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          </Card>
+        )}
       </div>
     )
   }
@@ -239,20 +359,42 @@ export function ProjectImporter({ orgSlug, orgId, projects, initialProjectId, li
   return (
     <div className="space-y-4 pb-24">
       <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted">
-        <Button variant="ghost" size="sm" onClick={reset}><ArrowLeft aria-hidden /> Choose another file</Button>
+        <Button variant="ghost" size="sm" onClick={reset}><ArrowLeft aria-hidden /> {rd ? 'Back to Import inventory' : 'Choose another file'}</Button>
         <FileText className="size-4" aria-hidden /> <span className="truncate">{fileName}</span>
         <Badge>{KIND_NAME[ex.kind]}</Badge>
-        {draft.source === 'ai' && <Badge tone="brand"><Sparkles className="size-3" aria-hidden /> Read by Rio{ex.cached ? ' (saved copy)' : ''}</Badge>}
+        {rd && <Badge tone="brand"><Sparkles className="size-3" aria-hidden /> Prepared by Production X</Badge>}
         {draft.source === 'sheet' && <Badge tone="info">Read from the sheet</Badge>}
       </div>
 
+      {rd && (
+        <Alert tone="info" title="Check the draft, then confirm">
+          {rd.staffMessage && <p>Production X: {rd.staffMessage}</p>}
+          <p>Fix anything amber or red, then confirm. Nothing is added to your inventory until you do.</p>
+          {!changes.open ? (
+            <Button variant="secondary" size="sm" className="mt-2" onClick={() => setChanges({ open: true, note: '' })}>Ask Production X for changes</Button>
+          ) : (
+            <div className="mt-2 space-y-2">
+              <Field label="What should change?" error={changes.error}>
+                <Textarea value={changes.note} rows={2} maxLength={1000} onChange={(e) => setChanges({ ...changes, note: e.target.value })} />
+              </Field>
+              <div className="flex gap-2">
+                <Button size="sm" disabled={busyRequest === rd.id || !changes.note.trim()} onClick={async () => {
+                  const e = await requestAction(rd.id, 'changes', changes.note)
+                  if (e) setChanges({ ...changes, error: e }); else router.push(`/${orgSlug}/projects/import`)
+                }}>{busyRequest === rd.id ? <Loader2 className="animate-spin" aria-hidden /> : <Send aria-hidden />} Send back</Button>
+                <Button size="sm" variant="ghost" onClick={() => setChanges({ open: false, note: '' })}>Cancel</Button>
+              </div>
+            </div>
+          )}
+        </Alert>
+      )}
       {draft.source === 'local' && (
         <Alert tone="warning" title="Extracted locally — please review carefully">
-          Rio’s AI reader wasn’t available, so this PDF was read with the built-in reader. Check names, rates and every unit row before confirming.
+          This file was read with the built-in reader, without AI. Check names, rates and every unit row before confirming.
         </Alert>
       )}
       {draft.notes.filter((n) => !/^Extracted locally/.test(n)).length > 0 && (
-        <Alert tone="info" title="Notes from Rio">
+        <Alert tone="info" title="Notes on the file">
           <ul className="list-disc pl-4">{draft.notes.filter((n) => !/^Extracted locally/.test(n)).map((n, i) => <li key={i}>{n}</li>)}</ul>
         </Alert>
       )}
@@ -271,7 +413,7 @@ export function ProjectImporter({ orgSlug, orgId, projects, initialProjectId, li
           <legend className="mb-2 text-[13px] font-semibold">Where should these units go?</legend>
           <div className="flex flex-wrap gap-2" role="radiogroup">
             {([['new', 'Create a new project + inventory'], ['existing', 'Add inventory to an existing project']] as const).map(([m, label]) => (
-              <button key={m} type="button" role="radio" aria-checked={mode === m} disabled={m === 'existing' && projects.length === 0}
+              <button key={m} type="button" role="radio" aria-checked={mode === m} disabled={(m === 'existing' && projects.length === 0) || !!rd?.projectId}
                 onClick={() => setMode(m)}
                 className={cn('min-h-10 rounded-lg border px-3 text-[13px] font-medium', mode === m ? 'border-brand bg-brand-light text-brand' : 'border-default bg-surface text-foreground hover:bg-surface-hover', 'disabled:opacity-50')}>
                 {label}
@@ -281,7 +423,7 @@ export function ProjectImporter({ orgSlug, orgId, projects, initialProjectId, li
         </fieldset>
         {mode === 'existing' && (
           <Field label="Project" required>
-            <Select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+            <Select value={projectId} onChange={(e) => setProjectId(e.target.value)} disabled={!!rd?.projectId}>
               <option value="">Choose a project…</option>
               {projects.map((x) => <option key={x.id} value={x.id}>{x.name} · {KIND_LABEL[x.kind]}</option>)}
             </Select>

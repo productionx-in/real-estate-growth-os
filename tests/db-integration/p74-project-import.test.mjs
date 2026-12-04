@@ -1,5 +1,6 @@
-// tests/db-integration/p74-project-import.test.mjs — Rio Project & Inventory Importer against a real database
-// (migration 20260130): the three tables, the hand-over bucket and both functions are server-only; only active owners,
+// tests/db-integration/p74-project-import.test.mjs — Import inventory against a real database
+// (migration 20260130): the four tables, both buckets and both functions are server-only; a PDF or picture is imported
+// only from a setup request that is ready for the workspace, for its own project, and the request then closes; only active owners,
 // admins and managers of the workspace can import or undo; a project in another workspace is refused; a new project and
 // its units are saved in one transaction with a batch and an audit entry; a duplicate, an invalid row or the plan limit
 // saves nothing at all (not even the new project); undo works within 7 days and is refused once a unit's status changes, it is booked,
@@ -15,6 +16,42 @@ const DATABASE_URL = process.env.DATABASE_URL || 'postgresql://postgres:postgres
 if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) { console.error('FATAL: Supabase env required.'); process.exit(1) }
 const RUN = crypto.randomBytes(4).toString('hex')
 let passed = 0
+// A small valid PDF: each page is a list of [x, y, text] pieces in Helvetica 10.
+function makePdf(pages) {
+  const objs = []
+  const add = (s) => { objs.push(s); return objs.length }
+  const font = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>')
+  const pageIds = []
+  const pagesId = objs.length + 1 + pages.length * 2
+  for (const items of pages) {
+    const esc = (t) => t.replace(/[\\()]/g, (c) => '\\' + c)
+    const stream = items.map(([x, y, t]) => `BT /F1 10 Tf ${x} ${y} Td (${esc(t)}) Tj ET`).join('\n')
+    const c = add(`<< /Length ${Buffer.byteLength(stream, 'latin1')} >>\nstream\n${stream}\nendstream`)
+    pageIds.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 ${font} 0 R >> >> /Contents ${c} 0 R >>`))
+  }
+  add(`<< /Type /Pages /Kids [${pageIds.map((i) => `${i} 0 R`).join(' ')}] /Count ${pageIds.length} >>`)
+  const cat = add(`<< /Type /Catalog /Pages ${pagesId} 0 R >>`)
+  let out = '%PDF-1.4\n'
+  const offs = []
+  objs.forEach((o, i) => { offs.push(Buffer.byteLength(out, 'latin1')); out += `${i + 1} 0 obj\n${o}\nendobj\n` })
+  const xref = Buffer.byteLength(out, 'latin1')
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offs.map((o) => String(o).padStart(10, '0') + ' 00000 n \n').join('')}`
+  out += `trailer\n<< /Size ${objs.length + 1} /Root ${cat} 0 R >>\nstartxref\n${xref}\n%%EOF\n`
+  return new Uint8Array(Buffer.from(out, 'latin1'))
+}
+const row = (y, cells) => cells.map((t, i) => [60 + i * 110, y, t])
+const BROCHURE = makePdf([[
+  [60, 740, 'Green Meadows'],
+  [60, 720, 'Open plots venture at Kokapet'],
+  [60, 700, 'Location: Kokapet, Hyderabad'],
+  [60, 680, 'HMDA LP No. 000123/LO/Plg/HMDA/2024'],
+  [60, 660, 'Base price Rs. 45,000 per Sq.Yd'],
+  [60, 640, 'Corner plots PLC Rs. 1,000 per Sq.Yd extra'],
+  ...row(600, ['Plot No', 'Area (Sq.Yds)', 'Facing', 'Status']),
+  ...row(585, ['1', '200', 'E/F', 'Available']),
+  ...row(570, ['2', '240', 'NE', 'Sold']),
+  ...row(555, ['3', '300', 'West', 'Available']),
+]])
 async function test(name, fn) { try { await fn(); passed++; console.log(`  ✓ ${name}`) } catch (e) { console.error(`  ✗ ${name}`); console.error(e); throw e } }
 
 async function main() {
@@ -23,6 +60,7 @@ async function main() {
   const { createServiceClient } = await jiti.import(path.join(root, 'lib/supabase/server.ts'))
   const D = await jiti.import(path.join(root, 'lib/import/project-draft.ts'))
   const X = await jiti.import(path.join(root, 'lib/import/project-extract.ts'))
+  const R = await jiti.import(path.join(root, 'lib/import/project-requests.ts'))
   const sdb = createServiceClient()
   const pg = await import('pg')
   const c = new (pg.default || pg).Client({ connectionString: DATABASE_URL }); await c.connect()
@@ -51,8 +89,8 @@ async function main() {
 
   const unit = (code, extra = {}) => ({ ...D.emptyUnit(), code, area: 200, areaUnit: 'sqyd', facing: 'East', ...extra })
   const body = (orgId, units, extra = {}) => D.CommitBodySchema.parse({
-    orgId, mode: 'new', projectId: null, fileKind: 'pdf', fileSha256: 'b'.repeat(64),
-    draft: { project: { ...D.emptyProject(), name: `Green Meadows ${RUN}`, kind: 'plotted', baseRate: 45000, baseRateUnit: 'sqyd', approvalNumber: 'HMDA LP 123/2024', approvalAuthority: 'HMDA' }, units, source: 'ai', layoutImage: false, notes: [] },
+    orgId, mode: 'new', projectId: null, fileKind: 'csv', fileSha256: 'b'.repeat(64),
+    draft: { project: { ...D.emptyProject(), name: `Green Meadows ${RUN}`, kind: 'plotted', baseRate: 45000, baseRateUnit: 'sqyd', approvalNumber: 'HMDA LP 123/2024', approvalAuthority: 'HMDA' }, units, source: 'sheet', layoutImage: false, notes: [] },
     ...extra,
   })
   const commit = (orgId, actor, b) => sdb.rpc('project_import_commit', { p_org: orgId, p_actor: actor, p_payload: D.toCommitPayload(b) })
@@ -61,7 +99,7 @@ async function main() {
 
   try {
     await test('tables, functions and the hand-over bucket are closed to visitors and signed-in users', async () => {
-      for (const t of ['project_import_extractions', 'project_import_batches', 'project_import_aliases']) {
+      for (const t of ['project_import_extractions', 'project_import_batches', 'project_import_aliases', 'project_import_requests']) {
         assert.equal((await one(`SELECT relrowsecurity AS r FROM pg_class WHERE oid = $1::regclass`, [`public.${t}`])).r, true, t)
         for (const role of ['anon', 'authenticated']) for (const priv of ['SELECT', 'INSERT', 'UPDATE', 'DELETE']) {
           assert.equal((await one(`SELECT has_table_privilege($1, $2, $3) AS ok`, [role, `public.${t}`, priv])).ok, false, `${role} ${priv} ${t}`)
@@ -70,8 +108,11 @@ async function main() {
       for (const f of ['public.project_import_commit(uuid, uuid, jsonb)', 'public.project_import_undo(uuid, uuid, uuid)', 'public.project_import_assert_role(uuid, uuid)']) {
         for (const role of ['anon', 'authenticated']) assert.equal((await one(`SELECT has_function_privilege($1, $2, 'EXECUTE') AS ok`, [role, f])).ok, false, `${role} ${f}`)
       }
-      const b = await one(`SELECT public, file_size_limit FROM storage.buckets WHERE id = 'project-import-tmp'`)
-      assert.equal(b.public, false); assert.equal(Number(b.file_size_limit), 15 * 1024 * 1024)
+      for (const id of ['project-import-tmp', 'project-import-requests']) {
+        const b = await one(`SELECT public, file_size_limit FROM storage.buckets WHERE id = $1`, [id])
+        assert.equal(b.public, false, id); assert.equal(Number(b.file_size_limit), 15 * 1024 * 1024, id)
+      }
+      assert.equal((await one(`SELECT has_function_privilege('authenticated', 'public.guard_project_import_request()', 'EXECUTE') AS ok`)).ok, false)
     })
 
     await test('only active owners, admins and managers of the workspace can import (403)', async () => {
@@ -97,7 +138,7 @@ async function main() {
       assert.equal(Number(units[0].total_price), 9_000_000, 'rate × area'); assert.equal(Number(units[1].total_price), 9_500_000); assert.equal(units[1].is_corner_plot, true)
       assert.equal(units[2].custom_attributes.phase, 'Phase 2')
       const b = await one(`SELECT org_id, project_id, created_project, actor_profile_id, unit_count, status, source FROM public.project_import_batches WHERE id = $1`, [batchA])
-      assert.deepEqual({ ...b }, { org_id: orgA, project_id: projectA, created_project: true, actor_profile_id: manager, unit_count: 3, status: 'committed', source: 'ai' })
+      assert.deepEqual({ ...b }, { org_id: orgA, project_id: projectA, created_project: true, actor_profile_id: manager, unit_count: 3, status: 'committed', source: 'sheet' })
       const a = await one(`SELECT actor_profile_id, actor_label, action, metadata FROM public.org_audit_logs WHERE org_id = $1 AND action = 'project.imported'`, [orgA])
       assert.equal(a.actor_profile_id, manager); assert.equal(a.actor_label, 'Manager A'); assert.equal(a.metadata.batch_id, batchA); assert.equal(a.metadata.unit_count, 3)
     })
@@ -115,6 +156,112 @@ async function main() {
       assert.equal(await count(`SELECT count(*) AS n FROM public.inventory_items WHERE project_id = $1`, [projectA]), before, 'nothing was added')
       const { data, error } = await commit(orgA, owner, existing([unit('P-4'), unit('P-5')]))
       assert.equal(error, null, error?.message); assert.equal(data.created_project, false); assert.equal(data.project_id, projectA)
+    })
+
+    await test('a PDF or picture is never imported directly; sheets must say they are sheets', async () => {
+      const pdf = body(orgA, [unit('D-1')]); pdf.fileKind = 'pdf'; pdf.draft.source = 'ai'
+      const { error } = await commit(orgA, owner, pdf)
+      assert.match(error?.message ?? '', /PDFs and pictures are imported through a setup request/)
+      const disguised = body(orgA, [unit('D-1')]); disguised.draft.source = 'ai'
+      assert.match((await commit(orgA, owner, disguised)).error?.message ?? '', /through a setup request/, 'a sheet marked as AI is refused')
+      assert.equal(await count(`SELECT count(*) AS n FROM public.inventory_items WHERE org_id = $1 AND unit_number = 'D-1'`, [orgA]), 0)
+    })
+
+    await test('setup requests: only a ready request, for its own workspace and project, imports once and then closes', async () => {
+      const sha = crypto.randomBytes(32).toString('hex')
+      const request = async (o, projectId, by, h = crypto.randomBytes(32).toString('hex')) => (await one(`INSERT INTO public.project_import_requests (org_id, project_id, file_kind, file_name, file_bytes, file_sha256, storage_path, submitted_by)
+        VALUES ($1, $2, 'pdf', 'brochure.pdf', 1000, $3, $4, $5) RETURNING id`, [o, projectId, h, `${o}/${crypto.randomUUID()}`, by])).id
+      const refused = async (p, re, label) => { let err = null; try { await p } catch (e) { err = e } assert.match(err?.message ?? '', re, label) }
+      await refused(c.query(`INSERT INTO public.project_import_requests (org_id, file_kind, file_name, file_bytes, file_sha256, status) VALUES ($1, 'pdf', 'a.pdf', 1, $2, 'ready_for_client')`, [orgA, sha]), /starts as pending review|check constraint/, 'a request starts as pending review')
+      await refused(request(orgB, projectA, ownerB), /not in this workspace/, 'another workspace’s project')
+      const r1 = await request(orgA, projectA, owner, sha)
+      await refused(request(orgA, projectA, owner), /uq_project_import_requests_open_project/, 'one open request per project')
+      const fromRequest = (o, id, extra = {}) => { const b = body(o, [unit('S-1'), unit('S-2')], { mode: 'existing', projectId: projectA, requestId: id, ...extra }); b.fileKind = 'pdf'; return b }
+      assert.match((await commit(orgA, owner, fromRequest(orgA, r1))).error?.message ?? '', /not ready to import/, 'still with Production X')
+      await refused(c.query(`UPDATE public.project_import_requests SET status = 'ready_for_client' WHERE id = $1`, [r1]), /check constraint/, 'no draft, no review')
+      await c.query(`UPDATE public.project_import_requests SET status = 'processing', draft = '{"units":[]}', draft_source = 'ai', provider = 'gemini' WHERE id = $1`, [r1])
+      await c.query(`UPDATE public.project_import_requests SET status = 'ready_for_client', sent_at = now() WHERE id = $1`, [r1])
+      await refused(c.query(`UPDATE public.project_import_requests SET file_sha256 = $2 WHERE id = $1`, [r1, 'c'.repeat(64)]), /not edited/, 'the file never changes')
+      assert.match((await commit(orgB, ownerB, { ...fromRequest(orgB, r1) })).error?.message ?? '', /project import:/, 'another workspace cannot use it')
+      assert.match((await commit(orgA, owner, fromRequest(orgA, r1, { mode: 'new', projectId: null }))).error?.message ?? '', /for another project/)
+      assert.match((await commit(orgA, roleless.sales_exec, fromRequest(orgA, r1))).error?.message ?? '', /only owners, admins and managers/)
+      const { data, error } = await commit(orgA, owner, fromRequest(orgA, r1))
+      assert.equal(error, null, error?.message); assert.equal(data.unit_count, 2)
+      const b = await one(`SELECT file_kind, file_sha256, source FROM public.project_import_batches WHERE id = $1`, [data.batch_id])
+      assert.deepEqual({ ...b }, { file_kind: 'pdf', file_sha256: sha, source: 'ai' }, 'kind, file and source come from the request')
+      const r = await one(`SELECT status, batch_id, closed_at FROM public.project_import_requests WHERE id = $1`, [r1])
+      assert.equal(r.status, 'imported'); assert.equal(r.batch_id, data.batch_id); assert.ok(r.closed_at)
+      assert.equal((await one(`SELECT metadata FROM public.org_audit_logs WHERE org_id = $1 AND action = 'project.imported' AND metadata->>'batch_id' = $2`, [orgA, data.batch_id])).metadata.request_id, r1)
+      assert.match((await commit(orgA, owner, fromRequest(orgA, r1))).error?.message ?? '', /not ready to import/, 'only once')
+      await refused(c.query(`UPDATE public.project_import_requests SET status = 'pending_review' WHERE id = $1`, [r1]), /closed/, 'a closed request stays closed')
+      const r2 = await request(orgA, projectA, owner)
+      assert.ok(r2, 'a new request is allowed once the last one closed')
+      await c.query(`UPDATE public.project_import_requests SET status = 'cancelled', closed_at = now() WHERE id = $1`, [r2])
+    })
+
+    await test('at most 3 new-project requests in progress per workspace', async () => {
+      const ins = () => c.query(`INSERT INTO public.project_import_requests (org_id, file_kind, file_name, file_bytes, file_sha256, submitted_by) VALUES ($1, 'png', 'layout.png', 10, $2, $3) RETURNING id`, [orgC, crypto.randomBytes(32).toString('hex'), ownerC])
+      const ids = []
+      for (let i = 0; i < 3; i++) ids.push((await ins()).rows[0].id)
+      let err = null; try { await ins() } catch (e) { err = e }
+      assert.match(err?.message ?? '', /already have 3 new-project requests/)
+      await c.query(`UPDATE public.project_import_requests SET status = 'rejected', staff_message = 'Unreadable scan', closed_at = now() WHERE id = $1`, [ids[0]])
+      assert.ok((await ins()).rows[0].id, 'room again once one closes')
+    })
+
+    await test('request lifecycle on the server: send → staff reader → send to workspace → changes → confirm; files deleted on close', async () => {
+      await person('Staff member', null, null); const staffId = authIds.at(-1)
+      const hand = async (bytes) => { const p = `${orgA}/${crypto.randomUUID()}`; const { error } = await sdb.storage.from(X.IMPORT_BUCKET).upload(p, bytes, { contentType: 'application/pdf' }); assert.equal(error, null, error?.message); return p }
+      const fileGone = async (bucket, p) => { const { data } = await sdb.storage.from(bucket).download(p); return !data }
+      const tmp = await hand(BROCHURE)
+      const sent = await R.submitImportRequest(sdb, { orgId: orgA, profileId: owner, path: tmp, fileName: 'rates.pdf', projectId: null, note: 'Phase 1 only' })
+      assert.equal(sent.ok, true, sent.error)
+      assert.ok(await fileGone(X.IMPORT_BUCKET, tmp), 'the hand-over copy is deleted')
+      let r = await R.getRequest(sdb, sent.id, orgA)
+      assert.equal(r.status, 'pending_review'); assert.equal(r.file_kind, 'pdf'); assert.equal(r.draft, null, 'nothing is read when the workspace sends it')
+      assert.equal(await fileGone(R.REQUEST_BUCKET, r.storage_path), false, 'the file is kept for staff')
+      assert.equal(await R.getRequest(sdb, sent.id, orgB), null, 'another workspace cannot see it')
+      assert.equal((await R.memberRequestAction(sdb, { orgId: orgB, profileId: ownerB, id: sent.id, action: 'cancel', note: null })).status, 404)
+      assert.equal((await R.staffRequestAction(sdb, { id: sent.id, staffUserId: staffId, staffLabel: 'Staff', action: 'send', message: null })).status, 409, 'read first')
+      assert.equal((await R.memberRequestAction(sdb, { orgId: orgA, profileId: owner, id: sent.id, action: 'changes', note: 'x' })).status, 409)
+      const read = await R.runRequestReader(sdb, sent.id, staffId)
+      assert.equal(read.ok, true, read.error)
+      assert.deepEqual(read.draft.units.map((u) => u.code), ['1', '2', '3'])
+      r = await R.getRequest(sdb, sent.id)
+      assert.equal(r.status, 'processing'); assert.equal(r.draft_source, 'local'); assert.equal(r.handled_by, staffId)
+      assert.equal(R.requestDraft(r), null, 'the workspace does not see a draft before it is sent')
+      assert.ok(await R.requestFileUrl(sdb, r), 'staff get a short link while it is open')
+      const ok = await R.staffRequestAction(sdb, { id: sent.id, staffUserId: staffId, staffLabel: 'Staff', action: 'send', message: 'Plot 2 is sold per the PDF.' })
+      assert.equal(ok.ok, true, ok.error)
+      const log = await one(`SELECT actor_kind, actor_label FROM public.org_audit_logs WHERE org_id = $1 AND action = 'project.import_request_sent' AND target_id = $2`, [orgA, sent.id])
+      assert.equal(log.actor_kind, 'platform'); assert.match(log.actor_label, /^Production X/)
+      assert.equal((await R.memberRequestAction(sdb, { orgId: orgA, profileId: owner, id: sent.id, action: 'changes', note: ' ' })).status, 400, 'say what should change')
+      assert.equal((await R.memberRequestAction(sdb, { orgId: orgA, profileId: owner, id: sent.id, action: 'changes', note: 'Add plot 4' })).ok, true)
+      r = await R.getRequest(sdb, sent.id); assert.equal(r.status, 'pending_review'); assert.equal(r.note, 'Add plot 4')
+      assert.equal((await R.runRequestReader(sdb, sent.id, staffId)).ok, true)
+      assert.equal((await R.staffRequestAction(sdb, { id: sent.id, staffUserId: staffId, staffLabel: 'Staff', action: 'send', message: null })).ok, true)
+      r = await R.getRequest(sdb, sent.id, orgA)
+      const draft = R.requestDraft(r); assert.ok(draft)
+      const b = D.CommitBodySchema.parse({ orgId: orgA, mode: 'new', projectId: null, fileKind: 'pdf', fileSha256: null, requestId: sent.id, draft: { ...draft, project: { ...draft.project, name: `From request ${RUN}` } } })
+      const { data, error } = await commit(orgA, owner, b)
+      assert.equal(error, null, error?.message); assert.equal(data.unit_count, 3)
+      await R.closeImportedRequest(sdb, orgA, sent.id)
+      r = await R.getRequest(sdb, sent.id)
+      assert.equal(r.status, 'imported'); assert.equal(r.storage_path, null)
+      assert.ok(await fileGone(R.REQUEST_BUCKET, `${orgA}/${sent.id}`), 'the file is deleted once imported')
+      assert.equal(await R.requestFileUrl(sdb, r), null)
+
+      const second = await R.submitImportRequest(sdb, { orgId: orgA, profileId: owner, path: await hand(BROCHURE), fileName: 'scan.pdf', projectId: projectA, note: null })
+      assert.equal(second.ok, true, second.error)
+      const dup = await R.submitImportRequest(sdb, { orgId: orgA, profileId: owner, path: await hand(BROCHURE), fileName: 'again.pdf', projectId: projectA, note: null })
+      assert.equal(dup.status, 409, 'one open request per project')
+      assert.equal((await R.staffRequestAction(sdb, { id: second.id, staffUserId: staffId, staffLabel: 'Staff', action: 'reject', message: '' })).status, 400, 'a reason is required')
+      assert.equal((await R.staffRequestAction(sdb, { id: second.id, staffUserId: staffId, staffLabel: 'Staff', action: 'reject', message: 'The scan is unreadable — please send the original PDF.' })).ok, true)
+      r = await R.getRequest(sdb, second.id)
+      assert.equal(r.status, 'rejected'); assert.equal(r.storage_path, null)
+      assert.ok(await fileGone(R.REQUEST_BUCKET, `${orgA}/${second.id}`), 'the file is deleted when returned')
+      const sheet = await R.submitImportRequest(sdb, { orgId: orgA, profileId: owner, path: await hand(new TextEncoder().encode('Plot No,Area\n1,200\n')), fileName: 'rates.csv', projectId: null, note: null })
+      assert.equal(sheet.status, 400, 'sheets are imported straight away, not sent as a request')
     })
 
     await test('an invalid row rolls back the whole import, including the new project', async () => {
@@ -200,7 +347,7 @@ async function main() {
     await c.query(`DELETE FROM public.org_members WHERE org_id = ANY($1)`, [[orgA, orgB, orgC]]).catch(() => {})
     await c.query(`DELETE FROM public.organisations WHERE id = ANY($1)`, [[orgA, orgB, orgC]]).catch((e) => console.error('cleanup', e.message))
     await c.query(`DELETE FROM auth.users WHERE id = ANY($1)`, [authIds]).catch(() => {})
-    const left = await one(`SELECT (SELECT count(*) FROM public.project_import_batches WHERE org_id = ANY($1)) + (SELECT count(*) FROM public.project_import_aliases WHERE org_id = ANY($1)) AS n`, [[orgA, orgB, orgC]])
+    const left = await one(`SELECT (SELECT count(*) FROM public.project_import_batches WHERE org_id = ANY($1)) + (SELECT count(*) FROM public.project_import_aliases WHERE org_id = ANY($1)) + (SELECT count(*) FROM public.project_import_requests WHERE org_id = ANY($1)) AS n`, [[orgA, orgB, orgC]])
     assert.equal(Number(left.n), 0, 'import records are removed with the workspace')
     await c.end()
   }

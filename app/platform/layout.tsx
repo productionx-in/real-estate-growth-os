@@ -9,6 +9,7 @@ import { can, consoleNavCounts, ROLE_LABEL, type Db, type StaffRole } from '@/li
 import { MfaGate } from '@/components/platform/MfaGate'
 import { ConsoleShell, type ConsoleNavGroup } from '@/components/platform/ConsoleShell'
 import { researchAccess } from '@/lib/dal/research'
+import { countNewImportRequests } from '@/lib/import/project-requests'
 
 export const metadata: Metadata = { title: { template: '%s | RE console', default: 'RE console' }, robots: { index: false } }
 export const dynamic = 'force-dynamic'
@@ -26,9 +27,10 @@ export default async function PlatformLayout({ children }: { children: React.Rea
   }
 
   const navDb = createServiceClient() as unknown as Db
-  const [counts, research] = await Promise.all([
+  const [counts, research, newImports] = await Promise.all([
     consoleNavCounts(navDb, { userId: access.userId, role }),
     researchAccess(navDb, { userId: access.userId, role }),
+    can(role, 'importRequests') ? countNewImportRequests(navDb) : Promise.resolve(0),
   ])
   const groups: ConsoleNavGroup[] = [
     { label: 'Overview', items: [{ href: '/platform', label: 'Dashboard', icon: 'dashboard' as const }] },
@@ -49,6 +51,7 @@ export default async function PlatformLayout({ children }: { children: React.Rea
           : { href: '/platform/sales', label: 'Sales pipeline', icon: 'sales' as const, badge: counts.followUps, badgeTone: 'info' as const }] : []),
         ...(can(role, 'website') ? [{ href: '/platform/website', label: 'Website analytics', icon: 'website' as const }] : []),
         ...(can(role, 'plotMapSetup') ? [{ href: '/platform/plot-maps', label: 'Map set-ups', icon: 'maps' as const }] : []),
+        ...(can(role, 'importRequests') ? [{ href: '/platform/imports', label: 'Import requests', icon: 'imports' as const, badge: newImports, badgeTone: 'alert' as const }] : []),
         ...(can(role, 'supportRead') ? [{ href: '/platform/support', label: 'Support', icon: 'support' as const, badge: counts.support, badgeTone: 'alert' as const }] : []),
       ],
     },

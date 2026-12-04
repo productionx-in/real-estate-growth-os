@@ -210,6 +210,8 @@ export const CommitBodySchema = z.object({
   projectId: z.string().uuid().nullable(),
   fileKind: z.enum(['pdf', 'png', 'jpeg', 'csv', 'xlsx']),
   fileSha256: z.string().regex(/^[0-9a-f]{64}$/).nullable(),
+  /** A draft Production X prepared from a setup request (PDFs and pictures come only this way). */
+  requestId: z.string().uuid().nullable().optional(),
   draft: DraftSchema,
   /** Column titles the person matched by hand in a sheet (learned for next time). */
   columns: z.record(z.string().max(60), z.string().max(40)).optional(),
@@ -233,6 +235,7 @@ export function toCommitPayload(b: CommitBody) {
     project_id: b.mode === 'existing' ? b.projectId : null,
     file_kind: b.fileKind,
     file_sha256: b.fileSha256 ?? '',
+    request_id: b.requestId ?? null,
     source: b.draft.source,
     project: b.mode === 'new' ? {
       name: p.name, category: db.category, type: db.type, location: p.location, city: p.city,

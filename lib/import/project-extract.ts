@@ -1,5 +1,6 @@
-// lib/import/project-extract.ts — turns one uploaded file into a project + inventory draft (server only). Writes
-// nothing but the 24-hour draft cache. Order: check the bytes → sheets are read locally (no AI) → a PDF or image
+// lib/import/project-extract.ts — turns one file into a project + inventory draft (server only). Writes nothing but
+// the 24-hour draft cache. Sheets are read for the workspace straight away; PDFs and pictures only when Production X
+// runs the reader on a setup request (lib/import/project-requests.ts) — never directly from the workspace. Order: check the bytes → sheets are read locally (no AI) → a PDF or image
 // already read in the last 24 hours comes from the cache (no AI, not counted) → the daily AI limit → the AI reader →
 // if every provider is down: the local reader for text PDFs, a clear message for pictures and scans.
 import sharp from 'sharp'
@@ -49,7 +50,7 @@ function pickSheet(sheets: Sheet[], learned: Learned) {
   return best
 }
 
-export async function extractProjectFile(db: Db, args: { orgId: string; profileId: string; bytes: Uint8Array; fileName: string }): Promise<ExtractResult> {
+export async function extractProjectFile(db: Db, args: { orgId: string; profileId: string | null; bytes: Uint8Array; fileName: string }): Promise<ExtractResult> {
   const { orgId, profileId, bytes, fileName } = args
   const c = classifyImportFile(bytes, fileName)
   if (!c.ok) return { ok: false, status: 415, error: c.error, code: 'file' }

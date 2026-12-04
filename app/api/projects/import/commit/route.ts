@@ -1,4 +1,5 @@
-// POST /api/projects/import/commit — saves a reviewed draft: creates the project (or uses an existing one) and every
+// POST /api/projects/import/commit — saves a reviewed draft (a sheet, or a draft Production X prepared from a setup
+// request — the database refuses a PDF / picture draft any other way): creates the project (or uses an existing one) and every
 // unit in one database transaction (project_import_commit, migration 20260130). Any invalid row, duplicate unit
 // number or plan limit cancels the whole import. Afterwards, column titles and abbreviations the person matched by
 // hand are remembered for this workspace (titles and short words only — never unit, price or buyer data).
@@ -8,6 +9,7 @@ import { requireModule } from '@/lib/auth/entitlements'
 import { createServiceClient } from '@/lib/supabase/server'
 import { CommitBodySchema, PROJECT_IMPORT_ROLES, commitErrorMessage, reviewDraft, toCommitPayload } from '@/lib/import/project-draft'
 import { saveLearned } from '@/lib/import/project-extract'
+import { closeImportedRequest } from '@/lib/import/project-requests'
 
 export async function POST(request: NextRequest) {
   const parsed = CommitBodySchema.safeParse(await request.json().catch(() => null))
@@ -29,6 +31,7 @@ export async function POST(request: NextRequest) {
     if (m.status === 500) console.error('[project-import] commit failed', error.message.slice(0, 200))
     return NextResponse.json({ error: m.message, code: m.status === 402 ? 'PLAN_LIMIT' : undefined }, { status: m.status })
   }
+  if (b.requestId) await closeImportedRequest(db, b.orgId, b.requestId).catch(() => {})
   await saveLearned(db, b.orgId, auth.context.profile.id, { column: b.columns, facing: b.learn?.facing, status: b.learn?.status }).catch(() => {})
   return NextResponse.json(data)
 }

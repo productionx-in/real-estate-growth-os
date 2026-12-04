@@ -6,18 +6,17 @@
 // (lib/support/contact.ts handoffOptions); none is ever invented.
 import * as React from 'react'
 import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
-import { CalendarCheck, LifeBuoy, Mail, MessageCircle, Paperclip, Phone, SendHorizontal, ThumbsDown, ThumbsUp, X, type LucideIcon } from 'lucide-react'
+import { usePathname } from 'next/navigation'
+import { CalendarCheck, LifeBuoy, Mail, MessageCircle, Phone, SendHorizontal, ThumbsDown, ThumbsUp, X, type LucideIcon } from 'lucide-react'
 import { Parrot } from '@/components/support/Parrot'
 import { handoffOptions, type HandoffKind, type HandoffOption } from '@/lib/support/contact'
 import { answer, answerChip, suggestions, type GuideContext, type GuideLink } from '@/lib/support/guide'
 import { cn } from '@/lib/utils/cn'
 import { readRioOpacity, RIO_OPACITY_EVENT } from '@/lib/support/rio-prefs'
-import { canImportProjects } from '@/lib/import/project-roles'
-import { setPendingImportFile } from '@/lib/import/pending-file'
 import type { MemberRole } from '@/types/database'
 
 /** contacts: the website's expert WhatsApp and walkthrough link set in Console → Website content (override the env). */
+/** role: the member's workspace role, so Rio says who can do something the person can't (no files are taken here). */
 type Props = { context: GuideContext; orgSlug?: string; orgName?: string; role?: MemberRole; contacts?: { expert?: string; walkthrough?: string } }
 type Msg = { from: 'rio' | 'me'; text: string; links?: GuideLink[]; handoff?: boolean; handoffKind?: HandoffKind; id?: string; rating?: 1 | -1 }
 const kindOf = (k: string | undefined): HandoffKind => (k === 'real_estate_expert' || k === 'expert' ? 'expert' : 'product')
@@ -32,11 +31,6 @@ const HELLO: Record<GuideContext, string> = {
 
 export function SupportBubble({ context, orgSlug, orgName, role, contacts }: Props) {
   const pathname = usePathname() ?? '/'
-  const router = useRouter()
-  // Owners, admins and managers can hand Rio a brochure, layout picture or price sheet: it opens the importer's review
-  // screen (Projects → Import with Rio). Rio itself never saves anything.
-  const canAttach = context === 'workspace' && !!orgSlug && canImportProjects(role)
-  const fileRef = React.useRef<HTMLInputElement>(null)
   const storeKey = `repx-rio-chat:${context}:${orgSlug ?? ''}`
   // One random id per browser session and context: groups the turns of a conversation for research. No identity.
   const [conversationId] = React.useState(() => {
@@ -205,16 +199,6 @@ export function SupportBubble({ context, orgSlug, orgName, role, contacts }: Pro
 
           {/* composer */}
           <form className="flex items-center gap-2 border-t border-default bg-surface p-2.5" onSubmit={(e) => { e.preventDefault(); ask(input) }}>
-            {canAttach && (
-              <>
-                <input ref={fileRef} type="file" accept=".pdf,.png,.jpg,.jpeg,.csv,.xlsx" className="sr-only" tabIndex={-1} aria-hidden="true"
-                  onChange={(e) => { const f = e.target.files?.[0]; if (!f) return; setPendingImportFile(f); e.target.value = ''; setOpen(false); router.push(`/${orgSlug}/projects/import`) }} />
-                <button type="button" aria-label="Import a brochure, layout or price sheet" title="Import a brochure, layout or price sheet" onClick={() => fileRef.current?.click()}
-                  className="grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-surface-hover hover:text-foreground">
-                  <Paperclip className="size-5" aria-hidden="true" />
-                </button>
-              </>
-            )}
             <label htmlFor="rio-q" className="sr-only">Ask Rio a question</label>
             <input id="rio-q" ref={inputRef} value={input} onChange={(e) => setInput(e.target.value)} maxLength={300} autoComplete="off" placeholder="Ask Rio a question…"
               className="min-h-11 flex-1 rounded-full border border-default bg-surface-muted px-4 text-[14px] outline-none focus:border-[var(--chat-action)]" />

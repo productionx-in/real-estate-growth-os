@@ -1,9 +1,10 @@
-// tests/project-import.test.mjs — Rio Project & Inventory Importer (docs/product/PROJECT_IMPORT.md, migration 20260130):
+// tests/project-import.test.mjs — Import inventory (docs/product/PROJECT_IMPORT.md, migration 20260130):
 // files are accepted by their real bytes within the size/page limits (a friendly message past 10 pages); sheets are read
 // locally and learn column titles and abbreviations; text PDFs fall back to the local reader when AI is down, pictures
 // fail gracefully; the AI reply is held to the schema (anything out of range is dropped); providers are tried Gemini →
 // OpenAI → Claude; the review flags duplicates and missing values; the commit payload and refusals are mapped; only
-// owners, admins and managers can reach the routes, the page or Rio's attach button.
+// owners, admins and managers can reach the routes or the page; PDFs and pictures only go through a setup request that
+// Production X staff run from the Console; Rio's chat takes no files.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -95,7 +96,7 @@ await test('PDFs over 10 pages get the friendly page-limit message', async () =>
   const r = await P.readPdfText(eleven)
   assert.equal(r.ok, false)
   assert.equal(r.tooManyPages, 11)
-  assert.match(r.error, /This PDF has 11 pages\. Rio reads up to 10 pages at a time — upload just the price-sheet and layout pages/)
+  assert.match(r.error, /This PDF has 11 pages\. We read up to 10 pages per request — upload just the price-sheet and layout pages/)
   assert.equal(F.tooManyPagesMessage(25).includes('25 pages'), true)
   const ten = await P.readPdfText(makePdf(Array.from({ length: 10 }, () => [[60, 700, 'Plot list continues on the next page']])))
   assert.equal(ten.ok, true)
@@ -321,41 +322,66 @@ await test('commit: payload, size limits and friendly refusals', () => {
   assert.equal(err.status, 500); assert.doesNotMatch(err.message, /relation/, 'database details are never shown')
 })
 
-await test('routes, page, buttons and Rio’s attach button are limited to owners, admins and managers', () => {
-  for (const f of ['app/api/projects/import/extract/route.ts', 'app/api/projects/import/commit/route.ts', 'app/api/projects/import/[batchId]/undo/route.ts']) {
+await test('routes, page and buttons are limited to owners, admins and managers; Rio’s chat takes no files', () => {
+  for (const f of ['app/api/projects/import/extract/route.ts', 'app/api/projects/import/commit/route.ts', 'app/api/projects/import/[batchId]/undo/route.ts', 'app/api/projects/import/requests/route.ts', 'app/api/projects/import/requests/[requestId]/route.ts']) {
     const s = read(f)
     assert.match(s, /authorizeOrgAccess\(\w+(\.data)?\.orgId, \[\.\.\.PROJECT_IMPORT_ROLES\]\)/, f)
     assert.ok(s.indexOf('authorizeOrgAccess(') < s.indexOf('createServiceClient()', s.indexOf('export async function')), `${f}: authorise before any database work`)
   }
   assert.match(read('app/api/projects/import/units/route.ts'), /authorizeProjectAccess\(projectId, \[\.\.\.PROJECT_IMPORT_ROLES\]\)/)
-  for (const f of ['app/api/projects/import/extract/route.ts', 'app/api/projects/import/commit/route.ts']) assert.match(read(f), /requireModule\(b\.orgId, 'projects'\) \?\? await requireModule\(b\.orgId, 'inventory'\)/)
+  for (const f of ['app/api/projects/import/extract/route.ts', 'app/api/projects/import/commit/route.ts', 'app/api/projects/import/requests/route.ts', 'app/api/projects/import/requests/[requestId]/route.ts']) assert.match(read(f), /requireModule\(b\.orgId, 'projects'\) \?\? await requireModule\(b\.orgId, 'inventory'\)/, f)
   const page = read('app/(dashboard)/[orgSlug]/projects/import/page.tsx')
   assert.match(page, /if \(!canImportProjects\(role\)\) notFound\(\)/)
-  assert.match(read('app/(dashboard)/[orgSlug]/projects/page.tsx'), /isManager \? \(\s*<div[\s\S]*Import with Rio/)
+  assert.match(page, /Import inventory/)
+  assert.match(page, /key=\{wantedRequest \?\? 'upload'\}/, 'confirming a request draft keeps the done screen (with Undo) after the refresh')
+  assert.match(read('components/projects/ProjectImporter.tsx'), /const \[rd\] = useState\(requestDraft\)/)
+  assert.match(read('app/(dashboard)/[orgSlug]/projects/page.tsx'), /isManager \? \(\s*<div[\s\S]*Import inventory/)
   assert.match(read('app/(dashboard)/[orgSlug]/projects/[projectId]/page.tsx'), /\{isManager \? \(\s*<Link\s*href=\{`\/\$\{orgSlug\}\/projects\/import\?project=/)
   const bubble = read('components/support/SupportBubble.tsx')
-  assert.match(bubble, /const canAttach = context === 'workspace' && !!orgSlug && canImportProjects\(role\)/)
-  assert.match(bubble, /\{canAttach && \(/)
+  assert.doesNotMatch(bubble, /Paperclip|type="file"|pending-file|setPendingImportFile/, 'no file upload in the chat')
   assert.match(read('app/(dashboard)/[orgSlug]/layout.tsx'), /<SupportBubble context="workspace"[^>]*role=\{workspace\.role\}/)
-  assert.doesNotMatch(bubble, /lib\/import\/project-draft/, 'the chat bubble does not load the importer')
+  assert.doesNotMatch(bubble, /lib\/import\//, 'the chat bubble does not load the importer')
+  assert.equal(fs.existsSync(path.join(root, 'lib/import/pending-file.ts')), false)
 })
 
-await test('Rio knows the importer and tells other roles it needs a manager', async () => {
+await test('PDFs and pictures go to a setup request; AI runs only from the Console', () => {
+  const ex = read('app/api/projects/import/extract/route.ts')
+  assert.match(ex, /classifyImportFile/)
+  assert.match(ex, /kind !== 'csv' && \w+\.kind !== 'xlsx'|!\['csv', 'xlsx'\]\.includes/, 'the self-serve reader takes sheets only')
+  assert.match(ex, /code: 'request'/)
+  const staff = read('app/api/admin/import-requests/[requestId]/route.ts')
+  assert.match(staff, /authenticatePlatformAdmin\(\[\.\.\.CAN\.importRequests\], true\)/, 'staff only, with MFA')
+  assert.match(staff, /logPlatformAction\(/)
+  const R = read('lib/import/project-requests.ts')
+  assert.match(R, /export async function runRequestReader/)
+  assert.match(R, /actor_kind: 'platform'/, 'staff actions are written to the workspace audit log')
+  for (const f of ['app/platform/imports/page.tsx', 'app/platform/imports/[requestId]/page.tsx']) assert.match(read(f), /can\(access\.role as StaffRole, 'importRequests'\)/, f)
+  for (const f of ['components/projects/ProjectImporter.tsx', 'app/api/projects/import/requests/route.ts']) assert.doesNotMatch(read(f), /runRequestReader|extractProjectFile/, `${f}: a workspace never starts the AI reader`)
+})
+
+await test('Rio knows Import inventory and tells other roles it needs a manager', async () => {
   const G = await jiti.import(path.join(root, 'lib/support/guide.ts'))
   const a = G.answer('how do I upload a brochure pdf?', 'workspace', 'demo', 'owner')
   assert.equal(a.id, 'w-project-import')
-  assert.match(a.text, /10 pages/); assert.match(a.text, /7 days/); assert.match(a.text, /20 AI reads/)
+  assert.match(a.text, /Import inventory/); assert.match(a.text, /can’t be sent in this chat/); assert.match(a.text, /setup request/); assert.match(a.text, /7 days/)
+  assert.doesNotMatch(a.text, /AI reads/)
   assert.ok(a.links.some((l) => l.href === '/demo/projects/import'))
   const s = G.answer('how do I upload a brochure pdf?', 'workspace', 'demo', 'sales_exec')
-  assert.equal(s.links.length, 0); assert.match(s.text, /your role/)
+  assert.equal(s.links.length, 0); assert.match(s.text, /This needs an owner, admin or sales manager/)
 })
 
 await test('migration: server-only tables with RLS, a private hand-over bucket, both functions re-check the role', () => {
   const m = read('supabase/migrations/20260130_project_import.sql')
-  for (const t of ['project_import_extractions', 'project_import_batches', 'project_import_aliases']) {
+  for (const t of ['project_import_extractions', 'project_import_batches', 'project_import_aliases', 'project_import_requests']) {
     assert.match(m, new RegExp(`ALTER TABLE public\\.${t} ENABLE ROW LEVEL SECURITY`), t)
   }
-  assert.match(m, /REVOKE ALL ON TABLE public\.project_import_extractions, public\.project_import_batches, public\.project_import_aliases FROM PUBLIC, anon, authenticated/)
+  assert.match(m, /REVOKE ALL ON TABLE public\.project_import_extractions, public\.project_import_batches, public\.project_import_aliases, public\.project_import_requests FROM PUBLIC, anon, authenticated/)
+  assert.match(m, /'project-import-requests', 'project-import-requests', false, 15728640/, 'requests keep their file in a private bucket')
+  assert.match(m, /CREATE UNIQUE INDEX IF NOT EXISTS uq_project_import_requests_open_project/, 'one open request per project')
+  assert.match(m, /REVOKE ALL ON FUNCTION public\.guard_project_import_request\(\) FROM PUBLIC, anon, authenticated/)
+  const commit = m.slice(m.indexOf('FUNCTION public.project_import_commit('))
+  assert.match(commit, /PDFs and pictures are imported through a setup request/, 'a PDF or picture can only be committed from a request')
+  assert.match(commit, /ready_for_client/)
   assert.doesNotMatch(m, /GRANT [^;]*project_import_\w+[^;]* TO (anon|authenticated)/)
   assert.match(m, /'project-import-tmp', 'project-import-tmp', false, 15728640/)
   for (const f of ['project_import_commit', 'project_import_undo']) {
