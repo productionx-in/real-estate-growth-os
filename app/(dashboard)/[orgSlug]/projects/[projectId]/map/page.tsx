@@ -28,6 +28,8 @@ import { getSetupView } from '@/lib/dal/plot-map-setup'
 import { SetupProgress } from '@/components/plots/SetupProgress'
 import { StaffDrawingAccess } from '@/components/plots/StaffDrawingAccess'
 import { getStaffAccess } from '@/lib/dal/plot-map-staff'
+import { MapSetupRequest } from '@/components/plots/MapSetupRequest'
+import { MAP_OPEN, MAP_STATUS_LABEL, getMapRequest, mapPreview, projectMapRequests } from '@/lib/plots/map-requests'
 
 export const metadata: Metadata = { title: 'Plot map' }
 export const dynamic = 'force-dynamic'
@@ -86,6 +88,11 @@ export default async function ProjectMapPage({ params, searchParams }: {
   const reviewList = isManager ? await listReviews(org.id, projectId) : []
   const setup = isManager ? await getSetupView(org.id, projectId) : null
   const staffAccess = isAdmin ? await getStaffAccess(org.id, projectId) : null
+  // Managed set-up (20260131): the project's open request, the last closed one, and the preview when it is waiting.
+  const requests = isManager ? await projectMapRequests(createServiceClient() as never, org.id, projectId, 3) : []
+  const openReq = requests.find((r) => MAP_OPEN.includes(r.status)) ?? null
+  const lastReq = openReq ? null : requests[0] ?? null
+  const preview = openReq?.status === 'preview_sent' ? await getMapRequest(createServiceClient() as never, openReq.id, org.id).then((r) => r ? mapPreview(createServiceClient() as never, org.id, r) : null) : null
   const reviews: Record<string, { action: string; comment: string | null; actorName: string | null; at: string }[]> = {}
   for (const r of reviewList) (reviews[r.versionId] ??= []).push(r)
 
@@ -95,6 +102,11 @@ export default async function ProjectMapPage({ params, searchParams }: {
         {setup && setup.completed < setup.stages.length && <SetupProgress view={setup} orgId={org.id} canAct={isManager} />}
         {isAdmin && setup && !setup.stages.find((s) => s.key === 'mapped')?.completedAt && (
           <StaffDrawingAccess orgId={org.id} projectId={projectId} access={staffAccess ? { expiresAt: staffAccess.expiresAt, grantedBy: staffAccess.grantedBy } : null} />
+        )}
+        {isManager && (openReq || all.length === 0 || lastReq?.status === 'rejected') && !adding && (
+          <MapSetupRequest orgId={org.id} projectId={projectId} canApprove={isAdmin} preview={preview}
+            open={openReq ? { id: openReq.id, status: openReq.status as 'pending_review' | 'processing' | 'preview_sent', statusLabel: MAP_STATUS_LABEL[openReq.status], fileName: openReq.file_name, note: openReq.note, staffMessage: openReq.staff_message, clientMessage: openReq.client_message, createdAt: openReq.created_at } : null}
+            last={lastReq && lastReq.status !== 'live' ? { status: lastReq.status as 'rejected' | 'cancelled', staffMessage: lastReq.staff_message, closedAt: lastReq.closed_at, fileName: lastReq.file_name } : null} />
         )}
         {isManager && all.length === 0 && !adding && (
           <section aria-label="Set up your map" className="surface-raised rounded-2xl border border-default bg-surface p-5">

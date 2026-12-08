@@ -35,6 +35,8 @@ function isActive(pathname: string, href: string) {
 
 function Rail({ groups, onNavigate }: { groups: ConsoleNavGroup[]; onNavigate?: () => void }) {
   const pathname = usePathname() ?? ''
+  // The most specific matching item is the active one (Map set-ups vs Map requests under it).
+  const current = groups.flatMap((g) => g.items).filter((i) => isActive(pathname, i.href)).sort((a, b) => b.href.length - a.href.length)[0]?.href
   return (
     <nav aria-label="Console" className="flex-1 space-y-6 overflow-y-auto px-3 py-5">
       {groups.map((g) => (
@@ -43,7 +45,7 @@ function Rail({ groups, onNavigate }: { groups: ConsoleNavGroup[]; onNavigate?: 
           <ul className="space-y-1">
             {g.items.map((item) => {
               const Icon = ICONS[item.icon]
-              const active = isActive(pathname, item.href)
+              const active = item.href === current
               return (
                 <li key={item.href}>
                   <Link href={item.href} onClick={onNavigate} aria-current={active ? 'page' : undefined}

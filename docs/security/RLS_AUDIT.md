@@ -115,3 +115,21 @@ read a request's file and draft, and run the reader, only because the workspace 
 open, and only that request — no other workspace data. Every action is in `platform_audit` and the workspace's
 `org_audit_logs` (`actor_kind = 'platform'`). Staff cannot import: only a workspace owner, admin or manager confirms.
 Covered by `tests/db-integration/p74-project-import.test.mjs`. See `docs/product/PROJECT_IMPORT.md`.
+
+## Managed plot-map set-up (20260131)
+
+`plot_map_setup_requests` (a layout file a workspace sent to Production X for map set-up) is server-only: RLS on, no
+policies, nothing granted to `anon` or `authenticated`. Bucket `plot-map-requests` is private (25 MB): the browser
+uploads to `tmp/{org_id}/{uuid}` with a one-time signed URL; the server moves it to `{org_id}/{request_id}` and deletes
+the hand-over copy. A trigger keeps a request in its workspace (project, layout and version), allows one open request
+per project, never changes the file, sender or note, only lets the file path be cleared, enforces the status order, and
+freezes a closed request entirely. `plot_map_staff_may_draw`, the replaced `save_plot_map_shapes_as_staff` and
+`plot_map_request_go_live` are `SECURITY DEFINER`, `service_role` only.
+
+**Scoped staff access (customer-initiated; approved exception).** Production X staff (`CAN.plotMapSetup`, MFA) see a
+request's file (10-minute link) and its draft version only because the workspace sent that request, only while it is
+open, and draw only on that request's draft while it is in progress — never another version, never unit links, unit
+numbers or prices. Staff cannot approve or publish: "Approve & Go Live" is an owner/admin action, re-checked in
+`plot_map_request_go_live`, which links only plots without a unit and publishes through `plot_map_version_action` in one
+transaction. Every staff action is in `platform_audit` and the workspace's `org_audit_logs` (`actor_kind = 'platform'`);
+the file is deleted when the request closes. Covered by `tests/db-integration/p75-plot-map-requests.test.mjs`.
