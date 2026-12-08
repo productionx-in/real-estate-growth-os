@@ -115,3 +115,12 @@ read a request's file and draft, and run the reader, only because the workspace 
 open, and only that request — no other workspace data. Every action is in `platform_audit` and the workspace's
 `org_audit_logs` (`actor_kind = 'platform'`). Staff cannot import: only a workspace owner, admin or manager confirms.
 Covered by `tests/db-integration/p74-project-import.test.mjs`. See `docs/product/PROJECT_IMPORT.md`.
+
+## SECURITY DEFINER lockdown (20260131, emergency)
+
+Found 2026-12-08 on the Mumbai production database: all 211 `SECURITY DEFINER` functions in `public` were executable
+by `anon` and `authenticated` (the per-function REVOKEs were lost in the database move). The migration revokes
+`EXECUTE` on every definer function from `PUBLIC`, `anon` and `authenticated`, grants it to `service_role`, and
+re-grants only the allowlist a clean run of all migrations leaves: the `auth_*` RLS helpers, `reserve_employee_seat_atomic`
+(authenticated) and `plot_map_embed_origins`. `tests/db-integration/p76-definer-lockdown.test.mjs` fails if any other
+definer function becomes executable by `anon`/`authenticated` or by `PUBLIC`; its query is the production check.
