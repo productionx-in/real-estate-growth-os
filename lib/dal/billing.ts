@@ -55,13 +55,15 @@ export interface BillingOverview {
   billingHold: boolean
   plans: BillingPlan[]
   invoices: BillingInvoice[]
+  /** A plan the workspace asked for that is not active yet (waiting for payment or RE approval). */
+  pendingRequest: { invoiceId: string; invoiceNumber: string; planName: string; cycle: 'monthly' | 'annual'; totalPaise: number; requestedAt: string | null } | null
 }
 
 export async function getBillingOverview(orgId: string): Promise<BillingOverview> {
   const db = createServiceClient()
   const [{ data: org }, { data: sub }, { count: used }, { count: reserved }, { data: invoices }] = await Promise.all([
     db.from('organisations').select('type').eq('id', orgId).single(),
-    db.from('org_subscriptions').select('status, billing_cycle, included_seats, additional_seats, current_period_start, current_period_end, is_read_only, plan_version_id, plan_tier').eq('org_id', orgId).maybeSingle(),
+    db.from('org_subscriptions').select('status, billing_cycle, included_seats, additional_seats, current_period_start, current_period_end, is_read_only, plan_version_id, plan_tier, pending_invoice_id, pending_plan_version_id, pending_billing_cycle, pending_requested_at').eq('org_id', orgId).maybeSingle(),
     db.from('org_members').select('id', { count: 'exact', head: true }).eq('org_id', orgId).eq('status', 'active'),
     db.from('org_invitations').select('id', { count: 'exact', head: true }).eq('org_id', orgId).eq('status', 'pending').gt('expires_at', new Date().toISOString()),
     db.from('org_subscription_invoices')
@@ -110,6 +112,20 @@ export async function getBillingOverview(orgId: string): Promise<BillingOverview
     { kind: 'inventory', label: 'Inventory units', used: unitCount, max: caps?.max_inventory_units ?? null },
   ]
 
+  // pending_* columns (migration 20260133) are not in the generated types yet.
+  const pend = sub as unknown as { pending_invoice_id: string | null; pending_plan_version_id: string | null; pending_billing_cycle: 'monthly' | 'annual' | null; pending_requested_at: string | null } | null
+  let pendingRequest: BillingOverview['pendingRequest'] = null
+  if (pend?.pending_invoice_id) {
+    const inv = (invoices ?? []).find((i) => i.id === pend.pending_invoice_id)
+    const { data: pv } = pend.pending_plan_version_id
+      ? await db.from('subscription_plan_versions').select('plan:subscription_plans(name)').eq('id', pend.pending_plan_version_id).maybeSingle()
+      : { data: null }
+    if (inv) pendingRequest = {
+      invoiceId: inv.id, invoiceNumber: inv.invoice_number, cycle: pend.pending_billing_cycle ?? 'monthly', totalPaise: Number(inv.amount_cents), requestedAt: pend.pending_requested_at,
+      planName: (pv as unknown as { plan: { name: string } | null } | null)?.plan?.name ?? 'Requested plan',
+    }
+  }
+
   const included = sub?.included_seats ?? 0
   const additional = sub?.additional_seats ?? 0
   return {
@@ -127,6 +143,7 @@ export async function getBillingOverview(orgId: string): Promise<BillingOverview
       subtotalPaise: i.subtotal_cents == null ? null : Number(i.subtotal_cents), taxPaise: Number(i.tax_cents ?? 0), totalPaise: Number(i.amount_cents),
       seats: i.seat_quantity, cycle: i.billing_cycle, createdAt: i.created_at, dueDate: i.due_date, paidAt: i.paid_at,
     })),
+    pendingRequest,
   }
 }
 
@@ -135,6 +152,7 @@ export type BillingAction =
   | { action: 'plan'; plan: string; cycle: 'monthly' | 'annual'; discountCode?: string | null }
   | { action: 'seats'; seats: number }
   | { action: 'renewal' }
+  | { action: 'cancel_request' }
 
 /** Database messages that are safe to show (they start with "billing: "); anything else is generic. */
 function friendly(message: string | undefined): string {
@@ -152,9 +170,11 @@ export async function runBillingAction(orgId: string, actorProfileId: string, a:
     ? db.rpc('billing_issue_plan_invoice', { p_org: orgId, p_plan_code: a.plan, p_cycle: a.cycle, p_actor_profile: actorProfileId, p_discount_code: a.discountCode?.trim() || null })
     : a.action === 'seats'
     ? db.rpc('billing_issue_seat_invoice', { p_org: orgId, p_seats: a.seats, p_actor_profile: actorProfileId })
+    : a.action === 'cancel_request'
+    ? (db as unknown as { rpc: (f: string, args: Record<string, unknown>) => ReturnType<typeof db.rpc> }).rpc('billing_cancel_plan_request', { p_org: orgId, p_actor_profile: actorProfileId })
     : db.rpc('billing_issue_renewal_invoice', { p_org: orgId, p_actor_profile: actorProfileId })
   const { data, error } = await call
-  if (error) return { success: false, error: friendly(error.message), status: /already|opens|only|no such|no seat|no price|between|discount|not offered/.test(error.message) ? 409 : 500 }
+  if (error) return { success: false, error: friendly(error.message), status: /already|opens|only|no such|no seat|no price|between|discount|not offered|no open|being confirmed/.test(error.message) ? 409 : 500 }
   return { success: true, data: { id: data as string } }
 }
 
