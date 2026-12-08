@@ -165,4 +165,16 @@ BEGIN
   END IF;
 END $$;
 
+-- Undoing a project import looks for every table that still points at its units by reading the foreign keys on the
+-- units table (20260130); those keys now point at inventory_items_all, not at the view.
+DO $$
+DECLARE v_def TEXT;
+BEGIN
+  SELECT pg_get_functiondef(p.oid) INTO v_def FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+   WHERE n.nspname = 'public' AND p.proname = 'project_import_undo';
+  IF v_def IS NOT NULL AND position('''public.inventory_items''::regclass' IN v_def) > 0 THEN
+    EXECUTE replace(v_def, '''public.inventory_items''::regclass', '''public.inventory_items_all''::regclass');
+  END IF;
+END $$;
+
 COMMIT;
