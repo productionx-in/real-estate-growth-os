@@ -1,5 +1,5 @@
 // lib/dal/plot-map-staff.ts — option (c): RE staff draw plot boundaries for a customer (20260085), and the draft of
-// a map set-up request the customer sent while Production X prepares it (20260131, lib/plots/map-requests.ts).
+// a map set-up request the customer sent while Production X prepares it (20260132, lib/plots/map-requests.ts).
 // The workspace's owner or admin allows it per project for up to 31 days (default 14) and can withdraw it at any
 // time. While allowed, staff with CAN.plotMapSetup see the project's draft page images and plot outlines — never
 // inventory, prices or buyers — and save through save_plot_map_shapes_as_staff(), which keeps every confirmed link
@@ -87,7 +87,7 @@ export interface StaffEditorData {
   editable: boolean
 }
 
-/** The version of a project's open map request that staff are preparing (20260131), if this is it. */
+/** The version of a project's open map request that staff are preparing (20260132), if this is it. */
 export async function requestVersionInProgress(orgId: string, projectId: string, versionId: string): Promise<boolean> {
   // Untyped: the table is newer than types/database.ts.
   const { data } = await (db() as unknown as import('@supabase/supabase-js').SupabaseClient).from('plot_map_setup_requests').select('id').eq('org_id', orgId).eq('project_id', projectId)

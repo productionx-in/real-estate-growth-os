@@ -1,6 +1,6 @@
 // tests/plot-map-trace.test.mjs — PR A: managed plot-map set-up. The Rio Background Engine (lib/plots/trace/*) reads
 // DXF, vector PDF and SVG layouts into plot outlines with their numbers, server-side and without AI; the request flow
-// (lib/plots/map-requests.ts, migration 20260131, routes, Console and workspace screens) is gated as agreed.
+// (lib/plots/map-requests.ts, migration 20260132, routes, Console and workspace screens) is gated as agreed.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -177,7 +177,7 @@ async function main() {
   })
 
   await test('migration: private bucket, RLS, service-role grants, guarded statuses, go-live through the version actions', () => {
-    const m = read('supabase/migrations/20260131_plot_map_setup_requests.sql')
+    const m = read('supabase/migrations/20260132_plot_map_setup_requests.sql')
     assert.match(m, /'plot-map-requests',\s*'plot-map-requests',\s*false/)
     assert.match(m, /ALTER TABLE public\.plot_map_setup_requests ENABLE ROW LEVEL SECURITY/)
     assert.match(m, /REVOKE ALL ON public\.plot_map_setup_requests FROM PUBLIC, anon, authenticated/)

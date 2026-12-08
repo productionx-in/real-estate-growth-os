@@ -88,7 +88,7 @@ export default async function ProjectMapPage({ params, searchParams }: {
   const reviewList = isManager ? await listReviews(org.id, projectId) : []
   const setup = isManager ? await getSetupView(org.id, projectId) : null
   const staffAccess = isAdmin ? await getStaffAccess(org.id, projectId) : null
-  // Managed set-up (20260131): the project's open request, the last closed one, and the preview when it is waiting.
+  // Managed set-up (20260132): the project's open request, the last closed one, and the preview when it is waiting.
   const requests = isManager ? await projectMapRequests(createServiceClient() as never, org.id, projectId, 3) : []
   const openReq = requests.find((r) => MAP_OPEN.includes(r.status)) ?? null
   const lastReq = openReq ? null : requests[0] ?? null

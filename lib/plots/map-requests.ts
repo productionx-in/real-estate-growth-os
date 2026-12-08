@@ -1,4 +1,4 @@
-// lib/plots/map-requests.ts — managed map set-up requests (migration 20260131, plot_map_setup_requests; server only).
+// lib/plots/map-requests.ts — managed map set-up requests (migration 20260132, plot_map_setup_requests; server only).
 // The workspace sends its layout file. Production X runs Rio's background engine (₹0, no AI) on it in Console → Map
 // requests, refines the draft in the existing editor, and sends a preview. The workspace's owner or admin approves it
 // ("Approve & Go Live": confirmed unit links applied, then submit → QA → approve → publish in one transaction) or asks

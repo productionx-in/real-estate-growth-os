@@ -116,7 +116,7 @@ open, and only that request — no other workspace data. Every action is in `pla
 `org_audit_logs` (`actor_kind = 'platform'`). Staff cannot import: only a workspace owner, admin or manager confirms.
 Covered by `tests/db-integration/p74-project-import.test.mjs`. See `docs/product/PROJECT_IMPORT.md`.
 
-## Managed plot-map set-up (20260131)
+## Managed plot-map set-up (20260132)
 
 `plot_map_setup_requests` (a layout file a workspace sent to Production X for map set-up) is server-only: RLS on, no
 policies, nothing granted to `anon` or `authenticated`. Bucket `plot-map-requests` is private (25 MB): the browser

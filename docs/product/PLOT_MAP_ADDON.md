@@ -234,7 +234,7 @@ rollback notes and a production read-only check plan.
   - `DROP FUNCTION project_addon_state, guard_project_addon, log_project_addon`.
 - **No customer data is created or changed** by the migration.
 
-## 10. Managed set-up by Production X (20260131)
+## 10. Managed set-up by Production X (20260132)
 
 1. On the project's **Map** page, an owner, admin or manager sends a layout file — DXF (best), vector PDF, SVG, or a
    PNG/JPG — with an optional note. Status **New**. One open request per project; DWG is refused with "Save As → DXF".

@@ -1,5 +1,5 @@
 // tests/db-integration/p75-plot-map-requests.test.mjs — managed plot-map set-up against a real database (migration
-// 20260131, lib/plots/map-requests.ts): the table, bucket and functions are server-only; requests follow the guarded
+// 20260132, lib/plots/map-requests.ts): the table, bucket and functions are server-only; requests follow the guarded
 // statuses and cannot be pointed at another workspace; staff may draw only on the draft of an open request in progress,
 // never link a unit; "Approve & Go Live" is for owners and admins only, links only plots without a unit, publishes
 // through the version actions in one transaction, closes the request and writes the audit entry; the file is
