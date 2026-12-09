@@ -51,7 +51,7 @@ await test('customer page: four steps only, no drawing, versions, SVG upload or 
   for (const gone of ['MapDocuments', 'LayoutManager', 'SetupProgress', 'StaffDrawingAccess', 'Draw plots', '14 days'])
     assert.ok(!p.includes(gone), gone)
   assert.match(p, /<LiveMapPanel /)
-  assert.match(p, /visible = all\.filter\(\(l\) => l\.status === 'published'\)/)
+  assert.match(p, /visible = all\.filter\(\(l\) => l\.status === 'published' && !floorPlanLayouts\.has\(l\.id\)\)/)
   const steps = read('components/plots/MapStepper.tsx')
   for (const s of ['Upload Blueprint', 'RE Team Building', 'Review & Approve', 'Live']) assert.ok(steps.includes(s), s)
   assert.match(steps, /aria-current=\{[^}]*'step'/)

@@ -79,6 +79,27 @@ export async function versionQa(db: Db, orgId: string, versionId: string): Promi
   return studioQa(list, { linked: list.length - open.length, matchable: m.links.length, unmatched: m.unmatchedShapes.length })
 }
 
+// ── Tower floor-plan binding (20260140) ───────────────────────────────────────────────────────────────────────
+
+export interface FloorBindingInput { orgId: string; versionId: string; viewType: 'masterplan' | 'tower_floor_plan'; towerName?: string | null; floorFrom?: number | null; floorTo?: number | null }
+
+/** Mark a draft as a tower's typical floor plan bound to floors from..to (or back to a masterplan). */
+export async function setFloorBinding(db: Db, a: FloorBindingInput): Promise<{ ok: true; viewType: string } | Fail> {
+  const v = await version(db, a.orgId, a.versionId)
+  if (!v) return fail(404, 'Version not found.')
+  if (!editable(v)) return fail(409, 'The tower and floors change only on a draft. Make a fix draft first.')
+  if (!(await mayDraw(db, v))) return fail(403, 'Staff may not work on this version.')
+  const plan = a.viewType === 'tower_floor_plan'
+  const tower = plan ? (a.towerName ?? '').trim() : ''
+  if (plan && (!tower || tower.length > 60)) return fail(422, 'Name the tower (up to 60 characters).')
+  if (plan && (a.floorFrom == null || a.floorTo == null || a.floorFrom > a.floorTo || a.floorFrom < -5 || a.floorTo > 300)) return fail(422, 'Give the floors as from–to, lowest first (for example 2 to 14).')
+  const { error } = await db.from('plot_map_versions').update(plan
+    ? { view_type: 'tower_floor_plan', tower_name: tower, floor_from: a.floorFrom, floor_to: a.floorTo }
+    : { view_type: 'masterplan', tower_name: null, floor_from: null, floor_to: null }).eq('id', v.id)
+  if (error) return fail(409, 'Could not save the tower and floors.')
+  return { ok: true, viewType: plan ? 'tower_floor_plan' : 'masterplan' }
+}
+
 // ── Backdrop ──────────────────────────────────────────────────────────────────────────────────────────────────
 
 export async function setBackdrop(db: Db, a: { orgId: string; versionId: string; bytes: Uint8Array | null }): Promise<{ ok: true; backdrop: boolean } | Fail> {
