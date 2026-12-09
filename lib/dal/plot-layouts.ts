@@ -161,7 +161,9 @@ export async function layoutProject(orgId: string, layoutId: string): Promise<st
 }
 
 export async function deleteLayout(orgId: string, layoutId: string): Promise<boolean> {
-  const { data } = await createServiceClient().from('plot_layouts').delete().eq('org_id', orgId).eq('id', layoutId).select('id').maybeSingle()
+  const { data, error } = await createServiceClient().from('plot_layouts').delete().eq('org_id', orgId).eq('id', layoutId).select('id').maybeSingle()
+  // A database refusal is not "not found": surface it so the screen says the delete failed.
+  if (error) throw new Error(`Could not delete the layout: ${error.message}`)
   return !!data
 }
 

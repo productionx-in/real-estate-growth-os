@@ -42,6 +42,8 @@ export async function unitDeleteBlockers(orgId: string, unitId: string, status: 
 
 /** "2 bookings and 1 site visit" */
 export function describeBlockers(b: Blocker[]): string {
-  const parts = b.map((x) => (x.what.startsWith('unit that is') ? `it is ${x.what.replace('unit that is ', '')}` : `${x.count} ${x.what}${x.count === 1 ? '' : 's'}`))
+  // "2 site visits", but "2 units on hold, booked or sold" (that noun comes first).
+  const plural = (what: string, n: number) => (n === 1 ? what : what.startsWith('unit ') ? `units ${what.slice(5)}` : `${what}s`)
+  const parts = b.map((x) => (x.what.startsWith('unit that is') ? `it is ${x.what.replace('unit that is ', '')}` : `${x.count} ${plural(x.what, x.count)}`))
   return parts.length <= 1 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
 }

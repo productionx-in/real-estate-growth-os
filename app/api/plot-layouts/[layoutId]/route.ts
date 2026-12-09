@@ -54,7 +54,9 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   if (!z.string().uuid().safeParse(layoutId).success || !z.string().uuid().safeParse(orgId).success) return NextResponse.json({ error: 'Invalid request' }, { status: 400 })
   const g = await gate(orgId, layoutId, true)
   if (g.response) return g.response
-  if (!(await deleteLayout(orgId, layoutId))) return NextResponse.json({ error: 'Layout not found.' }, { status: 404 })
+  let deleted: boolean
+  try { deleted = await deleteLayout(orgId, layoutId) } catch { return NextResponse.json({ error: 'Could not delete the layout. Try again, or contact support.' }, { status: 500 }) }
+  if (!deleted) return NextResponse.json({ error: 'Layout not found.' }, { status: 404 })
   await auditMember(request, g.context!, orgId, 'plot_layout.deleted', { type: 'plot_layout', id: layoutId }, {})
   return NextResponse.json({ ok: true })
 }

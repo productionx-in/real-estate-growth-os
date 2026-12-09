@@ -224,6 +224,22 @@ async function main() {
       assert.equal(await count(`SELECT count(*) n FROM public.org_audit_logs WHERE org_id=$1 AND target_id=$2 AND action IN ('plot_map.pause','plot_map.resume','plot_map.archive','plot_map.restore')`, [orgA, layout]), 4)
       assert.equal(await count(`SELECT count(*) n FROM public.org_audit_logs WHERE org_id=$1 AND action LIKE 'plot_map.%'`, [orgB]), 0, 'nothing logged for the other workspace')
     })
+
+    // 20260139: deleting a map (or its project) used to fail in the shape / request guards on the cascade.
+    await test('a live map with fix drafts, tickets and a closed request can be deleted; then its project too', async () => {
+      const D = await jiti.import(path.join(root, 'lib/dal/plot-layouts.ts'))
+      assert.ok(await count('SELECT count(*) n FROM public.plot_map_shapes WHERE project_id=$1', [pA]) > 0, 'the map has outlines')
+      const req = await count('SELECT count(*) n FROM public.plot_map_setup_requests WHERE layout_id=$1', [layout])
+      assert.equal(await D.deleteLayout(orgA, layout), true)
+      assert.equal(await count('SELECT count(*) n FROM public.plot_layouts WHERE id=$1', [layout]), 0)
+      assert.equal(await count('SELECT count(*) n FROM public.plot_map_versions WHERE layout_id=$1', [layout]), 0)
+      assert.equal(await count('SELECT count(*) n FROM public.plot_map_support_tickets WHERE layout_id=$1', [layout]), 0)
+      assert.equal(await count(`SELECT count(*) n FROM public.plot_map_setup_requests WHERE project_id=$1 AND layout_id IS NULL AND version_id IS NULL AND status='live'`, [pA]), req, 'the request stays, unlinked')
+      const { error } = await sdb.from('projects').delete().eq('id', pA).eq('org_id', orgA)
+      assert.equal(error, null, error?.message)
+      assert.equal(await count('SELECT count(*) n FROM public.plot_map_shapes WHERE project_id=$1', [pA]), 0)
+      assert.ok(await count('SELECT count(*) n FROM public.plot_layouts WHERE project_id=$1', [pB]) >= 1, 'the other workspace keeps its map')
+    })
   } finally {
     await c.query('DELETE FROM public.plot_map_support_tickets WHERE org_id = ANY($1)', [[orgA, orgB]]).catch(() => {})
     await c.query('DELETE FROM public.plot_map_setup_requests WHERE org_id = ANY($1)', [[orgA, orgB]]).catch(() => {})

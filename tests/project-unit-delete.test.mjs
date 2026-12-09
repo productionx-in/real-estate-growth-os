@@ -20,6 +20,7 @@ test('the reasons read naturally', () => {
   assert.equal(d.describeBlockers([{ what: 'booking', count: 2 }]), '2 bookings')
   assert.equal(d.describeBlockers([{ what: 'booking', count: 1 }, { what: 'site visit', count: 3 }, { what: 'deal', count: 1 }]), '1 booking, 3 site visits and 1 deal')
   assert.equal(d.describeBlockers([{ what: 'unit that is booked', count: 1 }]), 'it is booked')
+  assert.equal(d.describeBlockers([{ what: 'unit on hold, booked or sold', count: 2 }]), '2 units on hold, booked or sold')
 })
 
 test('project delete: owners and admins, exact name, refused with the reasons while anything real is attached, audited', () => {

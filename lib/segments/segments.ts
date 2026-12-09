@@ -5,7 +5,7 @@
 // A dynamic segment is a set of lead filters (lib/leads/view-filters.ts) evaluated when it is opened. A fixed list is
 // a hand-picked set of leads. Either way the reader's lead scope always applies (applyLeadFilters), so a shared
 // segment never shows a sales executive anyone else's leads.
-import { CREATED, FOCI, MANAGER_ROLES, SOURCE_LABELS, isEmpty, normalizeFilters, type LeadFilters } from '@/lib/leads/view-filters'
+import { FOCI, createdLabel, MANAGER_ROLES, SOURCE_LABELS, isEmpty, normalizeFilters, type LeadFilters } from '@/lib/leads/view-filters'
 import { STATUS_LABELS } from '@/lib/leads/transitions'
 import type { MemberRole } from '@/types/database'
 
@@ -78,7 +78,8 @@ export function describeFilters(raw: unknown, projectNames: Record<string, strin
   if (f.source) out.push(`Source: ${or(f.source.map((s) => SOURCE_LABELS[s]))}`)
   if (f.priority) out.push(`Priority: ${or(f.priority.map((p) => p[0].toUpperCase() + p.slice(1)))}`)
   if (f.project) out.push(`Project: ${projectNames[f.project] ?? 'a project that no longer exists'}`)
-  if (f.created) out.push(`Created: ${CREATED[f.created].toLowerCase()}`)
+  const added = createdLabel(f)
+  if (added) out.push(`Created: ${f.from || f.to ? added : added.toLowerCase()}`)
   if (f.tag) out.push(`Tag: ${f.tag}`)
   if (f.q) out.push(`Name, phone or e-mail contains “${f.q}”`)
   return out
