@@ -15,6 +15,13 @@ const nextConfig: NextConfig = {
     // their own changes straight away — on phones too.
     staleTimes: { dynamic: 30, static: 180 },
   },
+  async headers() {
+    return [
+      // Brand marks are static files under public/brand/. A file is never edited in place: a changed mark gets a new
+      // file name, so browsers and the CDN can keep the old one for a year without checking.
+      { source: '/brand/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
+    ]
+  },
   webpack(config, { dev }) {
     // The difference on Vercel is the restored build cache: production builds there resumed webpack's on-disk cache
     // from earlier builds, which can grow far beyond what compiling the app needs. Production builds compile from

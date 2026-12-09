@@ -33,15 +33,25 @@ export default async function TeamPage({ params }: PageProps) {
   }
   const service = createServiceClient()
 
-  // 1. Fetch subscription seat metrics
-  const seatUsage = await getSubscriptionAndSeatUsage(workspace.org.id)
-
-  // 2. Fetch organisation members
-  const { data: memberRows, error: membersError } = await service
-    .from('org_members')
-    .select('id, org_id, profile_id, role, status, joined_at')
-    .eq('org_id', workspace.org.id)
-    .order('joined_at', { ascending: true })
+  // Seat metrics, members, pending invitations and this month's targets don't depend on each other: fetch them together.
+  const month = monthKey()
+  const [seatUsage, { data: memberRows, error: membersError }, { data: invitationRows }, targets, progress] = await Promise.all([
+    getSubscriptionAndSeatUsage(workspace.org.id),
+    service
+      .from('org_members')
+      .select('id, org_id, profile_id, role, status, joined_at')
+      .eq('org_id', workspace.org.id)
+      .order('joined_at', { ascending: true }),
+    service
+      .from('org_invitations')
+      .select('id, email, role, created_at, expires_at, status')
+      .eq('org_id', workspace.org.id)
+      .eq('status', 'pending')
+      .gt('expires_at', new Date().toISOString())
+      .order('created_at', { ascending: false }),
+    listTargets(workspace.org.id, month),
+    monthProgress(workspace.org.id, month),
+  ])
 
   if (membersError) {
     return (
@@ -98,15 +108,6 @@ export default async function TeamPage({ params }: PageProps) {
     }
   })
 
-  // 6. Fetch pending invitations for this organization
-  const { data: invitationRows } = await service
-    .from('org_invitations')
-    .select('id, email, role, created_at, expires_at, status')
-    .eq('org_id', workspace.org.id)
-    .eq('status', 'pending')
-    .gt('expires_at', new Date().toISOString())
-    .order('created_at', { ascending: false })
-
   const pendingInvitations: PendingInvitationItem[] = (invitationRows ?? []).map((inv) => ({
     id: inv.id,
     email: inv.email,
@@ -116,9 +117,6 @@ export default async function TeamPage({ params }: PageProps) {
     status: 'pending',
   }))
 
-  // 7. This month's targets and progress (owners, admins and managers set them).
-  const month = monthKey()
-  const [targets, progress] = await Promise.all([listTargets(workspace.org.id, month), monthProgress(workspace.org.id, month)])
   const sellers = teamMembers.filter((m) => m.status === 'active' && ['manager', 'team_lead', 'sales_exec'].includes(m.role))
 
   return (

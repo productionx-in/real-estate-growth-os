@@ -4,7 +4,7 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 
-export function SiteLink({ href, className, children }: { href: string; className?: string; children: ReactNode }) {
+export function SiteLink({ href, className, children, prefetch }: { href: string; className?: string; children: ReactNode; prefetch?: boolean }) {
   if (/^https:\/\//i.test(href)) return <a href={href} target="_blank" rel="noopener noreferrer" className={className}>{children}</a>
-  return <Link href={href} className={className}>{children}</Link>
+  return <Link href={href} prefetch={prefetch} className={className}>{children}</Link>
 }

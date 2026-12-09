@@ -219,7 +219,7 @@ async function handleSubmit(e: React.FormEvent) {
 
           <p className="text-center text-[12px] text-[var(--foreground-muted)]">
             Already have an account?{' '}
-            <Link href="/login" className="text-[var(--brand)] hover:underline font-medium">
+            <Link href="/login" prefetch={false} className="text-[var(--brand)] hover:underline font-medium">
               Sign in
             </Link>
           </p>

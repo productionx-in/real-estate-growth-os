@@ -15,7 +15,7 @@ import { audienceHome } from '@/lib/workspace/select'
 import { AuthFrame } from '@/components/auth/AuthFrame'
 import { CustomerSignIn } from '@/components/login/CustomerSignIn'
 
-export const metadata: Metadata = { title: 'Sign In' }
+export const metadata: Metadata = { title: 'Sign In', robots: { index: false, follow: false } }
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ for?: string; redirectTo?: string; error?: string; mode?: string }> }) {
   const sp = await searchParams
@@ -67,7 +67,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       </Suspense>
       {!staff && (
         <p className="mt-6 text-center text-[13px] text-[var(--foreground-muted)]">
-          New to RE? <Link href="/demo" className="font-medium text-[var(--brand)] hover:underline">Book a demo</Link>
+          New to RE? <Link href="/demo" prefetch={false} className="font-medium text-[var(--brand)] hover:underline">Book a demo</Link>
         </p>
       )}
     </div>

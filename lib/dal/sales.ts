@@ -116,7 +116,8 @@ export async function getSiteVisits(
   if (filters?.leadId) query = query.eq('lead_id', filters.leadId)
   if (filters?.status) query = query.eq('status', filters.status)
 
-  const { data } = await query.order('scheduled_at', { ascending: false })
+  // Newest first, at most 500: the list endpoint is never unbounded.
+  const { data } = await query.order('scheduled_at', { ascending: false }).limit(500)
   return (data || []) as unknown as SiteVisit[]
 }
 

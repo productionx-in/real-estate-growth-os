@@ -1,6 +1,6 @@
-// Lead list: the building animation inside the shell while leads load.
-import { ShellLoader } from '@/components/brand/ShellLoader'
+// Shown at once on navigation while this page's data loads (shell stays put).
+import { PageSkeleton } from '@/components/layout/PageSkeleton'
 
 export default function Loading() {
-  return <ShellLoader label="Loading leads…" />
+  return <PageSkeleton variant="list" label="Loading leads" />
 }

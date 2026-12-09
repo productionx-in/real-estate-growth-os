@@ -7,6 +7,7 @@ import { pagesIn } from '@/lib/marketing/site-pages'
 import { BrandMark } from './BrandMark'
 import { MobileMenu } from './MobileMenu'
 import { SiteLink } from './SiteLink'
+import { OpenWorkspaceLink } from './OpenWorkspaceLink'
 
 const MENUS = [
   { label: 'Product', items: pagesIn('product') },
@@ -34,7 +35,7 @@ export function MarketingHeader({ cta = { label: 'Book a demo', href: '/demo' } 
                 <ul className="ceramic p-2">
                   {m.items.map((p) => (
                     <li key={p.path}>
-                      <Link href={p.path} className="block rounded-xl px-3 py-2.5 hover:bg-surface-hover focus-visible:bg-surface-hover">
+                      <Link href={p.path} prefetch={false} className="block rounded-xl px-3 py-2.5 hover:bg-surface-hover focus-visible:bg-surface-hover">
                         <span className="block text-[14px] font-semibold text-foreground">{p.label}</span>
                         <span className="block text-[13px] text-muted">{p.blurb}</span>
                       </Link>
@@ -49,8 +50,8 @@ export function MarketingHeader({ cta = { label: 'Book a demo', href: '/demo' } 
           ))}
         </nav>
         <div className="flex items-center gap-2">
-          <Link href="/login" className="hidden sm:inline-flex px-3 py-2 text-[14px] font-medium text-foreground hover:text-[var(--brand)]">Sign in</Link>
-          <SiteLink href={cta.href} className="rounded-full bg-[var(--ink)] px-4 py-2 text-[14px] font-semibold text-[#fff] shadow-sm transition-colors hover:bg-brand">
+          <OpenWorkspaceLink className="hidden sm:inline-flex px-3 py-2 text-[14px] font-medium text-foreground hover:text-[var(--brand)]" />
+          <SiteLink href={cta.href} prefetch={cta.href === "/demo" ? false : undefined} className="rounded-full bg-[var(--ink)] px-4 py-2 text-[14px] font-semibold text-[#fff] shadow-sm transition-colors hover:bg-brand">
             {cta.label}
           </SiteLink>
           <MobileMenu groups={[...MENUS.map((m) => ({ label: m.label, links: m.items.map((p) => ({ href: p.path, label: p.label })) })),

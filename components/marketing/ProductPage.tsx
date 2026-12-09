@@ -195,7 +195,7 @@ export function ProductPage({ c }: { c: ProductPageContent }) {
             <p className="mt-3 text-[15px] text-muted leading-relaxed">{c.closing?.body ?? 'We set up the demo around your projects, teams and lead sources, and answer what matters to you — including what RE does not do.'}</p>
           </div>
           <div className="flex flex-col gap-3">
-            <Link href="/demo" className={btnPrimary}>Book a demo</Link>
+            <Link href="/demo" prefetch={false} className={btnPrimary}>Book a demo</Link>
             <Link href="/migration" className={btnSecondary}>Request a migration assessment</Link>
             <Link href="/contact" className="text-center text-[14px] font-semibold text-[var(--brand)] hover:underline">Contact the team</Link>
           </div>
