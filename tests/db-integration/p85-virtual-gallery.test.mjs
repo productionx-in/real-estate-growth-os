@@ -31,7 +31,10 @@ async function main() {
   const orgA = await org('a'), orgB = await org('b')
   const project = async (o, slug) => (await one(`INSERT INTO public.projects (org_id, name, slug, category) VALUES ($1,$2,$3,'plotted_developments') RETURNING id`, [o, `Vista ${slug}`, `${slug}-${RUN}`])).id
   const pA = await project(orgA, 'ga'), pB = await project(orgB, 'gb')
-  const prof = (await one(`INSERT INTO public.profiles (full_name) VALUES ('Gallery tester') RETURNING id`)).id
+  const { data: au, error: auErr } = await sdb.auth.admin.createUser({ email: `p85-${RUN}@repx-mail-check.com`, password: `Pw-${RUN}-Xy9!long`, email_confirm: true, user_metadata: { full_name: 'Gallery tester' } })
+  if (auErr) throw auErr
+  const authId = au.user.id
+  const prof = (await one('SELECT id FROM public.profiles WHERE auth_user_id = $1', [authId]) ?? await one('INSERT INTO public.profiles (auth_user_id, full_name) VALUES ($1, $2) RETURNING id', [authId, 'Gallery tester'])).id
   const names = (o, p, s) => G.aerialPaths(o, p, s)
 
   try {
@@ -116,7 +119,7 @@ async function main() {
   } finally {
     await sdb.storage.from(G.GALLERY_BUCKET).remove([`${orgA}/${pA}/aerial-abc123.webp`, `${orgA}/${pA}/aerial-abc123-m.webp`]).catch(() => {})
     await c.query('DELETE FROM public.organisations WHERE id = ANY($1)', [[orgA, orgB]]).catch(() => {})
-    await c.query('DELETE FROM public.profiles WHERE id = $1', [prof]).catch(() => {})
+    await c.query('DELETE FROM auth.users WHERE id = $1', [authId]).catch(() => {})
     await c.end()
   }
   console.log(`\nP85 virtual gallery: ${passed} checks passed.`)
