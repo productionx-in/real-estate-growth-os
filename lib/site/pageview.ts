@@ -3,7 +3,7 @@
 // Nothing identifies a person: no cookie, no IP address, no user agent string; the visit id lives in one tab.
 import { SITE_PAGES } from '@/lib/marketing/site-pages'
 
-export const PUBLIC_PATHS: ReadonlySet<string> = new Set(['/', '/contact', '/privacy', '/terms', '/refund-policy', ...SITE_PAGES.map((p) => p.path)])
+export const PUBLIC_PATHS: ReadonlySet<string> = new Set(['/', '/contact', '/privacy', '/terms', '/refund-cancellation', '/data-deletion', '/security', '/disclaimer', '/about', ...SITE_PAGES.map((p) => p.path)])
 
 export type Device = 'mobile' | 'tablet' | 'desktop'
 

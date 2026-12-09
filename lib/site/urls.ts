@@ -47,7 +47,11 @@ export const ROUTES = {
   migration: '/migration',
   privacy: '/privacy',
   terms: '/terms',
-  refundPolicy: '/refund-policy',
+  refundCancellation: '/refund-cancellation',
+  dataDeletion: '/data-deletion',
+  security: '/security',
+  disclaimer: '/disclaimer',
+  about: '/about',
   contact: '/contact',
   login: '/login',
   resetPassword: '/reset-password',
@@ -62,9 +66,9 @@ export const ROUTES = {
 export const MARKETING_PATHS: string[] = [ROUTES.home, ...SITE_PAGES.map((p) => p.path)]
 
 /** Pages that search engines may index (everything else is noindex). */
-/** Legal and company pages: public and always light; indexed (meta robots) and in the sitemap only once the company
- *  particulars in lib/legal.ts are confirmed. */
-export const LEGAL_PATHS: string[] = [ROUTES.privacy, ROUTES.terms, ROUTES.refundPolicy, ROUTES.contact]
+/** Legal and company pages: public and always light; indexed and in the sitemap (LEGAL.confirmed in lib/legal.ts). The old
+ *  /refund-policy, /privacy-policy and /terms-of-service redirect permanently (next.config.ts). */
+export const LEGAL_PATHS: string[] = [ROUTES.privacy, ROUTES.terms, ROUTES.refundCancellation, ROUTES.dataDeletion, ROUTES.security, ROUTES.disclaimer, ROUTES.about, ROUTES.contact]
 
 export const INDEXABLE_PATHS: string[] = [...MARKETING_PATHS, ...LEGAL_PATHS]
 export const isIndexablePath = (path: string) => INDEXABLE_PATHS.includes(path) || /^\/p\/[a-z0-9-]{1,80}$/.test(path)

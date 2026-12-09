@@ -1,6 +1,5 @@
-// components/legal/LegalPage.tsx — shared layout for the legal pages: a contents list with anchors, readable line
-// length, and a notice while the text is being finalised (lib/legal.ts). Unknown facts render as <Pending>, a visibly
-// marked placeholder — never as invented values.
+// components/legal/LegalPage.tsx — shared layout for the legal pages: a contents list with anchors and readable line
+// length. <Pending> remains for any future unconfirmed fact: a visibly marked placeholder, never an invented value.
 import Link from 'next/link'
 import { MarketingShell } from '@/components/marketing/MarketingShell'
 import { LEGAL, legalEntity } from '@/lib/legal'
@@ -13,11 +12,6 @@ export function LegalPage({ title, intro, sections }: { title: string; intro: Re
       <article className="mx-auto max-w-3xl px-4 sm:px-6 py-14">
         <h1 className="text-[32px] font-bold tracking-tight">{title}</h1>
         <p className="mt-2 text-[14px] text-[var(--foreground-muted)]">Last updated {LEGAL.lastUpdated} · {legalEntity()}</p>
-        {!LEGAL.confirmed && (
-          <p role="note" className="mt-5 rounded-xl border border-[var(--warning)]/30 bg-[var(--warning-bg)] px-4 py-3 text-[14px] text-[var(--warning)]">
-            Draft — this document is being finalised. Items marked “to be confirmed” will be completed before it takes effect.
-          </p>
-        )}
         <div className="mt-6 text-[16px] leading-relaxed text-[var(--foreground)]">{intro}</div>
         <nav aria-label="Contents" className="mt-8 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-5">
           <p className="text-[13px] font-semibold uppercase tracking-wider text-[var(--foreground-subtle)]">Contents</p>
@@ -34,7 +28,11 @@ export function LegalPage({ title, intro, sections }: { title: string; intro: Re
         <nav aria-label="Related policies" className="mt-14 border-t border-[var(--border)] pt-6 text-[14px] flex flex-wrap gap-x-5 gap-y-2">
           <Link className="text-[var(--brand)] hover:underline" href="/privacy">Privacy Policy</Link>
           <Link className="text-[var(--brand)] hover:underline" href="/terms">Terms of Service</Link>
-          <Link className="text-[var(--brand)] hover:underline" href="/refund-policy">Refund &amp; Cancellation Policy</Link>
+          <Link className="text-[var(--brand)] hover:underline" href="/refund-cancellation">Refund &amp; Cancellation</Link>
+          <Link className="text-[var(--brand)] hover:underline" href="/data-deletion">Data deletion</Link>
+          <Link className="text-[var(--brand)] hover:underline" href="/security">Security</Link>
+          <Link className="text-[var(--brand)] hover:underline" href="/disclaimer">Disclaimer</Link>
+          <Link className="text-[var(--brand)] hover:underline" href="/about">About</Link>
           <Link className="text-[var(--brand)] hover:underline" href="/contact">Contact</Link>
         </nav>
       </article>

@@ -15,6 +15,14 @@ const nextConfig: NextConfig = {
     // their own changes straight away — on phones too.
     staleTimes: { dynamic: 30, static: 180 },
   },
+  // Old and alternative legal URLs stay valid (links already shared, app-review forms): permanent redirects.
+  async redirects() {
+    return [
+      { source: '/privacy-policy', destination: '/privacy', permanent: true },
+      { source: '/terms-of-service', destination: '/terms', permanent: true },
+      { source: '/refund-policy', destination: '/refund-cancellation', permanent: true },
+    ]
+  },
   async headers() {
     return [
       // Brand marks are static files under public/brand/. A file is never edited in place: a changed mark gets a new

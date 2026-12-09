@@ -1,20 +1,16 @@
-// app/refund-policy/page.tsx — Refund & Cancellation Policy. States only what the product enforces today (manual
+// app/refund-cancellation/page.tsx — Refund & Cancellation Policy. States only what the product enforces today (manual
 // renewals, read-only after expiry, duplicate payments recorded for refund, approval before any refund, credit notes).
-// Commercial terms Production X has not decided yet (lib/legal.ts REFUND_TERMS) appear as marked placeholders.
-// Not indexed until the company particulars and terms are confirmed.
+// Anything beyond that is reviewed case by case (lib/legal.ts REFUND_TERMS); no fixed refund promise is invented.
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ContactLine, LegalPage, Pending } from '@/components/legal/LegalPage'
+import { ContactLine, LegalPage } from '@/components/legal/LegalPage'
 import { LEGAL, REFUND_TERMS, legalEntity } from '@/lib/legal'
 
 export const metadata: Metadata = {
   title: { absolute: `Refund & Cancellation Policy — ${LEGAL.product}` },
   description: `How cancellations, renewals and refunds work for ${LEGAL.product} subscriptions: what happens to your workspace and data, duplicate payments, and how to request a refund.`,
-  robots: LEGAL.confirmed ? undefined : { index: false, follow: true },
-  alternates: { canonical: '/refund-policy' },
+  alternates: { canonical: '/refund-cancellation' },
 }
-
-const term = (value: string | null, what: string) => value ?? <Pending what={what} />
 
 export default function RefundPolicyPage() {
   return (
@@ -50,7 +46,7 @@ export default function RefundPolicyPage() {
               <li>Owners and admins can export their data while the workspace is read-only, or ask us to help.</li>
               <li>To close your workspace permanently, contact us; we will confirm the export period before any data is erased.</li>
             </ul>
-            <p>Unused part of a paid period: {term(REFUND_TERMS.unusedPeriod, 'whether the unused part of a monthly or annual period is refunded')}.</p>
+            <p>Unused part of a paid period: it {REFUND_TERMS.unusedPeriod}.</p>
           </>,
         },
         {
@@ -58,8 +54,8 @@ export default function RefundPolicyPage() {
           body: <ul>
             <li><strong>Duplicate or excess payments:</strong> if you pay the same invoice twice, or pay more than the invoice amount, the extra payment is recorded against your account and refunded in full once verified.</li>
             <li><strong>Payments we cannot apply:</strong> a payment for an invoice that was already cancelled is refunded in full.</li>
-            <li><strong>First payment:</strong> {term(REFUND_TERMS.firstPaymentWindow, 'whether a first payment can be refunded within a set period, and how long')}.</li>
-            <li><strong>Onboarding or setup fees:</strong> {term(REFUND_TERMS.setupFees, 'whether onboarding or setup fees are refundable')}.</li>
+            <li><strong>First payment:</strong> {REFUND_TERMS.firstPaymentWindow}.</li>
+            <li><strong>Onboarding or setup fees:</strong> these {REFUND_TERMS.setupFees}.</li>
             <li>Any other refund is at our discretion or where the law requires it.</li>
           </ul>,
         },
@@ -80,7 +76,7 @@ export default function RefundPolicyPage() {
               <ContactLine email={LEGAL.supportEmail} what="billing contact email" />. Include the invoice number and the payment
               reference from your bank or UPI app.
             </p>
-            <p>We respond within {REFUND_TERMS.responseDays !== null ? `${REFUND_TERMS.responseDays} working days` : <Pending what="number of working days to respond" />}.</p>
+            <p>We respond within {REFUND_TERMS.responseDays !== null ? `${REFUND_TERMS.responseDays} working days` : 'a reasonable time, and we will tell you the outcome in writing'}.</p>
             <p>If money left your account but the payment shows as failed, contact us with the reference: we will check it with the payment provider.</p>
           </>,
         },
