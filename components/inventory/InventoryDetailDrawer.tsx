@@ -3,6 +3,11 @@
 import { useStatusLabels } from '@/components/settings/WorkspacePrefs'
 import { useWorkspacePrefs } from '@/components/settings/WorkspacePrefs'
 import { useState, useEffect, useCallback } from 'react'
+import Link from 'next/link'
+import { useParams, useRouter } from 'next/navigation'
+import { Button } from '@/components/ui'
+import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog'
+import { toast } from '@/components/ui/toast'
 import {
   X,
   Maximize2,
@@ -78,15 +83,22 @@ export function InventoryDetailDrawer({
 
   const item = detailsOverride && detailsOverride.id === initialItem.id ? { ...initialItem, ...detailsOverride } : initialItem
 
-  // Owners and admins: a unit on hold, booked or sold (or with a booking) is refused by the server with the reason.
+  // Owners and admins. The server refuses only an active booking, hold or blocking, or a sold unit (with a link to
+  // the booking); linked plot-map shapes stay on the map, unlinked.
+  const router = useRouter()
+  const { orgSlug } = useParams<{ orgSlug: string }>()
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [blockedBooking, setBlockedBooking] = useState<string | null>(null)
   async function deleteUnit() {
-    if (!window.confirm(`Delete unit ${item.unit_number}? Its status history goes with it. This can’t be undone.`)) return
-    setDeleting(true); setDeleteError(null)
+    setDeleting(true); setDeleteError(null); setBlockedBooking(null)
     try {
-      const res = await fetch(`/api/inventory/${item.id}`, { method: 'DELETE' })
+      const res = await fetch(`/api/inventory/${item.id}`, { method: 'DELETE', cache: 'no-store' })
       const out = await res.json().catch(() => ({}))
-      if (!res.ok) { setDeleteError(out.error ?? 'Could not delete the unit.'); return }
+      if (!res.ok) { setConfirmDelete(false); setDeleteError(out.error ?? 'Could not delete the unit.'); setBlockedBooking(out.bookingId ?? null); return }
+      toast.success(`Unit ${item.unit_number} deleted${out.unlinkedShapes ? ' · unlinked from the plot map' : ''}`)
+      setConfirmDelete(false)
       onUpdateSuccess?.()
+      router.refresh()
       onClose()
     } catch { setDeleteError('Network error. Please try again.') } finally { setDeleting(false) }
   }
@@ -208,7 +220,7 @@ export function InventoryDetailDrawer({
           <div className="flex items-center gap-2">
             <button
               onClick={onClose}
-              className="w-8 h-8 rounded-md flex items-center justify-center text-[var(--foreground-muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface)] transition-colors"
+              className="size-8 pointer-coarse:size-11 rounded-md flex items-center justify-center text-[var(--foreground-muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface)] transition-colors"
               title="Close (Esc)"
               aria-label="Close inventory unit details"
             >
@@ -297,7 +309,7 @@ export function InventoryDetailDrawer({
               {canDeleteInventory && (
                 <button
                   type="button"
-                  onClick={deleteUnit}
+                  onClick={() => setConfirmDelete(true)}
                   disabled={deleting}
                   aria-label={`Delete unit ${item.unit_number}`}
                   className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-danger bg-[var(--surface)] border border-danger/30 rounded-lg hover:bg-danger-bg transition-colors disabled:opacity-60"
@@ -307,7 +319,12 @@ export function InventoryDetailDrawer({
                 </button>
               )}
             </div>
-            {deleteError && <p role="alert" className="text-[12px] text-danger">{deleteError}</p>}
+            {deleteError && (
+              <p role="alert" className="text-[12px] text-danger">
+                {deleteError}
+                {blockedBooking && <Link href={`/${orgSlug}/sales?tab=bookings`} className="ml-2 font-medium text-brand hover:underline">View booking →</Link>}
+              </p>
+            )}
           </div>
 
           {/* SECTION B: Property Specifications (Category-Aware) */}
@@ -691,6 +708,16 @@ export function InventoryDetailDrawer({
           </div>
         </div>
       </ModalShell>
+
+      <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+        <DialogContent title={`Delete unit ${item.unit_number}?`}
+          description="If it is linked to a plot map, the shape stays on the map, unlinked. If it had bookings in the past, it is archived so that history keeps it.">
+          <DialogFooter>
+            <DialogClose asChild><Button variant="secondary">Cancel</Button></DialogClose>
+            <Button variant="danger" disabled={deleting} onClick={deleteUnit}>{deleting ? 'Deleting…' : 'Delete unit'}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Status Modal Trigger */}
       {showQuote && <UnitQuoteDialog unitId={item.id} orgId={item.org_id} onClose={() => setShowQuote(false)} />}

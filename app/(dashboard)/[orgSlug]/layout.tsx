@@ -18,6 +18,7 @@ import { ModuleGate } from '@/components/layout/ModuleGate'
 import { DemoBanner } from '@/components/layout/DemoBanner'
 import { PushAlertsPrompt } from '@/components/notifications/PushAlertsPrompt'
 import { NavProgress } from '@/components/layout/NavProgress'
+import { FreshAfterSave } from '@/components/layout/FreshAfterSave'
 import { getWorkspaceSettings } from '@/lib/dal/workspace-settings'
 import { hiddenByWorkspace } from '@/lib/settings/visibility'
 import { WorkspacePrefsProvider } from '@/components/settings/WorkspacePrefs'
@@ -60,6 +61,7 @@ export default async function OrgLayout({ children, params }: OrgLayoutProps) {
   return (
     <div className="flex h-dvh overflow-hidden bg-[var(--background)] print:block print:h-auto print:overflow-visible">
       <NavProgress />
+      <FreshAfterSave />
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-[13px] focus:font-medium focus:shadow-md">
         Skip to content
       </a>
@@ -99,7 +101,7 @@ export default async function OrgLayout({ children, params }: OrgLayoutProps) {
         <main id="main" className="min-w-0 flex-1 overflow-x-clip overflow-y-auto pb-[calc(var(--bottom-nav-height)+env(safe-area-inset-bottom)+5rem)] md:pb-24 print:overflow-visible print:pb-0">
           {/* In the page flow (scrolls away with the content) rather than pinned above it, so it never covers the page. */}
           <div className="contents print:hidden"><PushAlertsPrompt /></div>
-          <WorkspacePrefsProvider value={{ areaUnitBuilt: inv.areaUnitBuilt, areaUnitLand: inv.areaUnitLand, canDeleteInventory: workspace.isAdmin, statusLabels: inv.statusLabels, ownerSells: sales.ownerSells, teamsEnabled: sales.teamsEnabled }}><ModuleGate disabled={disabledModules} hidden={hiddenModules} canShow={workspace.isAdmin} orgSlug={workspace.org.slug} labels={{ ...MODULES }}>{children}</ModuleGate></WorkspacePrefsProvider>
+          <WorkspacePrefsProvider value={{ areaUnitBuilt: inv.areaUnitBuilt, areaUnitLand: inv.areaUnitLand, canDeleteInventory: workspace.isAdmin, canManageInventory: ['owner', 'admin', 'manager'].includes(workspace.role), statusLabels: inv.statusLabels, ownerSells: sales.ownerSells, teamsEnabled: sales.teamsEnabled }}><ModuleGate disabled={disabledModules} hidden={hiddenModules} canShow={workspace.isAdmin} orgSlug={workspace.org.slug} labels={{ ...MODULES }}>{children}</ModuleGate></WorkspacePrefsProvider>
         </main>
       </div>
       <div className="contents print:hidden">

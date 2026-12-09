@@ -315,7 +315,7 @@ export function BulkImportModal({
 
             <button
               onClick={onClose}
-              className="w-8 h-8 rounded-md flex items-center justify-center text-[var(--foreground-muted)] hover:bg-[var(--surface)] transition-colors ml-2"
+              className="size-8 pointer-coarse:size-11 rounded-md flex items-center justify-center text-[var(--foreground-muted)] hover:bg-[var(--surface)] transition-colors ml-2"
               aria-label="Close modal"
             >
               <X className="w-4 h-4" />

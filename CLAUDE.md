@@ -31,6 +31,8 @@ Invoke by name when the task is known (`/ui-ux-pro-max`, `/postgres-patterns`). 
   only from workspaces whose owner opted in (revocable) AND whose signed agreement ref is recorded; never widen it.
 - Leads live in `public.leads_all`; `public.leads` is a `security_invoker` view of non-archived rows
   (20260073). New lead columns: alter `leads_all`, then recreate the view. Deleting a lead archives it (30 days).
+- Units likewise: `public.inventory_items` is a `security_invoker` view of `inventory_items_all` (20260134). New unit
+  columns: alter `inventory_items_all`, then recreate the view. Delete units only via `delete_inventory_unit`.
 - Post-sign-in redirects go through `safeRedirectPath` (`lib/auth/safe-redirect.ts`).
 - Passwords follow `lib/auth/password-policy.ts`.
 - UI: build from `components/ui` and semantic tokens (`bg-surface`, `text-muted`, `text-danger`…) in
