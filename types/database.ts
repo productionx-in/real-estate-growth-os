@@ -578,6 +578,11 @@ export interface Database {
           restored_by: string | null
           created_at: string
           updated_at: string
+          pending_plan_version_id: string | null
+          pending_billing_cycle: 'monthly' | 'annual' | null
+          pending_invoice_id: string | null
+          pending_requested_at: string | null
+          pending_requested_by: string | null
         }
         Insert: {
           id?: string
@@ -600,6 +605,11 @@ export interface Database {
           restored_by?: string | null
           created_at?: string
           updated_at?: string
+          pending_plan_version_id?: string | null
+          pending_billing_cycle?: 'monthly' | 'annual' | null
+          pending_invoice_id?: string | null
+          pending_requested_at?: string | null
+          pending_requested_by?: string | null
         }
         Update: {
           id?: string
@@ -622,6 +632,11 @@ export interface Database {
           restored_by?: string | null
           created_at?: string
           updated_at?: string
+          pending_plan_version_id?: string | null
+          pending_billing_cycle?: 'monthly' | 'annual' | null
+          pending_invoice_id?: string | null
+          pending_requested_at?: string | null
+          pending_requested_by?: string | null
         }
         Relationships: [
           {

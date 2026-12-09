@@ -5,7 +5,7 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { CreditCard, FileText, Plus, RefreshCw, Sparkles, Users } from 'lucide-react'
+import { Clock, CreditCard, FileText, Plus, RefreshCw, Sparkles, Users, X } from 'lucide-react'
 import { Alert, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input } from '@/components/ui'
 import { cn } from '@/lib/utils/cn'
 import { INVOICE_TYPE_LABEL, RENEWAL_WINDOW_DAYS, STATUS_LABEL, billingNotice, daysLeft, rupees } from '@/lib/billing/plans'
@@ -51,6 +51,7 @@ export function BillingClient({ orgId, orgSlug, orgName, overview, payOnline }: 
   const left = daysLeft(sub?.periodEnd)
   const banner = billingNotice(sub?.status ?? null, sub?.periodEnd ?? null)
   const canChoosePlan = !sub || !['active', 'past_due'].includes(sub.status)
+  const pending = overview.pendingRequest
   const canRenew = !!sub && ['active', 'past_due'].includes(sub.status) && (left === null || left <= RENEWAL_WINDOW_DAYS)
   const currentPlan = overview.plans.find((p) => p.code === sub?.planCode)
 
@@ -114,7 +115,27 @@ export function BillingClient({ orgId, orgSlug, orgName, overview, payOnline }: 
       {banner && <Alert tone={banner.tone}>{banner.text}</Alert>}
       {error && <Alert tone="danger">{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
-      {!payOnline && open.length > 0 && (
+      {pending && (
+        <div role="status" className="flex flex-col gap-3 rounded-2xl border border-warning/30 bg-warning-bg p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 gap-3">
+            <Clock aria-hidden className="mt-0.5 size-5 shrink-0 text-warning" />
+            <div className="min-w-0 text-[13px]">
+              <p className="font-semibold text-foreground">{pending.planName} ({pending.cycle}) — pending {payOnline ? 'payment' : 'approval'}</p>
+              <p className="text-muted">
+                Invoice {pending.invoiceNumber} · <span className="tabular">{rupees(pending.totalPaise)}</span> incl. GST.
+                {' '}Your current plan, seats and limits stay as they are until {payOnline ? 'it is paid' : 'the RE team confirms payment'}.
+              </p>
+            </div>
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            {payOnline && <Button size="sm" disabled={!!busy} onClick={() => pay(pending.invoiceId)}>{busy === `pay-${pending.invoiceId}` ? 'Opening…' : 'Pay now'}</Button>}
+            <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => act('cancel', { action: 'cancel_request' })}>
+              <X aria-hidden /> {busy === 'cancel' ? 'Cancelling…' : 'Cancel request'}
+            </Button>
+          </div>
+        </div>
+      )}
+      {!payOnline && open.length > 0 && !(pending && open.length === 1) && (
         <Alert tone="info">Online payment isn&apos;t available yet. Your invoices are below — contact us to pay them.</Alert>
       )}
 
@@ -144,7 +165,9 @@ export function BillingClient({ orgId, orgSlug, orgName, overview, payOnline }: 
               </Button>
             )}
             {sub && ['trial', 'pending_payment', 'expired', 'canceled'].includes(sub.status) && (
-              <p className="text-[13px] text-muted">Choose a plan below; it starts as soon as the first invoice is paid. Your team and data stay as they are.</p>
+              <p className="text-[13px] text-muted">{payOnline
+                ? 'Choose a plan below; it starts as soon as the first invoice is paid. Your team and data stay as they are.'
+                : 'Request a plan below; it starts once the RE team confirms your payment. Until then your current plan and limits stay as they are.'}</p>
             )}
             {sub?.status === 'active' && !canRenew && (
               <p className="text-[13px] text-muted">Renewal opens {RENEWAL_WINDOW_DAYS} days before your plan renews.</p>
@@ -200,7 +223,7 @@ export function BillingClient({ orgId, orgSlug, orgName, overview, payOnline }: 
       {canChoosePlan && overview.plans.length > 0 && (
         <section aria-labelledby="plans-h" className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="plans-h" className="text-[15px] font-semibold">Choose a plan</h2>
+            <h2 id="plans-h" className="text-[15px] font-semibold">{payOnline ? 'Choose a plan' : 'Request a plan'}</h2>
             <div role="radiogroup" aria-label="Billing cycle" className="inline-flex rounded-lg border border-default bg-surface p-0.5 text-[13px]">
               {(['monthly', 'annual'] as const).map((c) => (
                 <button key={c} type="button" role="radio" aria-checked={cycle === c} onClick={() => setCycle(c)}
@@ -213,7 +236,7 @@ export function BillingClient({ orgId, orgSlug, orgName, overview, payOnline }: 
           <label className="flex max-w-sm flex-col gap-1 text-[13px] font-medium">Discount code (optional)
             <input value={discountCode} onChange={(e) => setDiscountCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 32))}
               className="h-10 rounded-lg border border-default bg-surface px-3 font-mono text-[14px]" placeholder="e.g. LAUNCH20" autoComplete="off" />
-            <span className="text-[12px] font-normal text-subtle">Applied to the invoice when you choose a plan; any current offer applies automatically.</span>
+            <span className="text-[12px] font-normal text-subtle">Applied to the invoice when you {payOnline ? 'choose' : 'request'} a plan; any current offer applies automatically.</span>
           </label>
           <div className="grid gap-4 md:grid-cols-2">
             {overview.plans.map((p) => {
@@ -233,8 +256,8 @@ export function BillingClient({ orgId, orgSlug, orgName, overview, payOnline }: 
                   </CardHeader>
                   <CardContent className="space-y-3">
                     <p className="tabular"><span className="text-[26px] font-semibold">{rupees(price)}</span><span className="text-[13px] text-muted"> / {cycle === 'annual' ? 'year' : 'month'} + GST</span></p>
-                    <Button className="w-full" disabled={!!busy} onClick={() => act(`plan-${p.code}`, { action: 'plan', plan: p.code, cycle, discountCode: discountCode || null }, pay)}>
-                      <CreditCard aria-hidden /> {payOnline && !discountCode ? `Choose & pay ${rupees(Math.round(price * 1.18))}` : 'Choose this plan'}
+                    <Button className="w-full" disabled={!!busy || !!pending} onClick={() => act(`plan-${p.code}`, { action: 'plan', plan: p.code, cycle, discountCode: discountCode || null }, pay)}>
+                      <CreditCard aria-hidden /> {pending ? 'Request pending' : !payOnline ? 'Request this plan' : !discountCode ? `Choose & pay ${rupees(Math.round(price * 1.18))}` : 'Choose this plan'}
                     </Button>
                   </CardContent>
                 </Card>
