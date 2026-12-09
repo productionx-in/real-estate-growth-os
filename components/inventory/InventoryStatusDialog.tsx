@@ -85,6 +85,7 @@ export function InventoryStatusDialog({
       try {
         const response = await fetch(`/api/inventory/${item.id}/status`, {
           method: 'POST',
+          cache: 'no-store',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             new_status: selectedStatus,
@@ -124,7 +125,8 @@ export function InventoryStatusDialog({
             </div>
             <button
               onClick={onClose}
-              className="w-7 h-7 rounded-md flex items-center justify-center text-[var(--foreground-muted)] hover:bg-[var(--surface-hover)] transition-colors"
+              aria-label="Close"
+              className="w-7 h-7 pointer-coarse:w-11 pointer-coarse:h-11 rounded-md flex items-center justify-center text-[var(--foreground-muted)] hover:bg-[var(--surface-hover)] transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
@@ -179,6 +181,20 @@ export function InventoryStatusDialog({
                 </p>
               )}
             </div>
+
+            {/* Leaving booked / on hold / blocked ends what holds the unit, atomically on the server (20260120). */}
+            {selectedStatus && ['booked', 'on_hold', 'blocked'].includes(item.status) && !['booked', 'on_hold', 'blocked', 'sold'].includes(selectedStatus) && (
+              <div role="note" className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning-bg p-3 text-[12px] text-foreground">
+                <AlertCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
+                <span>
+                  {item.status === 'booked'
+                    ? `Moving this unit to ${statusLabels[selectedStatus as keyof typeof statusLabels]} cancels its active booking. The booking stays in Sales as cancelled.`
+                    : item.status === 'on_hold'
+                      ? `Moving this unit to ${statusLabels[selectedStatus as keyof typeof statusLabels]} releases the hold for the buyer.`
+                      : `Moving this unit to ${statusLabels[selectedStatus as keyof typeof statusLabels]} ends its blocking.`}
+                </span>
+              </div>
+            )}
 
             {needsBuyer && (
               <div className="space-y-3 rounded-xl border border-brand/30 bg-brand-light/40 p-3">

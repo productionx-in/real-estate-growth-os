@@ -9,6 +9,8 @@ export interface WorkspacePrefs {
   areaUnitLand: AreaUnit
   /** Owners and admins may delete units (the server checks again). */
   canDeleteInventory: boolean
+  /** Owners, admins and managers may edit units, including in bulk (the server checks again). */
+  canManageInventory?: boolean
   /** The workspace's names for unit statuses (Settings → Inventory). */
   statusLabels: Record<UnitStatus, string>
   /** The owner also sells (Settings → Sales structure); off, owners are not offered as assignees. */
