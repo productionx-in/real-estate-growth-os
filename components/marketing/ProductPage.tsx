@@ -2,11 +2,12 @@
 // headings, structured data, breadcrumbs, calls to action and capability labels are consistent across the site.
 // Capability cards come from the capability register (lib/marketing/capabilities.ts): a capability that needs the
 // customer's own setup, or is only partly built, is labelled — the page cannot claim more than the register allows.
+import { iconFor } from '@/components/marketing/visual/icons'
 import { OutcomeCards } from '@/components/marketing/visual/OutcomeCards'
 import { WorkflowPath } from '@/components/marketing/visual/WorkflowPath'
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ArrowRight, Check, ChevronRight } from 'lucide-react'
+import { ArrowRight, ChevronRight } from 'lucide-react'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { publicCapability, statusLabel, type CapabilityId } from '@/lib/marketing/capabilities'
 import { MarketingShell } from './MarketingShell'
@@ -117,8 +118,10 @@ export function ProductPage({ c }: { c: ProductPageContent }) {
                     const cap = publicCapability(id)
                     const label = statusLabel(cap.status)
                     return (
-                      <li key={id} className="ceramic flex gap-3 p-4">
-                        <Check className="w-5 h-5 mt-0.5 text-success flex-shrink-0" aria-hidden="true" />
+                      <li key={id} className="ceramic group flex gap-3 p-4 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md">
+                        <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-110 ${cap.status === 'needs_setup' ? 'bg-warning-bg text-warning' : 'bg-success-bg text-success'}`}>
+                          {(() => { const Icon = iconFor(`${cap.name} ${cap.summary}`); return <Icon aria-hidden="true" className="size-5" /> })()}
+                        </span>
                         <div>
                           <p className="text-[15px] font-semibold">{cap.name}</p>
                           {label && <span className={`mt-1.5 inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${cap.status === 'needs_setup' ? 'border-warning/25 bg-warning-bg text-warning' : 'border-default bg-surface-muted text-muted'}`}>{cap.status === 'needs_setup' ? 'Connect your account' : label}</span>}
@@ -165,8 +168,8 @@ export function ProductPage({ c }: { c: ProductPageContent }) {
           <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {c.related.map((r) => (
               <li key={r.href}>
-                <Link href={r.href} className="group block h-full rounded-2xl border border-[var(--border)] bg-surface p-5 hover:border-[var(--brand)] transition-colors">
-                  <p className="text-[15px] font-semibold group-hover:text-[var(--brand)]">{r.label}</p>
+                <Link href={r.href} className="group block h-full rounded-2xl border border-[var(--border)] bg-surface p-5 transition-all duration-300 hover:-translate-y-0.5 hover:border-[var(--brand)] hover:shadow-md">
+                  <p className="flex items-center justify-between text-[15px] font-semibold group-hover:text-[var(--brand)]">{r.label}<ArrowRight aria-hidden="true" className="size-4 transition-all duration-300 pointer-fine:-translate-x-1 pointer-fine:opacity-0 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:opacity-100" /></p>
                   <p className="mt-1 text-[14px] text-muted leading-relaxed">{r.body}</p>
                 </Link>
               </li>
