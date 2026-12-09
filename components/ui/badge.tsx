@@ -20,3 +20,13 @@ export const badgeVariants = cva('inline-flex items-center gap-1 rounded-full bo
 export function Badge({ className, tone, ...props }: React.HTMLAttributes<HTMLSpanElement> & VariantProps<typeof badgeVariants>) {
   return <span className={cn(badgeVariants({ tone }), className)} {...props} />
 }
+
+/** A status shown as a coloured dot + label (never colour alone). Use for lead, booking, billing and queue states. */
+export function StatusPill({ tone = 'neutral', children, className }: { tone?: VariantProps<typeof badgeVariants>['tone']; children: React.ReactNode; className?: string }) {
+  return (
+    <Badge tone={tone} className={className}>
+      <span aria-hidden className="size-1.5 rounded-full bg-current" />
+      {children}
+    </Badge>
+  )
+}
