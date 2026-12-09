@@ -54,7 +54,7 @@ test('the screens offer delete only to owners and admins', () => {
   assert.match(read('app/(dashboard)/[orgSlug]/projects/page.tsx'), /canDelete=\{isAdmin\}/)
   assert.match(read('app/(dashboard)/[orgSlug]/layout.tsx'), /canDeleteInventory: workspace\.isAdmin/)
   assert.match(read('components/inventory/InventoryDetailDrawer.tsx'), /\{canDeleteInventory && \(/)
-  assert.match(read('components/projects/DeleteProjectDialog.tsx'), /disabled=\{!matches\}/)
+  assert.match(read('components/projects/DeleteProjectDialog.tsx'), /disabled=\{!matches \|\| !check\}/)
 })
 
 console.log(`\nDeleting projects and units: ${passed} checks passed.`)

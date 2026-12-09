@@ -34,6 +34,8 @@ export const CAN = {
   siteContentView: ['super_admin', 'platform_admin', 'sales_manager', 'auditor'],
   /** Interactive Plot Map set-up queue: stages, estimates, assignment, blockers (metadata only). */
   plotMapSetup: ['super_admin', 'platform_admin', 'support_agent'],
+  /** Projects & plot maps control: project lifecycle per workspace (counts, statuses, events; metadata only). */
+  projectsControl: ['super_admin', 'platform_admin', 'support_agent', 'auditor'],
   /** Import requests: PDFs / pictures a workspace sent for set-up — run the reader, send the draft, or return it. */
   importRequests: ['super_admin', 'platform_admin', 'support_agent'],
   salesRead: ['super_admin', 'sales_manager', 'sales_rep', 'auditor'],
