@@ -30,16 +30,19 @@ import { MAP_OPEN, MAP_STATUS_LABEL, getMapRequest, mapPreview, projectMapReques
 import { TICKET_STATUS_LABEL, projectMapTickets } from '@/lib/plots/map-tickets'
 import { MapStepper, type MapStep } from '@/components/plots/MapStepper'
 import { LiveMapPanel } from '@/components/plots/LiveMapPanel'
+import { GalleryAdmin } from '@/components/gallery/GalleryAdmin'
+import { GalleryViewer } from '@/components/gallery/GalleryViewer'
+import { aerialUrls, galleryVisible, getGallerySettings } from '@/lib/plots/gallery-server'
 
 export const metadata: Metadata = { title: 'Plot map' }
 export const dynamic = 'force-dynamic'
 
 export default async function ProjectMapPage({ params, searchParams }: {
   params: Promise<{ orgSlug: string; projectId: string }>
-  searchParams: Promise<{ layout?: string; new?: string }>
+  searchParams: Promise<{ layout?: string; new?: string; view?: string }>
 }) {
   const { orgSlug, projectId } = await params
-  const { layout: wanted, new: adding } = await searchParams
+  const { layout: wanted, new: adding, view } = await searchParams
   const { org, role, isManager, isAdmin } = await getVerifiedWorkspace(orgSlug)
   // Hold / Book and Quote from a plot: roles that can hold a unit (the status route checks each change, e.g. Booked needs a manager).
   const canAct = ['owner', 'admin', 'manager', 'team_lead', 'sales_exec'].includes(role ?? '')
@@ -92,6 +95,12 @@ export default async function ProjectMapPage({ params, searchParams }: {
   const current = visible.find((l) => l.id === wanted) ?? visible[0] ?? null
   const live = current ? await getLiveLayout(org.id, current.id) : null
   const db = createServiceClient()
+  // Virtual Sales Gallery (20260142): an optional tab beside the Interactive Plot Map, shown when the workspace switched it
+  // on for this project or an aerial exists. The plot map stays the default view.
+  const gallery = await getGallerySettings(db, org.id, projectId)
+  const hasGallery = galleryVisible(gallery) && !!live
+  const showGallery = hasGallery && view === 'gallery'
+  const aerial = showGallery ? await aerialUrls(db, org.id, projectId, gallery) : null
   // Managed set-up (20260132): the project's open request, the last closed one, and the preview when it is waiting.
   const requests = isManager ? await projectMapRequests(db as never, org.id, projectId, 3) : []
   const openReq = requests.find((r) => MAP_OPEN.includes(r.status)) ?? null
@@ -108,6 +117,19 @@ export default async function ProjectMapPage({ params, searchParams }: {
       <div className="space-y-4">
         {towerSet.towers.length > 0 && <TowerView towers={towerSet.towers} floorPlans={floorPlans} canAct={canAct} showPrices unitHref={back.href} />}
         {(isManager || live) && <MapStepper step={step} />}
+        {hasGallery && (
+          <nav aria-label="Map views" className="flex flex-wrap items-center gap-1.5">
+            {[{ id: 'map', label: 'Interactive Plot Map', href: current ? `?layout=${current.id}` : '?' }, { id: 'gallery', label: 'Virtual Sales Gallery', href: `?view=gallery${current ? `&layout=${current.id}` : ''}` }].map((t) => {
+              const on = (t.id === 'gallery') === showGallery
+              return (
+                <Link key={t.id} href={t.href} aria-current={on ? 'page' : undefined}
+                  className={cn('inline-flex min-h-9 items-center rounded-full border px-3 text-[13px]', on ? 'border-brand bg-brand-light font-medium text-brand' : 'border-default text-foreground hover:bg-surface-hover')}>
+                  {t.label}
+                </Link>
+              )
+            })}
+          </nav>
+        )}
         {isManager && paused.length > 0 && (
           <Alert tone="warning" title={paused.length === 1 ? `${paused[0].name} is paused` : `${paused.length} maps are paused`}>
             The RE team paused {paused.length === 1 ? 'this map' : 'these maps'}: buyer, partner and quote links show nothing until it is resumed. Plots, links and versions are kept.
@@ -141,8 +163,26 @@ export default async function ProjectMapPage({ params, searchParams }: {
               </details>
             ) : undefined} />
         )}
-        {live ? (
-          <><AutoRefresh seconds={30} /><PlotMap mode="team" viewBox={live.viewBox} geometry={live.geometry} plots={live.plots} showPrices unitHref={back.href} actions={canAct} image={live.image} northDeg={live.northDeg} /></>
+        {showGallery && live ? (
+          <>
+            <AutoRefresh seconds={30} />
+            {isManager && <GalleryAdmin orgId={org.id} projectId={projectId} enabled={gallery.enabled} hasAerial={!!gallery.aerial} />}
+            {!aerial && !live.image && (
+              <Alert tone="info" title="No aerial yet">{isManager ? 'Upload a 3D aerial above, or the gallery shows your plot map as it is.' : 'The aerial for this project has not been added yet.'}</Alert>
+            )}
+            {(aerial || live.image) && (
+              <GalleryViewer mode="team" viewBox={live.viewBox} geometry={live.geometry} plots={live.plots} showPrices unitHref={back.href} actions={canAct} northDeg={live.northDeg}
+                image={aerial ? { href: aerial.desktop, mobileHref: aerial.mobile, width: live.image?.width ?? aerial.width, height: live.image?.height ?? aerial.height } : { href: live.image!.href, width: live.image!.width, height: live.image!.height }} />
+            )}
+          </>
+        ) : live ? (
+          <><AutoRefresh seconds={30} /><PlotMap mode="team" viewBox={live.viewBox} geometry={live.geometry} plots={live.plots} showPrices unitHref={back.href} actions={canAct} image={live.image} northDeg={live.northDeg} />
+            {isManager && !hasGallery && (
+              <details className="rounded-xl border border-default px-3 py-2 text-[13px]">
+                <summary className="flex min-h-9 cursor-pointer items-center font-medium">Virtual Sales Gallery (optional)</summary>
+                <div className="pt-2"><GalleryAdmin orgId={org.id} projectId={projectId} enabled={gallery.enabled} hasAerial={!!gallery.aerial} /></div>
+              </details>
+            )}</>
         ) : !isManager && towerSet.towers.length === 0 && (
           <div className="rounded-xl border border-dashed border-default p-8 text-center text-[13px] text-muted">
             <Link href={back.href} className="inline-flex items-center gap-1 font-medium text-brand"><ArrowLeft aria-hidden className="size-3.5" /> Back to the project</Link>
