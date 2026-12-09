@@ -3,16 +3,23 @@
 import Link from 'next/link'
 import type { LucideIcon } from 'lucide-react'
 import { ChevronRight } from 'lucide-react'
-import { Card } from '@/components/ui'
+import { Card, HelpHint } from '@/components/ui'
+import { splitSubtitle } from '@/lib/utils/subtitle'
 import { cn } from '@/lib/utils/cn'
 import type { HealthBand } from '@/lib/platform/insights'
 
 export function PageHeader({ title, description, actions }: { title: string; description?: React.ReactNode; actions?: React.ReactNode }) {
+  const sub = typeof description === 'string' ? splitSubtitle(description) : null
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
         <h1 className="text-[22px] font-semibold tracking-tight">{title}</h1>
-        {description && <p className="mt-1 max-w-3xl text-[13px] text-muted">{description}</p>}
+        {description && (
+          <div className="mt-1 flex max-w-3xl items-start gap-1 text-[13px] text-muted">
+            <span className="min-w-0">{sub ? sub.subtitle : description}</span>
+            {sub?.help && <HelpHint>{sub.help}</HelpHint>}
+          </div>
+        )}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
