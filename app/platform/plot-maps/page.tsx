@@ -9,11 +9,12 @@ import { setupQueue } from '@/lib/dal/plot-map-setup'
 import { getStaffAccess } from '@/lib/dal/plot-map-staff'
 import { staffNames } from '@/lib/platform/insights'
 import { createServiceClient } from '@/lib/supabase/server'
-import { Alert, Badge } from '@/components/ui'
+import { Alert, Badge, buttonVariants } from '@/components/ui'
 import { FilterTabs, PageHeader, TableCard, Td, Th } from '@/components/platform/ConsoleUI'
+import { PlotMapTabs } from '@/components/platform/PlotMapTabs'
 import { PlotMapSetupActions } from '@/components/platform/PlotMapSetupActions'
 
-export const metadata: Metadata = { title: 'Map set-ups' }
+export const metadata: Metadata = { title: 'Plot Maps' }
 export const dynamic = 'force-dynamic'
 
 const when = (iso: string | null) => iso ? new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(new Date(iso)) : '—'
@@ -22,7 +23,7 @@ export default async function PlotMapSetupQueuePage({ searchParams }: { searchPa
   const access = await getConsoleAccess()
   if (access.state !== 'ok') return null
   if (!can(access.role as StaffRole, 'plotMapSetup')) return <Alert tone="warning">Only the Platform Owner, platform admins and support see map set-ups.</Alert>
-  const { show = 'open' } = await searchParams
+  const { show = 'all' } = await searchParams
   const db = createServiceClient()
   const [rows, { data: team }] = await Promise.all([
     setupQueue(),
@@ -32,13 +33,14 @@ export default async function PlotMapSetupQueuePage({ searchParams }: { searchPa
   const names = await staffNames(db as never, (team ?? []).map((t) => t.user_id))
   const staff = (team ?? []).map((t) => ({ userId: t.user_id as string, name: names.get(t.user_id as string) ?? 'Staff member' }))
   const open = rows.filter((r) => r.view.completed < r.view.stages.length)
-  const list = show === 'overdue' ? open.filter((r) => r.view.overdue) : show === 'blocked' ? open.filter((r) => r.openBlockers.length)
+  const list = show === 'all' ? rows : show === 'overdue' ? open.filter((r) => r.view.overdue) : show === 'blocked' ? open.filter((r) => r.openBlockers.length)
     : show === 'unassigned' ? open.filter((r) => !r.assignee) : show === 'done' ? rows.filter((r) => r.view.completed === r.view.stages.length) : open
   return (
     <div className="space-y-5">
-      <PageHeader title="Map set-ups" description="Interactive Plot Map set-ups in progress. Stages complete only from recorded steps; estimates are in working hours (Mon–Sat, 10:00–19:00 IST) and pause while a blocker waits on the customer."
-        actions={<Link href="/platform/plot-maps/requests" className="text-[13px] font-medium text-brand hover:underline">Map requests →</Link>} />
+      <PageHeader title="Plot Maps" description="Set-ups in progress for every project with the add-on. Stages complete only from recorded steps; estimates use working hours (Mon–Sat, 10:00–19:00 IST) and pause while a blocker waits on the customer." />
+      <PlotMapTabs active="queue" />
       <FilterTabs label="Filter" tabs={[
+        { href: '?show=all', label: 'All', count: rows.length, active: show === 'all' },
         { href: '?show=open', label: 'In progress', count: open.length, active: show === 'open' },
         { href: '?show=overdue', label: 'Overdue', count: open.filter((r) => r.view.overdue).length, active: show === 'overdue', tone: 'danger' },
         { href: '?show=blocked', label: 'Blocked', count: open.filter((r) => r.openBlockers.length).length, active: show === 'blocked' },
@@ -56,7 +58,8 @@ export default async function PlotMapSetupQueuePage({ searchParams }: { searchPa
                     {r.view.current ? <>{r.view.current.label}<div className="text-[12px] text-muted">{r.view.current.owner === 'customer' ? 'With the customer' : r.view.current.owner === 'system' ? 'Automatic' : 'With RE'}</div></> : 'Published'}
                     {r.view.overdue && <Badge tone="danger" className="mt-1">Overdue</Badge>}
                     {r.view.waitingOnCustomer && <Badge tone="warning" className="mt-1">Paused · customer</Badge>}
-                    {drawing.get(r.projectId) && <div className="mt-1"><Link className="text-[12px] font-medium text-brand hover:underline" href={`/platform/plot-maps/${r.orgId}/${r.projectId}`}>Draw (allowed)</Link></div>}
+                    <div className="mt-2"><Link className={buttonVariants({ variant: 'secondary', size: 'sm' })} href={`/platform/plot-maps/${r.orgId}/${r.projectId}`}>Open Studio</Link>
+                      {!drawing.get(r.projectId) && <p className="mt-1 text-[11px] text-subtle">Customer has not allowed drawing</p>}</div>
                   </Td>
                   <Td className="tabular-nums">{r.view.completed}/{r.view.stages.length}</Td>
                   <Td>{when(r.view.currentDue)}</Td>

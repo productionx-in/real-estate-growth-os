@@ -10,6 +10,7 @@ import { appUrl } from '@/lib/site/urls'
 import { createServiceClient } from '@/lib/supabase/server'
 import { Alert, Badge, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui'
 import { PageHeader } from '@/components/platform/ConsoleUI'
+import { CopyField } from '@/components/platform/CopyField'
 
 export const metadata: Metadata = { title: 'Integrations' }
 export const dynamic = 'force-dynamic'
@@ -33,14 +34,14 @@ export default async function PlatformIntegrationsPage() {
 
       <Card>
         <CardHeader><div><CardTitle>Register these URLs</CardTitle><CardDescription>Paste them into the Meta app and the Google Cloud OAuth client.</CardDescription></div></CardHeader>
-        <CardContent className="space-y-1.5 text-[13px]">
+        <CardContent className="space-y-2 text-[13px]">
           {([
             ['Meta OAuth redirect (Facebook Login for Business)', urls.metaOAuthRedirect],
             ['Meta webhook — Page → leadgen', urls.metaLeadWebhook],
             ['Meta webhook — WhatsApp Business Account → messages', urls.whatsappWebhook],
             ['Google OAuth redirect', urls.googleOAuthRedirect],
           ] as const).map(([label, url]) => (
-            <p key={label}><span className="text-muted">{label}:</span> <code className="break-all rounded bg-surface-hover px-1.5 py-0.5 text-[12px]">{url}</code></p>
+            <CopyField key={label} label={label} value={url} />
           ))}
         </CardContent>
       </Card>
@@ -60,22 +61,30 @@ export default async function PlatformIntegrationsPage() {
             </CardHeader>
             <CardContent className="space-y-3 text-[13px]">
               {it.requirements.length > 0 && (
-                <ul className="space-y-1">
-                  {it.requirements.map((r) => (
-                    <li key={r.name} className="flex flex-wrap gap-x-2">
-                      <code className="text-[12px]">{r.name}</code>
-                      <span className={r.present ? 'text-success' : r.optional ? 'text-muted' : 'text-danger'}>{r.present ? 'set' : r.optional ? 'not set (optional)' : 'missing'}</span>
-                      <span className="text-muted">— {r.purpose}</span>
-                    </li>
-                  ))}
-                </ul>
+                <p className="text-muted">{it.ready ? 'Everything this needs is set.' : `${it.missing.length} setting${it.missing.length === 1 ? ' is' : 's are'} still missing.`}</p>
               )}
-              {it.outsideSteps.length > 0 && (
-                <div>
-                  <p className="mb-1 font-medium text-foreground">Outside the code</p>
-                  <ol className="list-decimal space-y-0.5 pl-5 text-muted">{it.outsideSteps.map((s) => <li key={s}>{s}</li>)}</ol>
-                </div>
-              )}
+              {(it.requirements.length > 0 || it.outsideSteps.length > 0) && <details className="group rounded-xl border border-default px-3 py-2">
+                <summary className="cursor-pointer select-none text-[13px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">Developer setup</summary>
+                <div className="mt-3 space-y-3">
+                  {it.requirements.length > 0 && (
+                    <ul className="space-y-1">
+                      {it.requirements.map((r) => (
+                        <li key={r.name} className="flex flex-wrap gap-x-2">
+                          <code className="text-[12px]">{r.name}</code>
+                          <span className={r.present ? 'text-success' : r.optional ? 'text-muted' : 'text-danger'}>{r.present ? 'set' : r.optional ? 'not set (optional)' : 'missing'}</span>
+                          <span className="text-muted">— {r.purpose}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {it.outsideSteps.length > 0 && (
+                    <div>
+                      <p className="mb-1 font-medium text-foreground">Outside the code</p>
+                      <ol className="list-decimal space-y-0.5 pl-5 text-muted">{it.outsideSteps.map((s) => <li key={s}>{s}</li>)}</ol>
+                    </div>
+                  )}
+                    </div>
+              </details>}
             </CardContent>
           </Card>
         )

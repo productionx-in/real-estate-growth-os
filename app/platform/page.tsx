@@ -13,6 +13,7 @@ import { ageLabel, auditDigest, customerHealth, financeBoard, salesBoard, suppor
 import { KpiCard, Panel, Rings, TrendChart } from '@/components/platform/DashboardWidgets'
 import { FocusTile, FunnelBars, HealthBadge, QueueList, Td, Th } from '@/components/platform/ConsoleUI'
 import { STAGE_LABEL } from '@/lib/platform/stages'
+import { describeAction, describeTarget, plural } from '@/lib/platform/labels'
 
 export const metadata: Metadata = { title: 'Home' }
 export const dynamic = 'force-dynamic'
@@ -215,9 +216,9 @@ export default async function ConsoleHome() {
             <tbody>
               {act.recent.map((r) => (
                 <tr key={r.id}>
-                  <Td className="font-medium">{humanise(r.action)}</Td>
+                  <Td className="font-medium">{describeAction(r.action)}</Td>
                   <Td className="text-muted">{ROLE_LABEL[r.actor_role as StaffRole] ?? r.actor_role}</Td>
-                  <Td><span className="rounded-md bg-surface-hover px-2 py-0.5 text-[12px] text-muted">{humanise(r.target_entity_type)}</span></Td>
+                  <Td><span className="rounded-md bg-surface-hover px-2 py-0.5 text-[12px] text-muted">{describeTarget(r.target_entity_type)}</span></Td>
                   <Td className="whitespace-nowrap text-right tabular-nums text-muted">{when(r.created_at)}</Td>
                 </tr>
               ))}
@@ -234,16 +235,21 @@ export default async function ConsoleHome() {
   )
   const revenueKpis = (
     <section aria-label="Key figures" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4 [&>*]:min-w-0">
-      <KpiCard label="Monthly recurring revenue" value={inr(f.mrrPaise)} icon={IndianRupee} tone="highlight" hint="Contracted prices, before GST" />
+      <KpiCard label="Monthly recurring revenue" value={inr(f.mrrPaise)} icon={IndianRupee} tone="highlight" hint="Contracted prices, before GST · real customers only" />
       <KpiCard label="Paying subscriptions" value={f.subscriptions.paying} icon={BadgeIndianRupee} tone="good" hint={`${f.subscriptions.trial} on trial · ${f.subscriptions.trialsEndingThisWeek} ending this week`} />
-      <KpiCard label="Customer workspaces" value={f.organisations.developer + f.organisations.agency} icon={Building2} hint={`${f.organisations.developer} developers · ${f.organisations.agency} agencies`} href="/platform/organisations" />
+      <KpiCard label="Customer workspaces" value={f.organisations.developer + f.organisations.agency} icon={Building2} hint={`${plural(f.organisations.developer, 'developer', 'developers')} · ${plural(f.organisations.agency, 'agency', 'agencies')}`} href="/platform/organisations" />
       {finance
         ? <KpiCard label="Payment success, 7 days" value={finance.successRate7d === null ? '—' : `${finance.successRate7d}%`} icon={Users} tone={finance.successRate7d !== null && finance.successRate7d < 80 ? 'bad' : 'neutral'} hint={`${finance.failed7d} failed or expired`} href="/platform/payments" />
         : <KpiCard label="Read-only workspaces" value={f.organisations.readOnly} icon={Users} tone={f.organisations.readOnly ? 'bad' : 'neutral'} />}
     </section>
   )
 
-  const grid = (...nodes: React.ReactNode[]) => <div className="grid gap-4 lg:grid-cols-3 [&>*]:min-w-0">{nodes}</div>
+  // Rows are two-thirds + one-third. A row with a single panel spans the full width, so no row is left half empty.
+  const grid = (...nodes: React.ReactNode[]) => {
+    const shown = nodes.filter(Boolean)
+    if (shown.length === 0) return null
+    return <div className={`grid items-stretch gap-4 lg:grid-cols-3 [&>*]:min-w-0 ${shown.length === 1 ? '[&>*]:lg:col-span-3' : ''}`}>{shown}</div>
+  }
   const body: Record<StaffRole, React.ReactNode> = {
     super_admin: <>{revenueKpis}{grid(healthPanel, healthMix)}{grid(growth, funnelPanel)}{grid(teamPanel, priorityPanel)}{grid(activityPanel, subscriptions)}</>,
     platform_admin: <>{grid(healthPanel, healthMix)}{grid(queuePanel, priorityPanel)}{grid(growth, subscriptions)}</>,

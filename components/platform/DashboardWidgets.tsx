@@ -27,7 +27,7 @@ export function KpiCard({ label, value, hint, icon: Icon, href, tone = 'neutral'
 
 export function Panel({ title, action, children, className }: { title: string; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <Card className={cn('flex flex-col rounded-2xl', className)}>
+    <Card className={cn('flex h-full flex-col rounded-2xl', className)}>
       <div className="flex items-center justify-between gap-3 px-5 pt-5">
         <h2 className="text-[15px] font-semibold">{title}</h2>
         {action}

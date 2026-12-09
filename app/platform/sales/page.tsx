@@ -11,7 +11,8 @@ import { staffNames } from '@/lib/platform/insights'
 import { ImportWebsiteButton, NewProspectForm } from '@/components/platform/PortalClient'
 import { STAGE_LABEL, STAGE_TONE, WORKSPACE_STAGES } from '@/lib/platform/stages'
 import { Badge, Card, CardContent, EmptyState } from '@/components/ui'
-import { FilterTabs, PageHeader, TableCard, Td, Th } from '@/components/platform/ConsoleUI'
+import { PageHeader, TableCard, Td, Th } from '@/components/platform/ConsoleUI'
+import { FilterSelect } from '@/components/platform/FilterSelect'
 
 export const metadata: Metadata = { title: 'Sales' }
 export const dynamic = 'force-dynamic'
@@ -48,7 +49,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Sales pipeline"
+      <PageHeader title="Sales"
         description={<>RE&apos;s own prospects: website requests, referrals and outbound. {can(role, 'salesAll') ? 'You see every prospect.' : 'You see your own prospects and unassigned ones.'}</>}
         actions={<>
           {can(role, 'salesAll') && role !== 'auditor' && <ImportWebsiteButton />}
@@ -57,18 +58,22 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
 
       {canWrite && sp.add && <Card id="add" className="rounded-2xl"><CardContent className="p-5"><NewProspectForm /></CardContent></Card>}
 
-      <div className="space-y-3">
-        <FilterTabs label="Whose prospects" tabs={[
-          { href: href({ mine: undefined, owner: undefined }), label: can(role, 'salesAll') ? 'Everyone' : 'Mine and unassigned', count: all.filter(isOpen).length, active: !sp.mine && !sp.owner },
-          { href: href({ mine: '1', owner: undefined }), label: 'Mine', count: all.filter((p) => isOpen(p) && p.owner_user_id === access.userId).length, active: sp.mine === '1' },
-          { href: href({ owner: 'none', mine: undefined }), label: 'Unassigned', count: all.filter((p) => isOpen(p) && !p.owner_user_id).length, active: sp.owner === 'none' },
-          { href: href({ due: sp.due === 'today' ? undefined : 'today' }), label: 'Due today', count: scoped.filter((p) => dueToday(p) || overdue(p)).length, active: sp.due === 'today' },
-          { href: href({ due: sp.due === 'overdue' ? undefined : 'overdue' }), label: 'Overdue', count: scoped.filter(overdue).length, active: sp.due === 'overdue', tone: 'danger' },
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <FilterSelect label="View" options={[
+          { href: href({ mine: undefined, owner: undefined }), label: `${can(role, 'salesAll') ? 'Everyone' : 'Mine and unassigned'} (${all.filter(isOpen).length})`, selected: !sp.mine && !sp.owner },
+          { href: href({ mine: '1', owner: undefined }), label: `Mine (${all.filter((p) => isOpen(p) && p.owner_user_id === access.userId).length})`, selected: sp.mine === '1' },
+          { href: href({ owner: 'none', mine: undefined }), label: `Unassigned (${all.filter((p) => isOpen(p) && !p.owner_user_id).length})`, selected: sp.owner === 'none' },
         ]} />
-        <FilterTabs label="Stage" tabs={[
-          { href: href({ stage: undefined }), label: 'All stages', active: !sp.stage },
-          ...Object.entries(STAGE_LABEL).map(([v, l]) => ({ href: href({ stage: v }), label: l, count: scoped.filter((p) => p.stage === v).length, active: sp.stage === v })),
+        <FilterSelect label="Follow-up" options={[
+          { href: href({ due: undefined }), label: 'Any time', selected: !sp.due },
+          { href: href({ due: 'today' }), label: `Due today (${scoped.filter((p) => dueToday(p) || overdue(p)).length})`, selected: sp.due === 'today' },
+          { href: href({ due: 'overdue' }), label: `Overdue (${scoped.filter(overdue).length})`, selected: sp.due === 'overdue' },
         ]} />
+        <FilterSelect label="Stage" options={[
+          { href: href({ stage: undefined }), label: 'All stages', selected: !sp.stage },
+          ...Object.entries(STAGE_LABEL).map(([v, l]) => ({ href: href({ stage: v }), label: `${l} (${scoped.filter((p) => p.stage === v).length})`, selected: sp.stage === v })),
+        ]} />
+        {(sp.mine || sp.owner || sp.due || sp.stage) && <Link href="/platform/sales" className="text-[13px] font-medium text-brand hover:underline">Clear filters</Link>}
       </div>
 
       {rows.length === 0 ? <Card className="rounded-2xl"><EmptyState icon={Users} title="No prospects here" description={sp.due ? 'Nothing due. Nice.' : 'Change the filters, or add a prospect.'} /></Card> : (

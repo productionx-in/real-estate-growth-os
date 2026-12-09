@@ -161,8 +161,10 @@ test('console dashboard: weekly series buckets real dates, oldest first; future 
 
 test('console shell: nav is built on the server from the role; audit and staff links only for their roles', () => {
   const layout = read('app/platform/layout.tsx')
-  assert.match(layout, /can\(role, 'staff'\) \? \[\{ href: '\/platform\/staff'/)
-  assert.match(layout, /PLATFORM_AUDIT_READERS\.includes\(access\.role\) \? \[\{ href: '\/platform\/audit'/)
+  const hub = read('lib/platform/settings-hub.ts')
+  assert.match(hub, /can\(role, 'staff'\)\) l\.push\(\{ href: '\/platform\/staff'/)
+  assert.match(hub, /if \(auditReader\) l\.push\(\{ href: '\/platform\/audit'/)
+  assert.match(layout, /settingsLinks\(role, PLATFORM_AUDIT_READERS\.includes\(access\.role\)\)/, 'the Settings entry is shown only when the role can open something inside it')
   assert.match(layout, /state === 'mfa_required'[\s\S]*<MfaGate \/>/, 'no console screen before the authenticator step')
   assert.doesNotMatch(read('app/platform/page.tsx'), /Math\.random/, 'dashboard shows real figures only')
 })

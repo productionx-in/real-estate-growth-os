@@ -13,9 +13,10 @@ import { MapTicketActions } from '@/components/platform/MapTicketActions'
 import { MapLayoutActions } from '@/components/platform/MapLayoutActions'
 import { staffLayoutQueue } from '@/lib/plots/studio-server'
 import { Alert, Badge } from '@/components/ui'
+import { PlotMapTabs } from '@/components/platform/PlotMapTabs'
 import { FilterTabs, PageHeader, TableCard, Td, Th } from '@/components/platform/ConsoleUI'
 
-export const metadata: Metadata = { title: 'Map requests' }
+export const metadata: Metadata = { title: 'Plot Maps' }
 export const dynamic = 'force-dynamic'
 
 const when = (iso: string | null) => iso ? new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(new Date(iso)) : '—'
@@ -51,8 +52,9 @@ export default async function MapRequestsPage({ searchParams }: { searchParams: 
   const maps = key in LAYOUT_VIEWS ? layouts.filter((l) => (LAYOUT_VIEWS[key as keyof typeof LAYOUT_VIEWS] as readonly string[]).includes(l.status)) : []
   return (
     <div className="space-y-5">
-      <PageHeader title="Map requests" description="Layout files workspaces sent for a managed plot-map set-up. Run Rio’s background engine, refine the draft in the editor, then send the preview — the workspace approves it to go live. Rio never publishes, links units or changes prices."
+      <PageHeader title="Plot Maps" description="Layout files workspaces sent for a managed plot-map set-up. Run Rio’s background engine, refine the draft in the editor, then send the preview — the workspace approves it to go live. Rio never publishes, links units or changes prices."
         actions={can(access.role as StaffRole, 'importRequests') ? <Link href="/platform/imports" className="text-[13px] font-medium text-brand hover:underline">Import requests</Link> : undefined} />
+      <PlotMapTabs active="requests" />
       <FilterTabs label="Queue" tabs={[
         ...(['new', 'working', 'changes'] as const).map((k) => ({ href: `?show=${k}`, label: VIEWS[k].label, count: all.filter(VIEWS[k].match).length, active: key === k })),
         { href: '?show=tickets', label: 'Live Issue Reports', count: openTickets.length, active: key === 'tickets' },

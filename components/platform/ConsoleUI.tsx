@@ -111,8 +111,8 @@ export function FocusTile({ label, value, href, icon: Icon, tone = 'neutral', hi
         <span className={cn('grid size-10 shrink-0 place-items-center rounded-xl sm:size-11', chip)}><Icon className="size-5" aria-hidden="true" /></span>
         <span className="min-w-0 w-full">
           <span className={cn('block text-[24px] font-bold leading-none tabular-nums', tone === 'bad' && Number(value) > 0 ? 'text-danger' : 'text-foreground')}>{value}</span>
-          <span className="mt-1 block text-[13px] leading-snug text-muted sm:truncate">{label}</span>
-          {hint && <span className="block truncate text-[11px] text-subtle">{hint}</span>}
+          <span className="mt-1 block text-[13px] leading-snug text-muted">{label}</span>
+          {hint && <span className="mt-0.5 block text-[11px] leading-snug text-subtle">{hint}</span>}
         </span>
       </Card>
     </Link>
