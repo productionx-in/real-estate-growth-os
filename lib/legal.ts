@@ -24,7 +24,7 @@ export const LEGAL = {
   /** Public site address of the product. */
   siteHost: 're.productionx.in',
   /** Grievance officer (DPDP Act 2023 / IT Rules): name and email. */
-  grievanceOfficer: { name: 'Kiran Kumar Basa', email: 're@productionx.in' } as { name: string; email: string } | null,
+  grievanceOfficer: { name: 'G. Komala Devi', email: 're@productionx.in' } as { name: string; email: string } | null,
   /** City whose courts have jurisdiction under the Terms. */
   jurisdictionCity: 'Hyderabad' as string | null,
   /** The owner has supplied the details above and approved publishing (9 Dec 2026). Switches off the draft banner and noindex. */
