@@ -7,6 +7,7 @@
 // The capture script runs on a customer's own pages and picks up their existing forms, so it is held to a
 // stricter rule: it only works for domains the customer has listed.
 import { createServiceClient } from '@/lib/supabase/server'
+import { appUrl } from '@/lib/site/urls'
 import { checkDistributedRateLimit } from '@/lib/integrations/webhooks/rate-limiter'
 import { evaluateSpamSubmission } from '@/lib/integrations/forms/spam-defense'
 import { normalizeWebsiteEnquiry } from '@/lib/integrations/forms/normalizer'
@@ -53,6 +54,13 @@ export function isDomainAllowed(originOrReferer: string | null, allowedDomains?:
   } catch {
     return false
   }
+}
+
+/** Hostname of the application itself, from NEXT_PUBLIC_APP_URL (never guessed). */
+function appHostname(): string | null {
+  const u = appUrl()
+  if (!u) return null
+  try { return new URL(u).hostname } catch { return null }
 }
 
 export async function ingestWebsiteEnquiry(body: EnquirySubmissionInput, ctx: IngestContext): Promise<IngestResult> {
@@ -120,10 +128,14 @@ export async function ingestWebsiteEnquiry(body: EnquirySubmissionInput, ctx: In
   // 4. The website's domain
   const meta = (connection.metadata || {}) as Record<string, unknown>
   const allowedDomains = Array.isArray(meta.allowedDomains) ? (meta.allowedDomains as string[]).filter((d) => typeof d === 'string' && d.trim()) : []
-  if (ctx.mode === 'capture' && allowedDomains.length === 0) {
+  // RE's own site (NEXT_PUBLIC_APP_URL) is always allowed: the Live Test Console and the hosted /forms/view page submit
+  // from it, so a customer can test and share a form before adding any domain of their own.
+  const appHost = appHostname()
+  const fromApp = Boolean(appHost) && isDomainAllowed(ctx.origin, [appHost as string])
+  if (ctx.mode === 'capture' && allowedDomains.length === 0 && !fromApp) {
     return { status: 403, body: { success: false, error: 'Add this website’s domain in RE (Integrations → Website) before capturing its forms.' } }
   }
-  if (allowedDomains.length > 0 && !isDomainAllowed(ctx.origin, allowedDomains)) {
+  if (allowedDomains.length > 0 && !fromApp && !isDomainAllowed(ctx.origin, allowedDomains)) {
     return { status: 403, body: { success: false, error: 'Submissions from this website domain are not authorized for this enquiry form.' } }
   }
 

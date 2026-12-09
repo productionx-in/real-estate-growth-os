@@ -16,6 +16,7 @@ import {
   Trash2,
   Save,
   Plus,
+  Globe,
 } from 'lucide-react'
 import { FacebookIcon } from '@/components/icons/FacebookIcon'
 import type {
@@ -63,6 +64,10 @@ export function ConnectionDetailsModal({
 
   const metadata = (connection.metadata || {}) as Record<string, unknown>
   const pages = (metadata.pages || []) as MetaPageAsset[]
+  // This modal serves every connection type; only Meta connections talk about Facebook Pages and Meta forms.
+  const isMeta = connection.provider === 'meta_ads'
+  const sourceLabel = isMeta ? 'Meta Lead Ads' : connection.provider === 'website_webhook' ? 'Website enquiries' : connection.provider === 'google_ads' ? 'Google Ads lead forms' : connection.provider === 'whatsapp_cloud' ? 'WhatsApp' : connection.provider.startsWith('property_portal_') ? 'Property portal' : 'Lead source'
+  const formNoun = isMeta ? 'Meta form' : connection.provider === 'website_webhook' ? 'website form' : 'form'
   const isConnected = connection.status === 'connected'
   const isError = connection.status === 'error'
   const isDisabled = connection.status === 'disabled'
@@ -231,7 +236,7 @@ export function ConnectionDetailsModal({
         <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border)] bg-surface-muted/50">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-brand flex items-center justify-center text-brand-foreground shadow-2xs">
-              <FacebookIcon className="w-5 h-5" />
+              {isMeta ? <FacebookIcon className="w-5 h-5" /> : <Globe className="w-5 h-5" aria-hidden />}
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -250,14 +255,14 @@ export function ConnectionDetailsModal({
                   {isConnected
                     ? 'Active & Healthy'
                     : isError
-                    ? 'Action Required'
+                    ? 'Needs attention'
                     : isDisabled
                     ? 'Disabled'
-                    : 'Not Connected (Awaiting Meta OAuth in Stage 4B)'}
+                    : (isMeta ? 'Not connected' : 'Not connected yet')}
                 </span>
               </div>
               <p className="text-[12px] text-[var(--foreground-muted)]">
-                Status: {connection.status} • Planned Forms: {connection.mappings?.length || 0} •
+                Status: {connection.status} • Mappings: {connection.mappings?.length || 0} •
                 Last Sync: {formatDate(connection.last_sync_at)}
               </p>
             </div>
@@ -283,6 +288,7 @@ export function ConnectionDetailsModal({
             <Layers className="w-4 h-4" />
             Form-to-Project Mappings ({connection.mappings?.length || 0})
           </button>
+          {isMeta && (
           <button
             onClick={() => setActiveTab('assets')}
             className={`py-3 px-3 border-b-2 transition-colors flex items-center gap-2 ${
@@ -294,6 +300,7 @@ export function ConnectionDetailsModal({
             <FileText className="w-4 h-4" />
             Connected Facebook Pages ({pages.length})
           </button>
+          )}
           <button
             onClick={() => setActiveTab('settings')}
             className={`py-3 px-3 border-b-2 transition-colors flex items-center gap-2 ${
@@ -330,7 +337,7 @@ export function ConnectionDetailsModal({
                 <div>
                   <h3 className="text-[14px] font-bold text-foreground">Project Routing Rules</h3>
                   <p className="text-[12px] text-muted">
-                    Control which real estate project each Meta form routes into. Updating a mapping
+                    Control which real estate project each {formNoun} routes into. Updating a mapping
                     does not delete past leads.
                   </p>
                 </div>
@@ -350,7 +357,7 @@ export function ConnectionDetailsModal({
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <div>
                       <label className="block text-[11px] font-medium text-muted mb-1">
-                        Meta Form ID or Campaign ID
+                        {isMeta ? 'Meta Form ID or Campaign ID' : 'Form ID'}
                       </label>
                       <Input
                         type="text"
@@ -480,7 +487,7 @@ export function ConnectionDetailsModal({
                       <tr>
                         <td colSpan={4} className="py-8 text-center text-subtle">
                           No project mappings configured yet. Click &quot;Add Manual Form Mapping&quot; to route
-                          incoming Meta forms.
+                          incoming enquiries.
                         </td>
                       </tr>
                     )}
@@ -567,7 +574,7 @@ export function ConnectionDetailsModal({
                 <div className="grid grid-cols-2 gap-3 text-muted">
                   <div>
                     <span className="text-subtle block">Integration Provider</span>
-                    <span className="font-semibold text-foreground">Meta Lead Ads</span>
+                    <span className="font-semibold text-foreground">{sourceLabel}</span>
                   </div>
                   <div>
                     <span className="text-subtle block">Status</span>
@@ -578,7 +585,7 @@ export function ConnectionDetailsModal({
                   <div>
                     <span className="text-subtle block">Credential Storage</span>
                     <span className="font-semibold text-muted">
-                      OAuth Handshake Pending (Stage 4B)
+                      {isMeta ? 'Managed through the Meta connection' : 'Keys are stored encrypted'}
                     </span>
                   </div>
                   <div>

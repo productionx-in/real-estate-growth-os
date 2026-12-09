@@ -354,6 +354,7 @@ export function IntegrationCentreView({
         onClose={() => setIsPortalModalOpen(false)}
         orgId={org.id}
         projects={projects}
+        existingConnections={connections.filter((c) => c.provider.startsWith('property_portal_'))}
         onConnectionCreated={refreshData}
       />
 
