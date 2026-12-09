@@ -27,7 +27,9 @@ const STATUS: Record<string, { label: string; color: string }> = {
   sold: { label: 'Sold', color: 'var(--danger)' },
   blocked: { label: 'Blocked', color: 'var(--foreground-subtle)' },
 }
-const statusOf = (s: string) => STATUS[s] ?? { label: s, color: 'var(--foreground-subtle)' }
+const baseStatus = (s: string) => STATUS[s] ?? { label: s, color: 'var(--foreground-subtle)' }
+/** Virtual Sales Gallery colours: Available emerald, On hold amber, Booked / sold rose, Blocked slate (semantic tokens). */
+const GALLERY_COLOR: Record<string, string> = { available: 'var(--success)', on_hold: 'var(--warning)', reserved: 'var(--warning)', booked: 'var(--danger)', sold: 'var(--danger)', blocked: 'var(--foreground-subtle)' }
 /** Over a layout picture: translucent enough to read the drawing under each plot, stronger as a plot is taken. */
 export const OVERLAY_ALPHA: Record<string, number> = { available: 0.24, on_hold: 0.42, reserved: 0.42, blocked: 0.42, booked: 0.48, sold: 0.48 }
 const overlayAlpha = (status?: string) => (status && OVERLAY_ALPHA[status]) ?? 0.42
@@ -56,13 +58,16 @@ export interface PlotMapProps {
   northDeg?: number
   /** Open in the 3D view (the website tour). */
   initial3d?: boolean
+  /** The Virtual Sales Gallery colour set (booked reads rose, not blue). Default: the plot map's own. */
+  palette?: 'gallery'
   /** Public mode: a broker's code (?cp=) and a rep's buyer link (?v=), sent with enquiries for credit and tracking. */
   tracking?: { cp?: string; v?: string }
   /** Public mode, prices shown: taxes and standard charges for the full cost on tap (the developer's calculator settings). */
   costSettings?: { gstPct: number; stampDutyPct: number; registrationPct: number; charges: Charge[] }
 }
 
-export function PlotMap({ mode, viewBox, geometry, plots, showPrices, unitHref, actions = false, contact, image, enquiryToken, northDeg = 0, initial3d = false, tracking, costSettings }: PlotMapProps) {
+export function PlotMap({ mode, viewBox, geometry, plots, showPrices, unitHref, actions = false, contact, image, enquiryToken, northDeg = 0, initial3d = false, tracking, costSettings, palette }: PlotMapProps) {
+  const statusOf = (s: string) => { const b = baseStatus(s); return palette === 'gallery' ? { ...b, color: GALLERY_COLOR[s] ?? b.color } : b }
   const statusLabels = useStatusLabels()
   const labelOf = (st: string) => statusLabels[st as keyof typeof statusLabels] ?? statusOf(st).label
   const base = useMemo(() => viewBox.split(' ').map(Number) as [number, number, number, number], [viewBox])
@@ -77,6 +82,9 @@ export function PlotMap({ mode, viewBox, geometry, plots, showPrices, unitHref, 
   const [spin, setSpin] = useState(-25)
   const svgRef = useRef<SVGSVGElement>(null)
   const drag = useRef<{ x: number; y: number; view: typeof base; moved: boolean; key: string | null } | null>(null)
+  // Two fingers: pinch to zoom around their midpoint (the plot under a finger is never selected by a pinch).
+  const pointers = useRef(new Map<number, { x: number; y: number }>())
+  const pinch = useRef<{ dist: number; view: typeof base } | null>(null)
 
   const counts = useMemo(() => {
     const c: Record<string, number> = {}
@@ -108,10 +116,28 @@ export function PlotMap({ mode, viewBox, geometry, plots, showPrices, unitHref, 
     zoom(e.deltaY > 0 ? 1.15 : 1 / 1.15, cx, cy)
   }
   function onPointerDown(e: React.PointerEvent) {
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (pointers.current.size === 2 && !is3d) {
+      const [a, b] = [...pointers.current.values()]
+      pinch.current = { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, view }
+      drag.current = null
+      return
+    }
     const key = (e.target as Element).getAttribute?.('data-plot') ?? null
     drag.current = Object.assign({ x: e.clientX, y: e.clientY, view, moved: false, key }, { spin0: spin })
   }
   function onPointerMove(e: React.PointerEvent) {
+    if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (pinch.current && pointers.current.size === 2 && svgRef.current) {
+      const [a, b] = [...pointers.current.values()]
+      const p = pinch.current, r = svgRef.current.getBoundingClientRect()
+      const nw = Math.min(base[2] * 1.5, Math.max(base[2] / 20, p.view[2] * (p.dist / (Math.hypot(a.x - b.x, a.y - b.y) || 1))))
+      const nh = nw * (p.view[3] / p.view[2])
+      const mx = p.view[0] + (((a.x + b.x) / 2 - r.left) / r.width) * p.view[2], my = p.view[1] + (((a.y + b.y) / 2 - r.top) / r.height) * p.view[3]
+      const fx = ((a.x + b.x) / 2 - r.left) / r.width, fy = ((a.y + b.y) / 2 - r.top) / r.height
+      setView([mx - fx * nw, my - fy * nh, nw, nh])
+      return
+    }
     const d = drag.current
     if (!d || !svgRef.current) return
     const r = svgRef.current.getBoundingClientRect()
@@ -124,12 +150,14 @@ export function PlotMap({ mode, viewBox, geometry, plots, showPrices, unitHref, 
   }
   // A tap (under 6 px of travel) selects the plot it started on — decided here, not in the click that follows, because
   // pointer capture and touch retargeting can send that click to the map instead of the plot.
-  function onPointerUp() {
+  function onPointerUp(e: React.PointerEvent) {
+    pointers.current.delete(e.pointerId)
+    if (pinch.current) { if (pointers.current.size < 2) pinch.current = null; endDrag(); return }
     const d = drag.current
     if (d && !d.moved && d.key) setSelected(d.key)
     endDrag()
   }
-  function endDrag() { setTimeout(() => { drag.current = null }, 0) }
+  function endDrag(e?: React.PointerEvent) { if (e) { pointers.current.delete(e.pointerId); if (pointers.current.size < 2) pinch.current = null } setTimeout(() => { drag.current = null }, 0) }
   // Clicks that arrive without pointer events (assistive tech) still select; a drag that moved the map never does.
   function onMapClick(e: React.MouseEvent) {
     const key = (e.target as Element).getAttribute?.('data-plot')
