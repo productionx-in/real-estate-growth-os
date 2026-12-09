@@ -10,7 +10,7 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: [{
       userAgent: '*',
-      allow: [...MARKETING_PATHS, ...LEGAL_PATHS, '/p/', '/llms.txt'],
+      allow: [...MARKETING_PATHS, ...LEGAL_PATHS, '/p/', '/llms.txt', '/llms-full.txt'],
       disallow: ['/api/', '/auth/', '/invite/', '/d/', '/forms/', '/platform', '/admin', '/dev', '/select-org', '/create-org', '/my/', '/login', '/reset-password'],
     }],
     ...(site ? { sitemap: absolute('/sitemap.xml', site), host: site } : {}),
