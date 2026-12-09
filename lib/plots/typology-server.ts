@@ -1,0 +1,164 @@
+// lib/plots/typology-server.ts — Virtual Sales Gallery B2, server side (service client; every caller has passed
+// gatePlotMapWrite for this workspace + project). Typology packs → floor tabs → plan images (WebP desktop + mobile
+// in the private gallery-assets bucket) → Room Specifications; units point at a pack through visual_type_id.
+import crypto from 'node:crypto'
+import sharp from 'sharp'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { GALLERY_BUCKET, GALLERY_LIMITS, GALLERY_TMP_PATH, galleryTmpDir, ownsGalleryPath } from '@/lib/plots/gallery'
+import { TYPOLOGY_LIMITS, normaliseRooms, planPaths, planSizes, validFloorLabel, type RoomInput } from '@/lib/plots/typology'
+
+type Db = SupabaseClient
+type Fail = { ok: false; status: number; error: string }
+const fail = (status: number, error: string): Fail => ({ ok: false, status, error })
+const swallow = () => undefined
+
+export interface PackFloor { id: string; label: string; sortOrder: number; plan: { path: string; mobilePath: string; width: number; height: number } | null; rooms: { id: string; name: string; dimensions: string | null; areaSqft: number | null; note: string | null; pin: { x: number; y: number } | null }[] }
+export interface Pack { id: string; name: string; viewMode: 'plan' | 'turntable'; floors: PackFloor[]; unitCount: number }
+
+/** A pack of this project and workspace, or null (never trust ids from the browser). */
+async function ownPack(db: Db, orgId: string, projectId: string, visualId: string) {
+  const { data } = await db.from('unit_type_visuals').select('id, name').eq('org_id', orgId).eq('project_id', projectId).eq('id', visualId).maybeSingle()
+  return data as { id: string; name: string } | null
+}
+async function ownFloor(db: Db, orgId: string, projectId: string, visualId: string, floorId: string) {
+  if (!(await ownPack(db, orgId, projectId, visualId))) return null
+  const { data } = await db.from('unit_type_floors').select('id, plan_path, plan_mobile_path').eq('org_id', orgId).eq('visual_id', visualId).eq('id', floorId).maybeSingle()
+  return data as { id: string; plan_path: string | null; plan_mobile_path: string | null } | null
+}
+
+export async function listPacks(db: Db, orgId: string, projectId: string): Promise<Pack[]> {
+  const { data: packs } = await db.from('unit_type_visuals').select('id, name, view_mode, sort_order').eq('org_id', orgId).eq('project_id', projectId).order('sort_order').order('name')
+  if (!packs?.length) return []
+  const ids = packs.map((p) => p.id as string)
+  const { data: floors } = await db.from('unit_type_floors').select('id, visual_id, label, sort_order, plan_path, plan_mobile_path, plan_width, plan_height').eq('org_id', orgId).in('visual_id', ids).order('sort_order')
+  const floorIds = (floors ?? []).map((f) => f.id as string)
+  const { data: rooms } = floorIds.length ? await db.from('unit_type_rooms').select('id, floor_id, name, dimensions, area_sqft, note, pin_x, pin_y, sort_order').eq('org_id', orgId).in('floor_id', floorIds).order('sort_order') : { data: [] }
+  const { data: units } = await db.from('inventory_items').select('visual_type_id').eq('org_id', orgId).eq('project_id', projectId).in('visual_type_id', ids)
+  const counts = new Map<string, number>()
+  for (const u of units ?? []) counts.set(u.visual_type_id as string, (counts.get(u.visual_type_id as string) ?? 0) + 1)
+  return packs.map((p) => ({
+    id: p.id as string, name: p.name as string, viewMode: p.view_mode as 'plan' | 'turntable', unitCount: counts.get(p.id as string) ?? 0,
+    floors: (floors ?? []).filter((f) => f.visual_id === p.id).map((f) => ({
+      id: f.id as string, label: f.label as string, sortOrder: f.sort_order as number,
+      plan: f.plan_path && f.plan_mobile_path && f.plan_width && f.plan_height ? { path: f.plan_path as string, mobilePath: f.plan_mobile_path as string, width: f.plan_width as number, height: f.plan_height as number } : null,
+      rooms: (rooms ?? []).filter((r) => r.floor_id === f.id).map((r) => ({
+        id: r.id as string, name: r.name as string, dimensions: (r.dimensions as string | null) ?? null, areaSqft: r.area_sqft === null ? null : Number(r.area_sqft), note: (r.note as string | null) ?? null,
+        pin: r.pin_x === null || r.pin_y === null ? null : { x: Number(r.pin_x), y: Number(r.pin_y) },
+      })),
+    })),
+  }))
+}
+
+export async function createPack(db: Db, a: { orgId: string; projectId: string; profileId: string; name: string }): Promise<{ ok: true; id: string } | Fail> {
+  const name = a.name.replace(/\s+/g, ' ').trim().slice(0, 80)
+  if (!name) return fail(400, 'Give the unit type a name, e.g. “3 BHK · Type A”.')
+  const { count } = await db.from('unit_type_visuals').select('id', { count: 'exact', head: true }).eq('org_id', a.orgId).eq('project_id', a.projectId)
+  if ((count ?? 0) >= TYPOLOGY_LIMITS.packsPerProject) return fail(409, `A project can have up to ${TYPOLOGY_LIMITS.packsPerProject} unit types.`)
+  const { data, error } = await db.from('unit_type_visuals').insert({ org_id: a.orgId, project_id: a.projectId, name, updated_by: a.profileId, sort_order: count ?? 0 }).select('id').single()
+  if (error || !data) return fail(409, 'A unit type with this name already exists in the project.')
+  await audit(db, a.orgId, a.profileId, 'gallery.pack_created', data.id as string, { name })
+  return { ok: true, id: data.id as string }
+}
+
+export async function deletePack(db: Db, a: { orgId: string; projectId: string; profileId: string; visualId: string }): Promise<{ ok: true } | Fail> {
+  const pack = await ownPack(db, a.orgId, a.projectId, a.visualId)
+  if (!pack) return fail(404, 'Unit type not found.')
+  const { data: floors } = await db.from('unit_type_floors').select('plan_path, plan_mobile_path').eq('org_id', a.orgId).eq('visual_id', a.visualId)
+  const { error } = await db.from('unit_type_visuals').delete().eq('org_id', a.orgId).eq('id', a.visualId) // floors + rooms cascade; units fall back to no pack
+  if (error) return fail(409, 'The unit type could not be deleted.')
+  const files = (floors ?? []).flatMap((f) => [f.plan_path, f.plan_mobile_path] as (string | null)[]).filter((p): p is string => ownsGalleryPath(a.orgId, a.projectId, p))
+  if (files.length) await db.storage.from(GALLERY_BUCKET).remove(files).then(swallow, swallow)
+  await audit(db, a.orgId, a.profileId, 'gallery.pack_deleted', a.visualId, { name: pack.name })
+  return { ok: true }
+}
+
+export async function addFloor(db: Db, a: { orgId: string; projectId: string; profileId: string; visualId: string; label: string }): Promise<{ ok: true; id: string } | Fail> {
+  if (!(await ownPack(db, a.orgId, a.projectId, a.visualId))) return fail(404, 'Unit type not found.')
+  const label = validFloorLabel(a.label)
+  if (!label) return fail(400, 'Name the floor, e.g. Ground, First or Terrace.')
+  const { count } = await db.from('unit_type_floors').select('id', { count: 'exact', head: true }).eq('org_id', a.orgId).eq('visual_id', a.visualId)
+  if ((count ?? 0) >= TYPOLOGY_LIMITS.floorsPerPack) return fail(409, `A unit type can have up to ${TYPOLOGY_LIMITS.floorsPerPack} floors.`)
+  const { data, error } = await db.from('unit_type_floors').insert({ org_id: a.orgId, visual_id: a.visualId, label, sort_order: count ?? 0 }).select('id').single()
+  if (error || !data) return fail(409, 'This unit type already has a floor with that name.')
+  return { ok: true, id: data.id as string }
+}
+
+export async function removeFloor(db: Db, a: { orgId: string; projectId: string; visualId: string; floorId: string }): Promise<{ ok: true } | Fail> {
+  const f = await ownFloor(db, a.orgId, a.projectId, a.visualId, a.floorId)
+  if (!f) return fail(404, 'Floor not found.')
+  const { error } = await db.from('unit_type_floors').delete().eq('org_id', a.orgId).eq('id', a.floorId)
+  if (error) return fail(409, 'The floor could not be removed.')
+  const files = [f.plan_path, f.plan_mobile_path].filter((p): p is string => ownsGalleryPath(a.orgId, a.projectId, p))
+  if (files.length) await db.storage.from(GALLERY_BUCKET).remove(files).then(swallow, swallow)
+  return { ok: true }
+}
+
+/** Reads a plan the browser put in the hand-over folder, checks it is a real PNG/JPG/WebP, stores desktop + mobile WebP for the floor. */
+export async function finishPlanUpload(db: Db, a: { orgId: string; projectId: string; profileId: string; visualId: string; floorId: string; path: string }): Promise<{ ok: true; width: number; height: number } | Fail> {
+  const floor = await ownFloor(db, a.orgId, a.projectId, a.visualId, a.floorId)
+  if (!floor) return fail(404, 'Floor not found.')
+  if (!GALLERY_TMP_PATH.test(a.path) || !a.path.startsWith(`${galleryTmpDir(a.orgId)}/`)) return fail(400, 'The upload was not received. Please choose the picture again.')
+  const bucket = db.storage.from(GALLERY_BUCKET)
+  const { data: blob } = await bucket.download(a.path)
+  await bucket.remove([a.path]).then(swallow, swallow)
+  if (!blob) return fail(400, 'The upload was not received. Please choose the picture again.')
+  if (blob.size > GALLERY_LIMITS.uploadBytes) return fail(413, 'The picture is larger than 16 MB.')
+  let desktop: Buffer, mobile: Buffer, size: { width: number; height: number }
+  try {
+    const src = sharp(Buffer.from(await blob.arrayBuffer()), { limitInputPixels: GALLERY_LIMITS.maxInputPixels }).rotate()
+    const meta = await src.metadata()
+    if (!meta.format || !['png', 'jpeg', 'webp'].includes(meta.format) || !meta.width || !meta.height) return fail(415, 'Use a PNG, JPG or WebP picture.')
+    const swap = !!meta.orientation && meta.orientation >= 5
+    const sizes = planSizes(swap ? meta.height : meta.width, swap ? meta.width : meta.height)
+    size = sizes.desktop
+    desktop = await src.clone().resize({ width: sizes.desktop.width, height: sizes.desktop.height, fit: 'fill' }).webp({ quality: 84 }).toBuffer()
+    mobile = await src.clone().resize({ width: sizes.mobile.width, height: sizes.mobile.height, fit: 'fill' }).webp({ quality: 76 }).toBuffer()
+  } catch {
+    return fail(415, 'The picture could not be read. Use a PNG, JPG or WebP picture.')
+  }
+  const names = planPaths(a.orgId, a.projectId, a.visualId, a.floorId, crypto.randomBytes(6).toString('hex'))
+  const up1 = await bucket.upload(names.desktop, desktop, { contentType: 'image/webp', upsert: false })
+  const up2 = await bucket.upload(names.mobile, mobile, { contentType: 'image/webp', upsert: false })
+  if (up1.error || up2.error) { await bucket.remove([names.desktop, names.mobile]).then(swallow, swallow); return fail(500, 'The plan could not be stored. Try again.') }
+  const { error } = await db.from('unit_type_floors').update({ plan_path: names.desktop, plan_mobile_path: names.mobile, plan_width: size.width, plan_height: size.height }).eq('org_id', a.orgId).eq('id', a.floorId)
+  if (error) { await bucket.remove([names.desktop, names.mobile]).then(swallow, swallow); return fail(409, 'The plan could not be attached.') }
+  const old = [floor.plan_path, floor.plan_mobile_path].filter((p): p is string => ownsGalleryPath(a.orgId, a.projectId, p))
+  if (old.length) await bucket.remove(old).then(swallow, swallow)
+  await audit(db, a.orgId, a.profileId, 'gallery.plan_set', a.visualId, { floor: a.floorId, width: size.width, height: size.height })
+  return { ok: true, width: size.width, height: size.height }
+}
+
+/** Replaces a floor's Room Specifications with the submitted list. */
+export async function setRooms(db: Db, a: { orgId: string; projectId: string; visualId: string; floorId: string; rooms: RoomInput[] }): Promise<{ ok: true } | Fail> {
+  if (!(await ownFloor(db, a.orgId, a.projectId, a.visualId, a.floorId))) return fail(404, 'Floor not found.')
+  const rows = normaliseRooms(a.rooms)
+  if (!Array.isArray(rows)) return fail(422, rows.error)
+  const { error: delErr } = await db.from('unit_type_rooms').delete().eq('org_id', a.orgId).eq('floor_id', a.floorId)
+  if (delErr) return fail(409, 'The rooms could not be saved.')
+  if (rows.length) {
+    const { error } = await db.from('unit_type_rooms').insert(rows.map((r) => ({ ...r, org_id: a.orgId, floor_id: a.floorId })))
+    if (error) return fail(409, 'The rooms could not be saved.')
+  }
+  return { ok: true }
+}
+
+/** Points units of this project at a pack (or clears it with null). Only live units of this workspace and project change. */
+export async function assignUnits(db: Db, a: { orgId: string; projectId: string; profileId: string; visualId: string | null; unitIds: string[] }): Promise<{ ok: true; updated: number } | Fail> {
+  if (a.visualId && !(await ownPack(db, a.orgId, a.projectId, a.visualId))) return fail(404, 'Unit type not found.')
+  const { data, error } = await db.from('inventory_items_all').update({ visual_type_id: a.visualId }).eq('org_id', a.orgId).eq('project_id', a.projectId).is('deleted_at', null).in('id', a.unitIds).select('id')
+  if (error) return fail(409, 'The units could not be updated.')
+  await audit(db, a.orgId, a.profileId, 'gallery.units_assigned', a.visualId ?? a.projectId, { count: data?.length ?? 0, cleared: a.visualId === null })
+  return { ok: true, updated: data?.length ?? 0 }
+}
+
+/** Signed links (10 minutes) for one floor's plan, only for paths inside this project's folder. */
+export async function planUrls(db: Db, orgId: string, projectId: string, plan: PackFloor['plan']): Promise<{ desktop: string; mobile: string; width: number; height: number } | null> {
+  if (!plan || !ownsGalleryPath(orgId, projectId, plan.path) || !ownsGalleryPath(orgId, projectId, plan.mobilePath)) return null
+  const store = db.storage.from(GALLERY_BUCKET)
+  const [d, m] = await Promise.all([store.createSignedUrl(plan.path, 600), store.createSignedUrl(plan.mobilePath, 600)])
+  return d.data?.signedUrl && m.data?.signedUrl ? { desktop: d.data.signedUrl, mobile: m.data.signedUrl, width: plan.width, height: plan.height } : null
+}
+
+async function audit(db: Db, orgId: string, profileId: string, action: string, targetId: string, metadata: Record<string, unknown>) {
+  await db.from('org_audit_logs').insert({ org_id: orgId, actor_kind: 'member', actor_profile_id: profileId, action, target_type: 'unit_type_visual', target_id: targetId, metadata }).then(swallow, swallow)
+}
