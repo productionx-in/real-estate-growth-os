@@ -93,13 +93,13 @@ export interface VersionGeometry {
 /** A published version's plots in page pixels, ready for components/plots/PlotMap.tsx. */
 export async function publishedVersionGeometry(orgId: string, versionId: string): Promise<VersionGeometry | null> {
   const client = db()
-  const { data: v } = await client.from('plot_map_versions').select('id, status, image_path, image_width, image_height')
+  const { data: v } = await client.from('plot_map_versions').select('id, status, image_path, image_width, image_height, backdrop_path')
     .eq('org_id', orgId).eq('id', versionId).maybeSingle()
   if (!v || v.status !== 'published' || !v.image_width || !v.image_height) return null
   const { data: shapes } = await client.from('plot_map_shapes').select('label, points, unit_id').eq('org_id', orgId).eq('version_id', versionId).limit(2000)
   const W = v.image_width, H = v.image_height
   const size = Math.max(10, Math.round(Math.min(W, H) / 90))
-  const out: VersionGeometry = { viewBox: `0 0 ${W} ${H}`, shapes: [], labels: [], links: {}, image: { path: v.image_path, width: W, height: H } }
+  const out: VersionGeometry = { viewBox: `0 0 ${W} ${H}`, shapes: [], labels: [], links: {}, image: { path: v.backdrop_path ?? v.image_path, width: W, height: H } } // the 3D backdrop when staff added one (20260138)
   for (const s of shapes ?? []) {
     const pts = s.points as unknown as Pt[]
     out.shapes.push({ key: s.label, kind: 'polygon', attrs: { points: pts.map(([x, y]) => `${Math.round(x * W * 10) / 10},${Math.round(y * H * 10) / 10}`).join(' ') } })

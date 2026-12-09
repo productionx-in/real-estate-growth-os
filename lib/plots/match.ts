@@ -13,6 +13,9 @@ export interface MatchReport {
   ambiguous: string[]
 }
 
+/** Plot number with generic prefixes dropped ("P-12", "Plot No. 12", "No 12" → "12"); block letters (N12, S12) stay. */
+export const looseKey = (raw: string) => normaliseKey(raw).replace(/^(PLOTNO|PLOT|NO|P)(?=\d)/, '')
+
 export function matchShapes(keys: string[], units: UnitRef[]): MatchReport {
   const byKey = new Map<string, UnitRef[]>()
   for (const u of units) {
@@ -28,6 +31,20 @@ export function matchShapes(keys: string[], units: UnitRef[]): MatchReport {
     if (found.length === 1) { links.push({ shapeKey: key, unitId: found[0].id, unitNumber: found[0].unit_number }); used.add(found[0].id) }
     else if (found.length > 1) found.forEach((u) => ambiguous.add(u.unit_number))
     else unmatchedShapes.push(key)
+  }
+  // Second pass, for what is still open: generic prefixes dropped ("P-12", "Plot No. 12" ↔ "12"); a unique match only.
+  const byLoose = new Map<string, UnitRef[]>()
+  for (const u of units) if (!used.has(u.id) && !ambiguous.has(u.unit_number)) {
+    const k = looseKey(u.unit_number)
+    byLoose.set(k, [...(byLoose.get(k) ?? []), u])
+  }
+  const looseCount = new Map<string, number>()
+  for (const key of unmatchedShapes) looseCount.set(looseKey(key), (looseCount.get(looseKey(key)) ?? 0) + 1)
+  for (const key of [...unmatchedShapes]) {
+    const k = looseKey(key), found = byLoose.get(k) ?? []
+    if (found.length !== 1 || looseCount.get(k) !== 1 || used.has(found[0].id)) continue
+    links.push({ shapeKey: key, unitId: found[0].id, unitNumber: found[0].unit_number }); used.add(found[0].id)
+    unmatchedShapes.splice(unmatchedShapes.indexOf(key), 1)
   }
   const unitsWithoutShape = units.filter((u) => !used.has(u.id) && !ambiguous.has(u.unit_number)).map((u) => u.unit_number)
   return { links, unmatchedShapes, unitsWithoutShape, ambiguous: [...ambiguous] }

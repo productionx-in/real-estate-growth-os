@@ -199,12 +199,12 @@ export interface MapPreview {
 /** What the workspace sees for a preview waiting for it: the page, the outlines and the suggested links. */
 export async function mapPreview(db: Db, orgId: string, r: MapRequest): Promise<MapPreview | null> {
   if (r.status !== 'preview_sent' || !r.version_id) return null
-  const { data: v } = await db.from('plot_map_versions').select('id, image_path, image_width, image_height, render_status').eq('org_id', orgId).eq('id', r.version_id).maybeSingle()
+  const { data: v } = await db.from('plot_map_versions').select('id, image_path, image_width, image_height, render_status, backdrop_path').eq('org_id', orgId).eq('id', r.version_id).maybeSingle()
   if (!v || v.render_status !== 'ready') return null
   const [{ data: shapes }, { data: units }, signed] = await Promise.all([
     db.from('plot_map_shapes').select('id, label, points, unit_id').eq('org_id', orgId).eq('version_id', v.id).order('label').limit(2000),
     db.from('inventory_items').select('id, unit_number').eq('org_id', orgId).eq('project_id', r.project_id).limit(10_000),
-    db.storage.from(PLOT_MAP_BUCKET).createSignedUrl(v.image_path, 600),
+    db.storage.from(PLOT_MAP_BUCKET).createSignedUrl(v.backdrop_path ?? v.image_path, 600),
   ])
   const list = (shapes ?? []) as { id: string; label: string; points: Pt[]; unit_id: string | null }[]
   const linkedUnits = new Set(list.map((s) => s.unit_id).filter(Boolean))

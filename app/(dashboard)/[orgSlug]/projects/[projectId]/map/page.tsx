@@ -15,7 +15,7 @@ import { getVerifiedWorkspace } from '@/lib/dal/workspace'
 import { getModules } from '@/lib/auth/entitlements'
 import { ADDONS, STATE_INFO, getProjectAddon } from '@/lib/plots/addons'
 import { RequestActivationButton } from '@/components/plots/RequestActivationButton'
-import { Badge } from '@/components/ui'
+import { Alert, Badge } from '@/components/ui'
 import { getLiveLayout, listLayouts } from '@/lib/dal/plot-layouts'
 import { createServiceClient } from '@/lib/supabase/server'
 import { PlotMap } from '@/components/plots/PlotMap'
@@ -80,6 +80,8 @@ export default async function ProjectMapPage({ params, searchParams }: {
   const all = await listLayouts(org.id, projectId)
   // Only published maps are shown — to everyone. Drafts are set-up work for the RE team (Console), not page clutter.
   const visible = all.filter((l) => l.status === 'published')
+  // Paused by the RE team (20260138): hidden from buyers and partners; the team is told why and that nothing is lost.
+  const paused = all.filter((l) => (l.status as string) === 'paused')
   const current = visible.find((l) => l.id === wanted) ?? visible[0] ?? null
   const live = current ? await getLiveLayout(org.id, current.id) : null
   const db = createServiceClient()
@@ -98,6 +100,11 @@ export default async function ProjectMapPage({ params, searchParams }: {
     <PageShell title="Plot map" description={`${project.name} · statuses update live from inventory${addon.validUntil ? ` · active until ${day(addon.validUntil)}` : ''}`} back={back}>
       <div className="space-y-4">
         {(isManager || live) && <MapStepper step={step} />}
+        {isManager && paused.length > 0 && (
+          <Alert tone="warning" title={paused.length === 1 ? `${paused[0].name} is paused` : `${paused.length} maps are paused`}>
+            The RE team paused {paused.length === 1 ? 'this map' : 'these maps'}: buyer, partner and quote links show nothing until it is resumed. Plots, links and versions are kept.
+          </Alert>
+        )}
         {showRequest && (
           <MapSetupRequest orgId={org.id} projectId={projectId} canApprove={isAdmin} preview={preview}
             open={openReq ? { id: openReq.id, status: openReq.status as 'pending_review' | 'processing' | 'preview_sent', statusLabel: MAP_STATUS_LABEL[openReq.status], fileName: openReq.file_name, note: openReq.note, staffMessage: openReq.staff_message, clientMessage: openReq.client_message, createdAt: openReq.created_at } : null}

@@ -51,14 +51,14 @@ export function MapRequestActions({ requestId, status, kind, hasDraft, pages }: 
       <div className="flex flex-wrap gap-2">
         {canRun && (
           <Button variant={hasDraft ? 'secondary' : 'primary'} onClick={() => act('run')} disabled={!!busy}>
-            {spin('run') ?? <Play aria-hidden />} {hasDraft ? 'Run the engine again (new draft)' : 'Run Rio Background Engine'}
+            {spin('run') ?? <Play aria-hidden />} {hasDraft ? 'Rio Auto-Extract again (new draft)' : 'Rio Auto-Extract Plots'}
           </Button>
         )}
         {status === 'pending_review' && hasDraft && (
           <Button variant="secondary" onClick={() => act('resume')} disabled={!!busy}>{spin('resume') ?? <RotateCcw aria-hidden />} Continue the current draft</Button>
         )}
         {status === 'processing' && hasDraft && (
-          <Button onClick={() => act('send')} disabled={!!busy}>{spin('send') ?? <Send aria-hidden />} Send Preview to Client</Button>
+          <Button onClick={() => act('send')} disabled={!!busy}>{spin('send') ?? <Send aria-hidden />} Send Draft to Client for Approval</Button>
         )}
         {status === 'preview_sent' && (
           <Button variant="secondary" onClick={() => act('recall')} disabled={!!busy}>{spin('recall') ?? <RotateCcw aria-hidden />} Take the preview back</Button>

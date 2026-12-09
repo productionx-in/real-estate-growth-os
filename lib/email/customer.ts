@@ -8,7 +8,7 @@ export type CustomerEmailKind = 'welcome' | 'trial_ending' | 'trial_ended' | 'in
   | 'plan_active' | 'member_joined' | 'daily_member' | 'daily_manager' | 'weekly_manager'
   | 'plot_map_activated' | 'plot_map_action_needed' | 'plot_map_published' | 'plot_map_delayed'
   | 'trial_extended' | 'support_reply' | 'support_update' | 'member_added' | 'modules_changed' | 'support_staff' | 'executive_brief'
-  | 'project_update'
+  | 'project_update' | 'plot_map_update'
 
 export interface Rendered { subject: string; html: string; text: string }
 
@@ -184,6 +184,17 @@ export const customerEmails = {
       delete_blocked: [`${o.projectName} could not be deleted`, `${o.projectName} was not deleted`, `**${o.who}** tried to delete **${o.projectName}**, but it still has ${o.detail ?? 'live business'}. Mark it Completed to keep its history.`],
     }[o.event]
     return out(t[0], { preheader: `A change to the projects in ${o.orgName}.`, heading: t[1], paragraphs: [t[2], 'You can see every change in Settings → Audit log.'], cta: { label: o.event === 'deleted' ? 'Open your projects' : 'Open the project', url: o.url } })
+  },
+
+  plot_map_update: (o: { orgName: string; projectName: string; mapName: string; event: 'paused' | 'resumed' | 'archived' | 'restored' | 'fix_published'; reason?: string | null; url: string }) => {
+    const t = {
+      paused: [`Plot map paused: ${o.mapName}`, 'Your plot map is paused', `The RE team paused **${o.mapName}** (${o.projectName}). Buyer, partner and quote links show nothing until it is resumed; your team keeps every plot and link.`],
+      resumed: [`Plot map live again: ${o.mapName}`, 'Your plot map is live again', `**${o.mapName}** (${o.projectName}) is live again, with the same public link.`],
+      archived: [`Plot map archived: ${o.mapName}`, 'Your plot map is archived', `**${o.mapName}** (${o.projectName}) is archived. Nothing is deleted: ask the RE team and it is restored in one step.`],
+      restored: [`Plot map restored: ${o.mapName}`, 'Your plot map is restored', `**${o.mapName}** (${o.projectName}) is restored with its plots, links and public link.`],
+      fix_published: [`Plot map corrected: ${o.mapName}`, 'Your plot map is corrected', `The RE team published the fix you asked for on **${o.mapName}** (${o.projectName}). The map stayed live throughout.`],
+    }[o.event]
+    return out(t[0], { preheader: `${o.orgName} · ${o.projectName}`, heading: t[1], paragraphs: [t[2], ...(o.reason ? [`Note from the RE team: ${o.reason}`] : [])], cta: { label: 'Open the plot map', url: o.url } })
   },
 
   plot_map_delayed: (o: { orgName: string; projectName: string; stage: string; newDate: string; url: string }) =>

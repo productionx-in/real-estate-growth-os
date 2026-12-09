@@ -1,6 +1,8 @@
 // app/platform/plot-maps/[orgId]/[projectId]/[versionId]/page.tsx — RE staff draw plot outlines and numbers on a
 // customer's draft version (option c). The editor runs in draw-only mode: no units are shown or sent, and the
-// database keeps the customer's links (save_plot_map_shapes_as_staff). Only while the workspace allows it.
+// database keeps the customer's links (save_plot_map_shapes_as_staff). Only while the workspace allows it, the version
+// is an open request's draft, or it is the fix draft of a live-map ticket (20260138). The Studio panel beside it: Rio
+// QA / auto-link counts, bulk import (Blender JSON, named SVG) and the 3D backdrop — all of it works with Rio offline.
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -10,6 +12,8 @@ import { can, type StaffRole } from '@/lib/platform/portal'
 import { staffEditorData } from '@/lib/dal/plot-map-staff'
 import { Alert } from '@/components/ui'
 import { ShapeEditor } from '@/components/plots/ShapeEditor'
+import { MapStudioPanel } from '@/components/platform/MapStudioPanel'
+import { configuredProviders } from '@/lib/support/providers'
 
 export const metadata: Metadata = { title: 'Draw plot boundaries' }
 export const dynamic = 'force-dynamic'
@@ -28,6 +32,8 @@ export default async function StaffDrawPage({ params }: { params: Promise<{ orgI
   return (
     <div className="space-y-3">
       {back}
+      <MapStudioPanel orgId={orgId} versionId={versionId} editable={data.editable} hasBackdrop={!!data.hasBackdrop} rioOnline={configuredProviders().length > 0}
+        page={{ width: data.version.width, height: data.version.height }} />
       <ShapeEditor drawOnly endpoint={`/api/admin/plot-maps/versions/${versionId}/shapes`}
         orgId={orgId} versionId={versionId} width={data.version.width} height={data.version.height} imageUrl={data.imageUrl}
         initialShapes={data.shapes} units={[]} title={`${data.version.layoutName} · v${data.version.versionNo}`} />

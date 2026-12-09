@@ -113,7 +113,8 @@ export interface Validation {
   unmappedUnits: string[]
 }
 
-export function validateShapes(shapes: ShapeInput[], units: { id: string; unit_number: string }[]): Validation {
+/** `units` null = the unit list is hidden from this viewer (RE staff on a draw-only draft): links are not checked here. */
+export function validateShapes(shapes: ShapeInput[], units: { id: string; unit_number: string }[] | null): Validation {
   const errors: string[] = []
   for (const s of shapes) { const e = shapeProblem(s); if (e) errors.push(e) }
   if (shapes.length > SHAPE_LIMITS.maxShapes) errors.push(`A map can have at most ${SHAPE_LIMITS.maxShapes} plots.`)
@@ -122,9 +123,9 @@ export function validateShapes(shapes: ShapeInput[], units: { id: string; unit_n
   const duplicateLabels = [...seen].filter(([k, n]) => k && n > 1).map(([k]) => shapes.find((s) => labelKey(s.label) === k)!.label.trim())
   const unitCount = new Map<string, number>()
   for (const s of shapes) if (s.unitId) unitCount.set(s.unitId, (unitCount.get(s.unitId) ?? 0) + 1)
-  const unitNo = new Map(units.map((u) => [u.id, u.unit_number]))
-  const duplicateUnits = [...unitCount].filter(([, n]) => n > 1).map(([id]) => unitNo.get(id) ?? id)
-  const unknownUnits = shapes.filter((s) => s.unitId && !unitNo.has(s.unitId)).map((s) => normaliseLabel(s.label))
+  const unitNo = new Map((units ?? []).map((u) => [u.id, u.unit_number]))
+  const duplicateUnits = units ? [...unitCount].filter(([, n]) => n > 1).map(([id]) => unitNo.get(id) ?? id) : []
+  const unknownUnits = units ? shapes.filter((s) => s.unitId && !unitNo.has(s.unitId)).map((s) => normaliseLabel(s.label)) : []
   if (unknownUnits.length) errors.push(`Plots ${unknownUnits.slice(0, 5).join(', ')} are linked to a unit that is not in this project.`)
   const ov: [string, string][] = []
   const valid = shapes.filter((s) => !shapeProblem(s))
@@ -135,7 +136,7 @@ export function validateShapes(shapes: ShapeInput[], units: { id: string; unit_n
   return {
     errors, overlaps: ov, duplicateLabels, duplicateUnits,
     unlinked: shapes.filter((s) => !s.unitId).map((s) => normaliseLabel(s.label)),
-    unmappedUnits: units.filter((u) => !linked.has(u.id)).map((u) => u.unit_number),
+    unmappedUnits: (units ?? []).filter((u) => !linked.has(u.id)).map((u) => u.unit_number),
   }
 }
 

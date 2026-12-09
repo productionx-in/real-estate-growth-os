@@ -6,11 +6,11 @@
 //
 // Tools: Select (V) · Polygon (P) · Rectangle (R) · Pan (H, or hold Space) · Undo (Ctrl+Z) · Redo (Ctrl+Shift+Z / Ctrl+Y)
 // Select: drag a plot to move it, drag a corner to reshape (rectangles stay rectangles), drag a "+" to add a corner,
-// Delete removes the selected corner (or the plot). Polygon: click corners, then click the first corner, double-click
+// Duplicate copies the selected plot beside it with the next number. Delete removes the selected corner (or the plot). Polygon: click corners, then click the first corner, double-click
 // or press Enter; Backspace removes the last corner, Esc cancels. Mouse wheel zooms.
 import { useStatusLabels } from '@/components/settings/WorkspacePrefs'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Hand, Hexagon, Link2, Link2Off, Minus, MousePointer2, Plus, Redo2, Save, Search, Square, Trash2, Undo2, Maximize } from 'lucide-react'
+import { Copy, Hand, Hexagon, Link2, Link2Off, Minus, MousePointer2, Plus, Redo2, Save, Search, Square, Trash2, Undo2, Maximize } from 'lucide-react'
 import { Alert, Badge, Button, Field, Input } from '@/components/ui'
 import { centroid, isSubmittable, labelKey, validateShapes, type Pt } from '@/lib/plots/geometry'
 import { normaliseKey } from '@/lib/plots/svg'
@@ -52,7 +52,7 @@ export function ShapeEditor({ orgId, versionId, width, height, imageUrl, initial
 }) {
   const statusLabels = useStatusLabels()
   const url = endpoint ?? `/api/plot-maps/versions/${versionId}/shapes`
-  const [shapes, setShapes] = useState<Shape[]>(() => initialShapes.map((s) => ({ ...s, key: newKey() })))
+  const [shapes, setShapes] = useState<Shape[]>(() => initialShapes.map((s, i) => ({ ...s, key: s.id ? `id${s.id}` : `init${i}` }))) // stable across server and client render
   const [past, setPast] = useState<Shape[][]>([])
   const [future, setFuture] = useState<Shape[][]>([])
   const [tool, setTool] = useState<Tool>('select')
@@ -83,8 +83,8 @@ export function ShapeEditor({ orgId, versionId, width, height, imageUrl, initial
   }, [units])
   const validation = useMemo(() => validateShapes(
     shapes.map((s) => ({ id: s.id, label: s.label, kind: s.kind, points: s.points, unitId: s.unitId })),
-    units.map((u) => ({ id: u.id, unit_number: u.unitNumber })),
-  ), [shapes, units])
+    drawOnly ? null : units.map((u) => ({ id: u.id, unit_number: u.unitNumber })),
+  ), [shapes, units, drawOnly])
   const usedUnits = useMemo(() => new Set(shapes.map((s) => s.unitId).filter(Boolean) as string[]), [shapes])
   const overlapLabels = useMemo(() => new Set(validation.overlaps.flat().map(labelKey)), [validation])
   const dupLabels = useMemo(() => new Set(validation.duplicateLabels.map(labelKey)), [validation])
@@ -241,6 +241,17 @@ export function ShapeEditor({ orgId, versionId, width, height, imageUrl, initial
     setSelected(s.key); setVertex(null); setTool('select')
     const [cx, cy] = centroid(s.points)
     setView((v) => ({ ...v, x: cx * width - v.w / 2, y: cy * height - v.h / 2 }))
+  }
+
+  // Duplicate: the same outline, nudged so it is visible, with the next free number; then drag it into place.
+  const duplicateSelected = () => {
+    if (!sel) return
+    const minX = Math.min(...sel.points.map((p) => p[0]))
+    const [maxX, maxY] = [Math.max(...sel.points.map((p) => p[0])), Math.max(...sel.points.map((p) => p[1]))]
+    const dx = maxX + (maxX - minX) * 1.05 <= 1 ? (maxX - minX) * 1.05 : -Math.min(minX, (maxX - minX) * 1.05)
+    const dy = dx === 0 ? Math.min(0.02, 1 - maxY) : 0
+    const s: Shape = { key: newKey(), label: nextLabel(), kind: sel.kind, points: sel.points.map(([x, y]) => [Math.min(1, Math.max(0, x + dx)), Math.min(1, Math.max(0, y + dy))] as Pt), unitId: null }
+    commit([...shapes, s]); setSelected(s.key); setVertex(null); setTimeout(() => labelRef.current?.select(), 0)
   }
 
   const removeSelected = useCallback(() => {
@@ -423,6 +434,7 @@ export function ShapeEditor({ orgId, versionId, width, height, imageUrl, initial
                   </>
                 )}
               </div>}
+              <Button size="sm" variant="secondary" onClick={duplicateSelected}><Copy aria-hidden /> Duplicate</Button>
               <Button size="sm" variant="secondary" onClick={removeSelected}><Trash2 aria-hidden /> {vertex !== null && sel.kind === 'polygon' && sel.points.length > 3 ? 'Delete corner' : 'Delete plot'}</Button>
             </section>
           ) : (

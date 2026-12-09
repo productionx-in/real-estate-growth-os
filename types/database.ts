@@ -3368,6 +3368,7 @@ export interface Database {
       plot_map_versions: {
         Row: {
           rendered_at: string | null
+          backdrop_path: string | null
           id: string
           org_id: string
           project_id: string
@@ -3390,6 +3391,7 @@ export interface Database {
         }
         Insert: {
           rendered_at?: string | null
+          backdrop_path?: string | null
           id?: string
           org_id: string
           project_id: string
@@ -3412,6 +3414,7 @@ export interface Database {
         }
         Update: {
           rendered_at?: string | null
+          backdrop_path?: string | null
           org_id?: string
           project_id?: string
           layout_id?: string
