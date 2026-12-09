@@ -62,10 +62,11 @@ test('demo page does not show unfinished features', () => {
   assert.doesNotMatch(read('components/marketing/DemoRequestForm.tsx'), /being set up/i)
 })
 
-test('legal pages exist, are linked from the footer, and stay out of search until confirmed', () => {
+test('legal pages exist, are linked from the footer, and are published (indexable) now the owner confirmed the details', () => {
   const footer = read('components/marketing/MarketingFooter.tsx')
   assert.match(footer, /href: '\/privacy'/); assert.match(footer, /href: '\/terms'/)
-  for (const f of ['app/privacy/page.tsx', 'app/terms/page.tsx']) assert.match(read(f), /robots: LEGAL\.confirmed \? undefined : \{ index: false/)
+  for (const f of ['app/privacy/page.tsx', 'app/terms/page.tsx']) assert.doesNotMatch(read(f), /robots:/, `${f} is not noindexed`)
+  assert.match(read('lib/legal.ts'), /confirmed: true/)
   // Every service provider the code uses is named in the Privacy Policy list.
   const legal = read('lib/legal.ts')
   for (const provider of ['Supabase', 'Vercel', 'Resend', 'Razorpay']) assert.match(legal, new RegExp(`name: '${provider}'`))

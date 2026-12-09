@@ -1,34 +1,30 @@
-# Publishing the legal pages
+# Legal and company pages
 
-Pages: `/privacy`, `/terms`, `/refund-policy`, `/contact`. All read their facts from `lib/legal.ts`. Until
-`LEGAL.confirmed` is `true` they show a "Draft" notice, render every unknown fact as **[to be confirmed: …]**, send
-`noindex`, are left out of the sitemap, and the Organization structured data carries no legal name or contact point.
+Pages: `/privacy`, `/terms`, `/refund-cancellation`, `/data-deletion`, `/security`, `/disclaimer`, `/about`, `/contact`.
+`/privacy-policy`, `/terms-of-service` and `/refund-policy` redirect permanently (`next.config.ts`). All pages read their
+facts from `lib/legal.ts`; they are public, indexed, in the sitemap and linked from the global footer.
 
-## What Production X must supply (never guessed in code)
+**Status (9 Dec 2026):** published with the owner's details (trading name Production X, Hyderabad, +91 70753 23598,
+re@productionx.in, grievance contact Kiran Kumar Basa). **The text has not been reviewed by counsel.** Have it reviewed
+before relying on it, and before Meta / Google App Review if their reviewers or your advisers require it.
 
-| Field in `lib/legal.ts` | What | Source |
-|---|---|---|
-| `LEGAL.legalName` | Registered name, exactly as on the certificate of incorporation | MCA records |
-| `LEGAL.cin` | Corporate Identification Number | MCA records |
-| `LEGAL.registeredAddress` | Registered office address | Certificate of incorporation |
-| `LEGAL.privacyEmail` | Mailbox for privacy requests | Must exist and be monitored |
-| `LEGAL.supportEmail`, `LEGAL.salesEmail` | Support and sales mailboxes | Must exist and be monitored |
-| `LEGAL.phone` | Business phone (Cashfree requires one on the Contact page) | |
-| `LEGAL.grievanceOfficer` | Name and email (DPDP Act 2023 / IT Rules) | Appointed person |
-| `LEGAL.jurisdictionCity` | Courts with jurisdiction under the Terms | Legal counsel |
-| `REFUND_TERMS.unusedPeriod` | Refund of the unused part of a paid period, or "none" | Commercial decision |
-| `REFUND_TERMS.firstPaymentWindow` | First-payment refund window, or "none" | Commercial decision |
-| `REFUND_TERMS.setupFees` | Whether onboarding/setup fees are refundable | Commercial decision |
-| `REFUND_TERMS.responseDays` | Working days to answer a refund request | Operational commitment |
+## Still empty on purpose (never guessed in code)
 
-`missingLegalFacts()` lists whatever is still empty.
+| Field in `lib/legal.ts` | When to fill |
+|---|---|
+| `LEGAL.legalName` | Once the company is incorporated (exact name on the certificate) |
+| `LEGAL.cin` | Once issued; the Contact page then shows it |
+| `LEGAL.registeredAddress` | Once there is a registered office; until then the pages say "Hyderabad, Telangana, India" |
 
-## To publish
+## Commercial terms
 
-1. Counsel reviews the four pages' text (the draft is written to the product's actual behaviour; it is not legal advice).
-2. Fill in the fields above in one PR; set `LEGAL.lastUpdated` to the publication date.
-3. Set `LEGAL.confirmed = true` in the same PR. This removes the draft notice, lets search engines index the pages,
-   adds them to the sitemap and adds `legalName`/`contactPoint` to the Organization structured data.
-4. When Cashfree starts processing customer payments, set its `PENDING_SUBPROCESSORS` entry to `active: true` in the
-   same release (the Privacy Policy then lists it).
-5. `npm test` (the `legal-pages` suite fails if a page hard-codes an email, phone, CIN, legal suffix or court city).
+`REFUND_TERMS` states a conservative position (no automatic refund of the unused period, no fixed first-payment window,
+setup fees reviewed case by case, no promised response time). Change them only by a commercial decision, then update
+the sentences in `app/refund-cancellation/page.tsx` if the shape changes.
+
+## Keeping the pages true
+
+- `/security` lists only controls the code enforces (tenant isolation, role checks on the server, encryption in transit,
+  encrypted integration secrets, time-limited support access, audit log). Do not add certifications or uptime claims.
+- `/data-deletion` mirrors the product: leads archive for 30 days, Settings → Export, closure by request to the privacy contact.
+- Update `SUBPROCESSORS` in `lib/legal.ts` in the same change that adds a provider that processes personal data.

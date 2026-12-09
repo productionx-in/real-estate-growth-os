@@ -75,7 +75,7 @@ connect a test Meta/Google account from Integrations (no `redirect_uri_mismatch`
 | Purpose | Route |
 |---|---|
 | Marketing pages | `/`, `/features`, `/real-estate-crm`, `/inventory-management`, `/sales-operations`, `/site-visits-and-bookings`, `/channel-partner-management`, `/sales-analytics`, `/integrations`, `/developers`, `/agencies`, `/migration`, `/resources/…`, `/pricing`, `/demo`, `/leakage-audit` (`lib/marketing/site-pages.ts`) |
-| Legal and company | `/privacy`, `/terms`, `/refund-policy`, `/contact` (noindex until `LEGAL.confirmed`) |
+| Legal and company | `/privacy`, `/terms`, `/refund-cancellation`, `/data-deletion`, `/security`, `/disclaimer`, `/about`, `/contact` (indexed; `/privacy-policy`, `/terms-of-service`, `/refund-policy` redirect) |
 | Sign in | `/login?for=developer|agency|staff` |
 | Password reset | email link → `/auth/callback?next=/reset-password` → `/reset-password` |
 | Accept an invitation | `/invite/<token>` |

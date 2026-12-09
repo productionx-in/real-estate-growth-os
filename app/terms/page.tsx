@@ -1,14 +1,13 @@
 // app/terms/page.tsx — Terms of Service. Commercial terms mirror what the product enforces (docs/product/
-// COMMERCIAL_RULES.md, DEC-022). Not indexed until the company particulars are confirmed.
+// COMMERCIAL_RULES.md, DEC-022). Not yet reviewed by counsel.
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ContactLine, LegalPage, Pending } from '@/components/legal/LegalPage'
+import { ContactLine, LegalPage } from '@/components/legal/LegalPage'
 import { LEGAL, legalEntity } from '@/lib/legal'
 
 export const metadata: Metadata = {
   title: { absolute: `Terms of Service — ${LEGAL.product}` },
   description: `The terms on which ${legalEntity()} provides ${LEGAL.product}, the real-estate sales platform for developers and channel partner agencies: accounts, subscriptions, acceptable use, data and liability.`,
-  robots: LEGAL.confirmed ? undefined : { index: false, follow: true },
   alternates: { canonical: '/terms' },
 }
 
@@ -47,7 +46,7 @@ export default function TermsPage() {
             <li>A plan includes a number of users; additional users are charged for the rest of the billing period.</li>
             <li>Where a free trial is offered, it lasts for the period and within the limits shown when it starts. When it ends, the workspace becomes read-only until a plan is chosen; nothing is deleted.</li>
             <li>If a paid period ends without renewal, the workspace keeps working for 7 days, then becomes read-only until payment. New enquiries from connected sources continue to be saved.</li>
-            <li>Refunds and cancellations follow our <Link className="text-[var(--brand)] hover:underline" href="/refund-policy">Refund &amp; Cancellation Policy</Link>.</li>
+            <li>Refunds and cancellations follow our <Link className="text-[var(--brand)] hover:underline" href="/refund-cancellation">Refund &amp; Cancellation Policy</Link>.</li>
           </ul>,
         },
         {
@@ -107,7 +106,7 @@ export default function TermsPage() {
         {
           id: 'law', title: 'Governing law',
           body: <p>
-            These terms are governed by the laws of India, and the courts at {LEGAL.jurisdictionCity ?? <Pending what="jurisdiction city" />} have exclusive jurisdiction.
+            These terms are governed by the laws of India, and the courts at {LEGAL.jurisdictionCity} have exclusive jurisdiction.
           </p>,
         },
         {

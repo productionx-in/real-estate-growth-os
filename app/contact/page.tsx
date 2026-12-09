@@ -1,13 +1,12 @@
 // app/contact/page.tsx — Contact. Ways to reach RE that work today (the contact form, which reaches the sales team
-// as a lead; Help & support for customers), plus company particulars from lib/legal.ts — shown as marked placeholders
-// until Production X supplies them. Not indexed until those particulars are confirmed.
+// as a lead; Help & support for customers), plus company particulars from lib/legal.ts.
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { CalendarCheck, LifeBuoy, Mail, ShieldCheck } from 'lucide-react'
 import { MarketingShell } from '@/components/marketing/MarketingShell'
 import { DemoRequestForm } from '@/components/marketing/DemoRequestForm'
 import { JsonLd, breadcrumbJsonLd, webPageJsonLd } from '@/components/marketing/JsonLd'
-import { ContactLine, Pending } from '@/components/legal/LegalPage'
+import { ContactLine } from '@/components/legal/LegalPage'
 import { LEGAL, legalEntity } from '@/lib/legal'
 
 const TITLE = `Contact ${LEGAL.product}`
@@ -16,7 +15,6 @@ const DESCRIPTION = `Contact the ${LEGAL.product} team: book a demo, ask about m
 export const metadata: Metadata = {
   title: { absolute: `${TITLE} | ${LEGAL.product}` },
   description: DESCRIPTION,
-  robots: LEGAL.confirmed ? undefined : { index: false, follow: true },
   alternates: { canonical: '/contact' },
 }
 
@@ -45,7 +43,7 @@ export default function ContactPage() {
               <ShieldCheck className="w-6 h-6 text-[var(--brand)] flex-shrink-0" aria-hidden="true" />
               <div>
                 <p className="font-semibold">Privacy and grievances</p>
-                <p className="text-muted">Privacy requests: <ContactLine email={LEGAL.privacyEmail} what="privacy email" />. Grievance officer: {LEGAL.grievanceOfficer ? <>{LEGAL.grievanceOfficer.name}, <ContactLine email={LEGAL.grievanceOfficer.email} /></> : <Pending what="grievance officer name and email" />}. See our <Link href="/privacy" className="text-[var(--brand)] hover:underline">Privacy Policy</Link>.</p>
+                <p className="text-muted">Privacy requests: <ContactLine email={LEGAL.privacyEmail} what="privacy email" />. Grievance officer: {LEGAL.grievanceOfficer ? <>{LEGAL.grievanceOfficer.name}, <ContactLine email={LEGAL.grievanceOfficer.email} /></> : <ContactLine email={LEGAL.privacyEmail} />}. See our <Link href="/privacy" className="text-[var(--brand)] hover:underline">Privacy Policy</Link>.</p>
               </div>
             </li>
             <li className="flex gap-4">
@@ -53,9 +51,9 @@ export default function ContactPage() {
               <div>
                 <p className="font-semibold">Company</p>
                 <p className="text-muted">
-                  {legalEntity()}{LEGAL.legalName ? '' : <> (<Pending what="registered legal name" />)</>}<br />
-                  Registered office: {LEGAL.registeredAddress ?? <Pending what="registered office address" />}<br />
-                  Phone: {LEGAL.phone ?? <Pending what="phone number" />}{LEGAL.cin ? <><br />CIN: {LEGAL.cin}</> : null}
+                  {legalEntity()}<br />
+                  {LEGAL.registeredAddress ?? LEGAL.location}<br />
+                  Phone: {LEGAL.phone}{LEGAL.cin ? <><br />CIN: {LEGAL.cin}</> : null}
                 </p>
               </div>
             </li>

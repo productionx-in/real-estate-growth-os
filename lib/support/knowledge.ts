@@ -14,7 +14,7 @@ export const WEBSITE_LINKS: Record<string, string> = {
   '/inventory-management': 'Inventory management', '/site-visits-and-bookings': 'Site visits and bookings',
   '/sales-analytics': 'Sales analytics', '/sales-operations': 'Sales operations', '/real-estate-crm': 'Real estate CRM',
   '/migration': 'Moving to RE', '/leakage-audit': 'Lead leakage audit', '/resources': 'Guides',
-  '/contact': 'Contact', '/privacy': 'Privacy', '/terms': 'Terms', '/refund-policy': 'Refund policy',
+  '/contact': 'Contact', '/privacy': 'Privacy', '/terms': 'Terms', '/refund-cancellation': 'Refund & cancellation', '/data-deletion': 'Data deletion', '/security': 'Security', '/disclaimer': 'Disclaimer', '/about': 'About',
   '/login': 'Sign in', '/account/security': 'Account security',
 }
 /** Workspace pages ("/{org}/…") Rio may link to inside a workspace. */

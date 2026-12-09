@@ -103,7 +103,7 @@ const KB: Entry[] = [
     links: [{ label: 'Lead leakage audit', href: '/leakage-audit' }] },
   { id: 'refund', contexts: ['website', 'auth'], keys: ['refund', 'cancel', 'cancellation'],
     text: 'Refunds and cancellation are covered in the refund policy.',
-    links: [{ label: 'Refund policy', href: '/refund-policy' }] },
+    links: [{ label: 'Refund policy', href: '/refund-cancellation' }] },
 
   // ── Sign-in ──────────────────────────────────────────────────────────────────────────────────────
   { id: 'forgot', contexts: ['auth', 'workspace'], chip: 'Forgot password', keys: ['forgot', 'password', 'reset', 'cannot login', "can't login", 'cant login', 'locked'],

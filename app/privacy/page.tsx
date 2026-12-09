@@ -1,14 +1,13 @@
 // app/privacy/page.tsx — Privacy Policy. Describes what RE actually collects and who processes it (kept in
-// step with lib/legal.ts and the code). Not indexed until the company particulars are confirmed.
+// step with lib/legal.ts and the code). Not yet reviewed by counsel.
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ContactLine, LegalPage, Pending } from '@/components/legal/LegalPage'
+import { ContactLine, LegalPage } from '@/components/legal/LegalPage'
 import { CUSTOMER_CONNECTED_SERVICES, LEGAL, PENDING_SUBPROCESSORS, SUBPROCESSORS, legalEntity } from '@/lib/legal'
 
 export const metadata: Metadata = {
   title: { absolute: `Privacy Policy — ${LEGAL.product}` },
   description: `How ${legalEntity()} collects, uses and protects personal data in ${LEGAL.product}, the real-estate sales platform, and how to exercise your rights under India’s Digital Personal Data Protection Act, 2023.`,
-  robots: LEGAL.confirmed ? undefined : { index: false, follow: true },
   alternates: { canonical: '/privacy' },
 }
 
@@ -90,10 +89,27 @@ export default function PrivacyPage() {
           </>,
         },
         {
+          id: 'platform-data', title: 'Data from Meta, WhatsApp and Google',
+          body: <>
+            <p>
+              If a customer connects a Meta (Facebook or Instagram) page, a WhatsApp Business account or a Google Ads account to their
+              {' '}{LEGAL.product} workspace, we receive only what that connection is for — lead-form submissions, WhatsApp messages
+              and delivery status for that customer’s own number, and the identifiers needed to keep the connection working. We
+              store this inside that customer’s workspace and use it only to show and manage their leads and conversations.
+            </p>
+            <ul>
+              <li>Access tokens are encrypted at rest and used only for the connected account.</li>
+              <li>We do not sell this data, use it for advertising, or use it to train models, and we do not combine it across customers.</li>
+              <li>{LEGAL.product}’s use and transfer of information received from Google APIs adheres to the <a className="text-[var(--brand)] hover:underline" href="https://developers.google.com/terms/api-services-user-data-policy#limited-use-requirements" rel="noopener noreferrer" target="_blank">Google API Services User Data Policy</a>, including its Limited Use requirements.</li>
+              <li>A customer can disconnect at any time from Settings → Integrations, and can also remove {LEGAL.product} from their Meta or Google account settings. Disconnecting stops new data arriving; to erase what is already stored, see <Link className="text-[var(--brand)] hover:underline" href="/data-deletion">Data deletion</Link>.</li>
+            </ul>
+          </>,
+        },
+        {
           id: 'retention', title: 'How long we keep it',
           body: <ul>
             <li>Demo requests: as long as we are in contact, and no longer than needed for that purpose.</li>
-            <li>Workspace data: while the organisation’s account is active, and for a limited period after it closes so it can be exported or restored, after which it is erased.</li>
+            <li>Workspace data: while the organisation’s account is active. Leads a customer deletes are archived for 30 days so they can be restored, then removed. When a workspace is closed we confirm an export period with the owner, then erase its data.</li>
             <li>Invoices, payment records and records we must keep by law: for the periods Indian tax and company law require, with restricted access.</li>
             <li>Backups are overwritten on a rolling cycle, so erased data leaves backups when they expire.</li>
           </ul>,
@@ -116,14 +132,15 @@ export default function PrivacyPage() {
               <ContactLine email={LEGAL.privacyEmail} what="privacy contact email" />. We may need to confirm your identity first. If we process your data for one
               of our customers, we will pass your request to them.
             </p>
+            <p>You can also ask us to delete your data: see <Link className="text-[var(--brand)] hover:underline" href="/data-deletion">Data deletion</Link>.</p>
             <p>If you are not satisfied with our response, you may complain to the Data Protection Board of India.</p>
           </>,
         },
         {
           id: 'grievance', title: 'Grievance officer',
           body: grievance
-            ? <p>{grievance.name}, {legalEntity()}. Email: <a className="text-[var(--brand)] hover:underline" href={`mailto:${grievance.email}`}>{grievance.email}</a>. Address: {LEGAL.registeredAddress ?? <Pending what="registered office address" />}.</p>
-            : <p>Grievance officer: <Pending what="name and email of the grievance officer" />. Address: {LEGAL.registeredAddress ?? <Pending what="registered office address" />}. We respond to grievances within the period the DPDP Rules require.</p>,
+            ? <p>{grievance.name}, {legalEntity()}, {LEGAL.location}. Email: <a className="text-[var(--brand)] hover:underline" href={`mailto:${grievance.email}`}>{grievance.email}</a>. Phone: {LEGAL.phone}. We acknowledge grievances promptly and respond within the period the DPDP Rules and the IT Rules require.</p>
+            : <p>Write to <ContactLine email={LEGAL.privacyEmail} what="privacy contact email" />, {LEGAL.location}.</p>,
         },
         {
           id: 'children', title: 'Children',
