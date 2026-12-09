@@ -2,6 +2,8 @@
 // headings, structured data, breadcrumbs, calls to action and capability labels are consistent across the site.
 // Capability cards come from the capability register (lib/marketing/capabilities.ts): a capability that needs the
 // customer's own setup, or is only partly built, is labelled — the page cannot claim more than the register allows.
+import { OutcomeCards } from '@/components/marketing/visual/OutcomeCards'
+import { WorkflowPath } from '@/components/marketing/visual/WorkflowPath'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { ArrowRight, Check, ChevronRight } from 'lucide-react'
@@ -89,14 +91,7 @@ export function ProductPage({ c }: { c: ProductPageContent }) {
       {c.outcomes && (
         <section aria-labelledby="outcomes-heading" className="mx-auto max-w-6xl px-4 sm:px-6 py-16">
           <h2 id="outcomes-heading" className="text-[28px] sm:text-[32px] font-bold tracking-tight leading-tight max-w-3xl">What changes for your team</h2>
-          <div className="mt-8 grid gap-5 md:grid-cols-3">
-            {c.outcomes.map((o) => (
-              <div key={o.title} className="rounded-2xl border border-[var(--border)] bg-surface p-6">
-                <h3 className="text-[17px] font-semibold">{o.title}</h3>
-                <p className="mt-2 text-[14px] text-muted leading-relaxed">{o.body}</p>
-              </div>
-            ))}
-          </div>
+          <OutcomeCards items={c.outcomes} />
         </section>
       )}
 
@@ -105,15 +100,7 @@ export function ProductPage({ c }: { c: ProductPageContent }) {
           <div className="mx-auto max-w-6xl px-4 sm:px-6 py-16">
             <h2 id="workflow-heading" className="text-[28px] sm:text-[32px] font-bold tracking-tight leading-tight max-w-3xl">{c.workflow.heading}</h2>
             {c.workflow.intro && <p className="mt-3 max-w-2xl text-[16px] text-muted leading-relaxed">{c.workflow.intro}</p>}
-            <ol className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {c.workflow.steps.map((s, i) => (
-                <li key={s.title} className="rounded-2xl border border-[var(--border)] bg-surface p-6">
-                  <span className="text-[12px] font-mono text-subtle">Step {i + 1}</span>
-                  <h3 className="mt-2 text-[17px] font-semibold">{s.title}</h3>
-                  <p className="mt-2 text-[14px] text-muted leading-relaxed">{s.body}</p>
-                </li>
-              ))}
-            </ol>
+            <WorkflowPath steps={c.workflow.steps} />
           </div>
         </section>
       )}

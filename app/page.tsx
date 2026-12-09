@@ -9,6 +9,7 @@ import {
 import { pagesIn } from '@/lib/marketing/site-pages'
 import { MarketingShell } from '@/components/marketing/MarketingShell'
 import { LeadFlowPreview } from '@/components/marketing/LeadFlowPreview'
+import { RoadmapTrack } from '@/components/marketing/visual/RoadmapTrack'
 import { ROADMAP, STATUS_LABEL } from '@/lib/marketing/roadmap'
 import { siteContent } from '@/lib/site-content/load'
 import { SiteLink } from '@/components/marketing/SiteLink'
@@ -231,23 +232,7 @@ export default async function HomePage() {
             <h2 id="roadmap-heading" className="mt-2 text-[30px] sm:text-[36px] font-bold tracking-tight leading-tight">{roadmap.headline}</h2>
             {roadmap.subheadline && <p className="mt-3 text-[16px] text-[var(--foreground-muted)] leading-relaxed">{roadmap.subheadline}</p>}
           </div>
-          <ol className="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
-            {ROADMAP.map((s) => (
-              <li key={s.n} className={`ceramic p-6 ${s.n === 1 ? 'ring-2 ring-[var(--brand)]' : ''}`}>
-                <p className="text-[12px] font-mono text-[var(--foreground-subtle)]">Stage {s.n} · {s.when}</p>
-                <h3 className="mt-1 text-[17px] font-semibold">{s.name}</h3>
-                <p className="mt-1 text-[13px] text-[var(--foreground-muted)]">{s.summary}</p>
-                <ul className="mt-4 space-y-2.5">
-                  {s.items.map((i) => (
-                    <li key={i.text} className="text-[13px] leading-snug">
-                      <span className={`mr-1.5 inline-block rounded px-1.5 py-px text-[11px] font-semibold ${i.status === 'planned' ? 'bg-[var(--surface-hover)] text-[var(--foreground-muted)]' : 'bg-success-bg text-success'}`}>{STATUS_LABEL[i.status]}</span>
-                      {i.text}
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ol>
+          <RoadmapTrack stages={ROADMAP} labels={STATUS_LABEL} />
         </section>
       )}
 

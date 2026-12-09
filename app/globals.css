@@ -768,3 +768,15 @@ svg[data-animated] .rio-wing { transform-box: fill-box; transform-origin: 10% 20
 @keyframes mk-slide-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .mk-slide-in { animation: mk-slide-in 0.28s ease-out; }
 @media (prefers-reduced-motion: reduce) { .mk-slide-in { animation: none; } }
+
+/* Marketing visual pass: scroll reveal, rails that draw in, and node glow. Transform / opacity only. */
+.mk-reveal { opacity: 0; transform: translateY(14px); transition: opacity 0.5s ease-out, transform 0.5s ease-out; transition-delay: var(--mk-d); }
+.mk-reveal.mk-in { opacity: 1; transform: none; }
+.mk-rail { transform-origin: left; transition: transform 1.2s cubic-bezier(0.22, 1, 0.36, 1); transition-delay: var(--mk-d); }
+.mk-reveal:not(.mk-in) .mk-rail { transform: scaleX(0); }
+.mk-ping { animation: mk-pulse 2.4s ease-out infinite; animation-delay: var(--mk-d); }
+@media (prefers-reduced-motion: reduce) {
+  .mk-reveal { opacity: 1; transform: none; transition: none; }
+  .mk-rail, .mk-reveal:not(.mk-in) .mk-rail { transform: none; transition: none; }
+  .mk-ping { animation: none; }
+}
