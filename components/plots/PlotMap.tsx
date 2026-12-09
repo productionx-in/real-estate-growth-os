@@ -7,7 +7,7 @@ import { costSheet, type Charge } from '@/lib/calculators/finance'
 import { useStatusLabels } from '@/components/settings/WorkspacePrefs'
 import { Input } from '@/components/ui'
 import { createElement, useMemo, useRef, useState } from 'react'
-import { Maximize2, MessageCircle, Minus, Phone, Plus, Search, X, RotateCw } from 'lucide-react'
+import { Eye, EyeOff, Maximize2, MessageCircle, Minus, Phone, Plus, Search, X, RotateCw } from 'lucide-react'
 import type { LayoutGeometry, PlotInfo } from '@/lib/dal/plot-layouts'
 import { cn } from '@/lib/utils/cn'
 import { PlotEnquiryForm } from '@/components/plots/PlotEnquiryForm'
@@ -28,6 +28,9 @@ const STATUS: Record<string, { label: string; color: string }> = {
   blocked: { label: 'Blocked', color: 'var(--foreground-subtle)' },
 }
 const statusOf = (s: string) => STATUS[s] ?? { label: s, color: 'var(--foreground-subtle)' }
+/** Over a layout picture: translucent enough to read the drawing under each plot, stronger as a plot is taken. */
+export const OVERLAY_ALPHA: Record<string, number> = { available: 0.24, on_hold: 0.42, reserved: 0.42, blocked: 0.42, booked: 0.48, sold: 0.48 }
+const overlayAlpha = (status?: string) => (status && OVERLAY_ALPHA[status]) ?? 0.42
 
 const inr = (n: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n)
 const AREA_UNIT: Record<string, string> = { sqft: 'sq ft', sqyd: 'sq yd', sqm: 'sq m', acres: 'acres', 'sq ft': 'sq ft' }
@@ -69,6 +72,8 @@ export function PlotMap({ mode, viewBox, geometry, plots, showPrices, unitHref, 
   const [query, setQuery] = useState('')
   // 3D view: the layout tilted, each plot a raised block (selected ones lift further); drag turns it.
   const [is3d, setIs3d] = useState(initial3d)
+  // Over a picture: the plot colours can be hidden to read the drawing itself (plots stay tappable).
+  const [overlay, setOverlay] = useState(true)
   const [spin, setSpin] = useState(-25)
   const svgRef = useRef<SVGSVGElement>(null)
   const drag = useRef<{ x: number; y: number; view: typeof base; moved: boolean; key: string | null } | null>(null)
@@ -198,11 +203,14 @@ export function PlotMap({ mode, viewBox, geometry, plots, showPrices, unitHref, 
               const isSel = selected === s.key
               return createElement(s.kind, {
                 key: i, ...common, role: 'button', tabIndex: dim ? -1 : 0, 'aria-label': describe(s.key, plot), 'aria-pressed': isSel,
-                fill: st ? st.color : 'var(--surface)', fillOpacity: dim ? 0.08 : is3d ? 1 : isSel ? 0.95 : image ? 0.45 : 0.7,
+                fill: st ? st.color : 'var(--surface)',
+                fillOpacity: dim ? 0.08 : is3d ? 1 : image && !overlay ? (isSel ? 0.35 : 0) : isSel ? (image ? 0.7 : 0.95) : image ? overlayAlpha(plot?.status) : 0.7,
                 ...(is3d ? { transform: `${s.transform ?? ''} translate(0 ${isSel ? -depth * 1.8 : -depth * 0.35})` } : {}),
-                stroke: isSel ? 'var(--foreground)' : plot ? 'var(--surface)' : 'var(--border-strong)', strokeWidth: isSel ? 3 : 1,
+                // Selected: a white outline over a picture (reads on any drawing), the text colour on a plain map.
+                stroke: isSel ? (image ? '#fff' : 'var(--foreground)') : image && !overlay ? 'transparent' : plot ? 'var(--surface)' : 'var(--border-strong)', strokeWidth: isSel ? 3 : 1,
                 strokeDasharray: plot ? undefined : '4 3',
-                className: 'cursor-pointer outline-none transition-[fill-opacity] hover:[fill-opacity:0.95] focus-visible:[stroke:var(--brand)] focus-visible:[stroke-width:3]',
+                className: cn('cursor-pointer outline-none transition-[fill-opacity] focus-visible:[stroke:var(--brand)] focus-visible:[stroke-width:3]',
+                  image ? 'hover:[stroke:#fff] hover:[stroke-width:2.5] hover:[fill-opacity:0.6]' : 'hover:[fill-opacity:0.95]'),
                 'data-plot': s.key, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelected(s.key!) } },
               })
             })}
@@ -225,6 +233,10 @@ export function PlotMap({ mode, viewBox, geometry, plots, showPrices, unitHref, 
             <button type="button" aria-label="Show the whole layout" onClick={() => setView(base)} className="grid size-10 place-items-center border-t border-default hover:bg-surface-hover"><Maximize2 aria-hidden className="size-4" /></button>
             <button type="button" aria-pressed={is3d} aria-label={is3d ? 'Flat view' : '3D view'} onClick={() => setIs3d((v) => !v)}
               className={cn('grid size-10 place-items-center border-t border-default text-[12px] font-bold hover:bg-surface-hover', is3d && 'bg-[var(--brand)] text-[#fff] hover:bg-[var(--brand)]')}>3D</button>
+            {image?.href && !is3d && (
+              <button type="button" aria-pressed={overlay} aria-label={overlay ? 'Hide the plot colours' : 'Show the plot colours'} onClick={() => setOverlay((v) => !v)}
+                className="grid size-10 place-items-center border-t border-default hover:bg-surface-hover">{overlay ? <EyeOff aria-hidden className="size-4" /> : <Eye aria-hidden className="size-4" />}</button>
+            )}
             {is3d && <button type="button" aria-label="Turn the layout" onClick={() => setSpin((v) => v + 45)} className="grid size-10 place-items-center border-t border-default hover:bg-surface-hover"><RotateCw aria-hidden className="size-4" /></button>}
           </div>
         </div>
@@ -234,7 +246,7 @@ export function PlotMap({ mode, viewBox, geometry, plots, showPrices, unitHref, 
       {/* Phones: the details slide up as a bottom sheet over the map; larger screens: a panel beside it. */}
       <aside aria-live="polite" className={cn(
         'h-fit border-default bg-surface p-4 lg:sticky lg:top-4 lg:block lg:rounded-xl lg:border lg:shadow-2xs',
-        selected ? 'fixed inset-x-0 bottom-0 z-30 max-h-[70dvh] overflow-y-auto rounded-t-2xl border-t pb-[max(1rem,env(safe-area-inset-bottom))] shadow-lg lg:static lg:max-h-none' : 'hidden',
+        selected ? 'fixed inset-x-0 bottom-0 z-30 max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain rounded-t-2xl border-t pb-[max(1rem,env(safe-area-inset-bottom))] shadow-lg lg:static lg:max-h-none lg:overflow-visible' : 'hidden',
       )}>
         {!selected ? (
           <p className="text-[13px] text-muted">Select a plot on the map, or find one by its number.</p>
@@ -250,7 +262,7 @@ export function PlotMap({ mode, viewBox, geometry, plots, showPrices, unitHref, 
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-subtle">{contact?.projectName ?? 'Plot'}</p>
                 <p className="text-[18px] font-semibold text-foreground">Plot {sel.unitNumber}</p>
               </div>
-              <button type="button" aria-label="Close" onClick={() => setSelected(null)} className="grid size-8 place-items-center rounded text-subtle hover:bg-surface-hover"><X aria-hidden className="size-4" /></button>
+              <button type="button" aria-label="Close" onClick={() => setSelected(null)} className="grid size-8 shrink-0 place-items-center rounded text-subtle hover:bg-surface-hover pointer-coarse:size-11"><X aria-hidden className="size-4" /></button>
             </div>
             <p className="inline-flex items-center gap-1.5 rounded-full bg-surface-hover px-2.5 py-1 text-[12px] font-medium text-foreground">
               <span aria-hidden className="size-2.5 rounded-full" style={{ background: statusOf(sel.status).color }} /> {labelOf(sel.status)}

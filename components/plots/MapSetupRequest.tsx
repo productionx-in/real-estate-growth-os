@@ -1,17 +1,20 @@
 'use client'
-// components/plots/MapSetupRequest.tsx — on a project's plot map page (owners, admins, managers): send the layout file
-// to Production X for a managed set-up, follow the request, and — when the preview arrives — check it, confirm the
-// suggested plot ↔ unit links and "Approve & Go Live" (owners and admins), or ask for changes. Nothing goes live,
-// and no unit is linked, until the approver says so. Inventory, prices and bookings are never changed.
+// components/plots/MapSetupRequest.tsx — steps 1–3 of a project's plot map (owners, admins, managers):
+//   1 Upload blueprint — one card: the file (DWG, DXF, PDF, SVG, PNG or JPG; 25 MB), which phase / tower / floors it
+//     covers, a note, "Submit to RE Team". Sending it lets the RE team work on this request's draft (and only that).
+//   2 RE team building — the status, and the file you sent to view or download.
+//   3 Review & approve — the preview over your drawing (outlines can be hidden to compare), the suggested plot ↔ unit
+//     links to confirm, "Approve & Publish Live" (owners and admins) or "Request Changes" with a note.
+// Nothing goes live, and no unit is linked, until the approver says so. Inventory, prices and bookings never change.
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { CheckCircle2, Loader2, Send, Upload, X } from 'lucide-react'
+import { CheckCircle2, Download, Eye, EyeOff, Loader2, Send, Upload, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
-import { Alert, Badge, Button, Field, Textarea } from '@/components/ui'
+import { Alert, Badge, Button, Field, Input, Textarea } from '@/components/ui'
 import { TracePreview } from '@/components/plots/TracePreview'
 import type { MapPreview } from '@/lib/plots/map-requests'
 
-const ACCEPT = '.dxf,.pdf,.svg,.png,.jpg,.jpeg'
+const ACCEPT = '.dwg,.dxf,.pdf,.svg,.png,.jpg,.jpeg'
 const MAX_BYTES = 25 * 1024 * 1024
 
 export interface OpenMapRequest {
@@ -34,6 +37,8 @@ export function MapSetupRequest({ orgId, projectId, canApprove, open, last, prev
   const [changes, setChanges] = useState('')
   const [asking, setAsking] = useState(false)
   const [skip, setSkip] = useState<Set<string>>(new Set())
+  const [scope, setScope] = useState({ phaseName: '', towerName: '', floorInfo: '' })
+  const [overlay, setOverlay] = useState(true)
 
   async function post(url: string, body: unknown) {
     const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -50,10 +55,21 @@ export function MapSetupRequest({ orgId, projectId, canApprove, open, last, prev
       const ticket = await post('/api/plot-maps/requests', { action: 'start', orgId, projectId })
       const { error: upErr } = await createClient().storage.from('plot-map-requests').uploadToSignedUrl(ticket.path, ticket.token, file, { contentType: 'application/octet-stream' })
       if (upErr) throw new Error('The upload did not finish. Check your connection and try again.')
-      await post('/api/plot-maps/requests', { action: 'submit', orgId, projectId, path: ticket.path, fileName: file.name, note: note.trim() || null })
-      setFile(null); setNote(''); setDone('Sent. Production X will prepare your map and send you a preview to approve.')
+      await post('/api/plot-maps/requests', {
+        action: 'submit', orgId, projectId, path: ticket.path, fileName: file.name, note: note.trim() || null,
+        phaseName: scope.phaseName.trim() || null, towerName: scope.towerName.trim() || null, floorInfo: scope.floorInfo.trim() || null,
+      })
+      setFile(null); setNote(''); setScope({ phaseName: '', towerName: '', floorInfo: '' })
+      setDone('Sent to the RE team. You will get a preview to approve.')
       router.refresh()
     } catch (e) { setError((e as Error).message) } finally { setBusy(null) }
+  }
+
+  async function viewFile() {
+    if (!open) return
+    setBusy('file'); setError(null)
+    try { const out = await post(`/api/plot-maps/requests/${open.id}`, { orgId, action: 'file' }); window.open(out.url, '_blank', 'noopener') }
+    catch (e) { setError((e as Error).message) } finally { setBusy(null) }
   }
 
   async function act(action: 'cancel' | 'changes' | 'go_live') {
@@ -64,7 +80,7 @@ export function MapSetupRequest({ orgId, projectId, canApprove, open, last, prev
       const links = action === 'go_live' && preview ? preview.suggestions.filter((s) => !skip.has(s.shapeId)).map((s) => ({ shapeId: s.shapeId, unitId: s.unitId })) : undefined
       const out = await post(`/api/plot-maps/requests/${open.id}`, { orgId, action, ...(action === 'changes' ? { note: changes.trim() } : {}), ...(links ? { links } : {}) })
       if (action === 'go_live') setDone(`Your map is live${out.linked ? `, with ${out.linked} plots linked to their units` : ''}.`)
-      if (action === 'changes') { setChanges(''); setAsking(false); setDone('Sent back to Production X with your notes.') }
+      if (action === 'changes') { setChanges(''); setAsking(false); setDone('Sent back to the RE team with your notes.') }
       router.refresh()
     } catch (e) { setError((e as Error).message) } finally { setBusy(null) }
   }
@@ -72,9 +88,9 @@ export function MapSetupRequest({ orgId, projectId, canApprove, open, last, prev
   const spin = (k: string) => busy === k ? <Loader2 className="animate-spin" aria-hidden /> : null
 
   return (
-    <section aria-label="Managed map set-up" className="surface-raised space-y-3 rounded-2xl border border-default bg-surface p-5">
+    <section aria-label="Plot map set-up" className="surface-raised space-y-3 rounded-2xl border border-default bg-surface p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-[15px] font-semibold text-foreground">Set up by Production X</h2>
+        <h2 className="text-[15px] font-semibold text-foreground">{!open ? 'Upload your blueprint' : open.status === 'preview_sent' ? 'Review your map' : 'The RE team is building your map'}</h2>
         {open && <Badge tone={open.status === 'preview_sent' ? 'brand' : 'info'}>{open.statusLabel}</Badge>}
       </div>
       {error && <Alert tone="danger">{error}</Alert>}
@@ -83,38 +99,51 @@ export function MapSetupRequest({ orgId, projectId, canApprove, open, last, prev
       {!open && (
         <>
           <p className="text-[13px] text-muted">
-            Send your layout file — DXF works best, or a PDF / SVG exported from the drawing, or a clear PNG / JPG. Production X traces
-            every plot and its number and sends you a preview. You confirm which plot is which unit and approve it to go live.
-            Your inventory, prices and bookings are never changed.
+            Send the approved layout — DWG or DXF works best, or a PDF, SVG, PNG or JPG. The RE team draws every plot and its number
+            and sends you a preview. You confirm which plot is which unit and approve it to go live. Your inventory, prices and
+            bookings are never changed.
           </p>
           {last?.status === 'rejected' && last.staffMessage && <Alert tone="warning">Your last request ({last.fileName}) was returned on {day(last.closedAt)}: {last.staffMessage}</Alert>}
-          <Field label="Layout file" hint="DXF, PDF, SVG, PNG or JPG — up to 25 MB.">
+          <Field label="Blueprint file" hint="DWG, DXF, PDF, SVG, PNG or JPG — up to 25 MB.">
             <input type="file" accept={ACCEPT} onChange={(e) => { setFile(e.target.files?.[0] ?? null); setError(null) }}
               className="block w-full text-[13px] text-foreground file:mr-3 file:min-h-9 file:rounded-lg file:border-0 file:bg-surface-hover file:px-3 file:text-[13px] file:font-medium file:text-foreground" />
           </Field>
-          <Field label="Note for Production X (optional)" hint="For example which page has the layout, or which phase to map.">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Field label="Phase (optional)"><Input maxLength={80} placeholder="e.g. Phase 2" value={scope.phaseName} onChange={(e) => setScope({ ...scope, phaseName: e.target.value })} /></Field>
+            <Field label="Tower (optional)"><Input maxLength={80} placeholder="e.g. Tower A" value={scope.towerName} onChange={(e) => setScope({ ...scope, towerName: e.target.value })} /></Field>
+            <Field label="Floors (optional)"><Input maxLength={80} placeholder="e.g. 2–14 typical" value={scope.floorInfo} onChange={(e) => setScope({ ...scope, floorInfo: e.target.value })} /></Field>
+          </div>
+          <Field label="Notes for the RE team (optional)" hint="For example which page has the layout, or what to leave out.">
             <Textarea rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
-          <Button onClick={send} disabled={!file || !!busy}>{spin('send') ?? <Upload aria-hidden />} Send to Production X</Button>
+          <Button onClick={send} disabled={!file || !!busy}>{spin('send') ?? <Upload aria-hidden />} Submit to RE Team</Button>
         </>
       )}
 
       {open && open.status !== 'preview_sent' && (
         <div className="space-y-2 text-[13px]">
           <p className="text-muted">
-            {open.status === 'pending_review' ? 'Production X has your file and will start shortly.' : 'Production X is tracing your plots and checking every number.'}
-            {' '}You will be notified when the preview is ready. Sent {day(open.createdAt)} · {open.fileName}
+            {open.status === 'pending_review' ? 'The RE team has your blueprint and will start shortly.' : 'The RE team is drawing your plots and checking every number.'}
+            {' '}You will be notified when the preview is ready. Sent {day(open.createdAt)}.
           </p>
           {open.clientMessage && <p><span className="text-muted">Your requested changes:</span> {open.clientMessage}</p>}
-          <Button variant="ghost" onClick={() => act('cancel')} disabled={!!busy}>{spin('cancel') ?? <X aria-hidden />} Cancel request</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={viewFile} disabled={!!busy}>{spin('file') ?? <Download aria-hidden />} <span className="max-w-56 truncate">{open.fileName}</span></Button>
+            <Button variant="ghost" onClick={() => act('cancel')} disabled={!!busy}>{spin('cancel') ?? <X aria-hidden />} Cancel request</Button>
+          </div>
         </div>
       )}
 
       {open?.status === 'preview_sent' && (
         <div className="space-y-3">
-          {open.staffMessage && <p className="text-[13px]"><span className="text-muted">From Production X:</span> {open.staffMessage}</p>}
+          {open.staffMessage && <p className="text-[13px]"><span className="text-muted">From the RE team:</span> {open.staffMessage}</p>}
+          {preview?.imageUrl && (
+            <Button size="sm" variant="ghost" aria-pressed={overlay} onClick={() => setOverlay((v) => !v)}>
+              {overlay ? <EyeOff aria-hidden /> : <Eye aria-hidden />} {overlay ? 'Hide plot outlines' : 'Show plot outlines'}
+            </Button>
+          )}
           {preview?.imageUrl ? (
-            <TracePreview imageUrl={preview.imageUrl} width={preview.width} height={preview.height}
+            <TracePreview overlay={overlay} imageUrl={preview.imageUrl} width={preview.width} height={preview.height}
               shapes={preview.shapes.map((s) => ({ label: s.label, points: s.points, linked: s.linked, flagged: preview.flagged.some((f) => s.label === f || s.label.startsWith(`${f} (`)) }))}
               caption={`${preview.shapes.length} plots · ${preview.suggestions.length} match a unit by number`} />
           ) : <Alert tone="info">The preview image could not be loaded. Reload the page.</Alert>}
@@ -146,16 +175,16 @@ export function MapSetupRequest({ orgId, projectId, canApprove, open, last, prev
             <div className="space-y-2">
               <Field label="What should change?"><Textarea rows={3} maxLength={1000} value={changes} onChange={(e) => setChanges(e.target.value)} /></Field>
               <div className="flex flex-wrap gap-2">
-                <Button onClick={() => act('changes')} disabled={!!busy || changes.trim().length < 3}>{spin('changes') ?? <Send aria-hidden />} Send to Production X</Button>
+                <Button onClick={() => act('changes')} disabled={!!busy || changes.trim().length < 3}>{spin('changes') ?? <Send aria-hidden />} Send to the RE team</Button>
                 <Button variant="ghost" onClick={() => setAsking(false)} disabled={!!busy}>Back</Button>
               </div>
             </div>
           ) : (
             <div className="flex flex-wrap gap-2">
               {canApprove
-                ? <Button onClick={() => act('go_live')} disabled={!!busy || !preview?.shapes.length}>{spin('go_live') ?? <CheckCircle2 aria-hidden />} Approve &amp; Go Live</Button>
+                ? <Button onClick={() => act('go_live')} disabled={!!busy || !preview?.shapes.length}>{spin('go_live') ?? <CheckCircle2 aria-hidden />} Approve &amp; Publish Live</Button>
                 : <p className="self-center text-[12px] text-muted">An owner or admin approves the map to go live.</p>}
-              <Button variant="secondary" onClick={() => setAsking(true)} disabled={!!busy}>Ask for changes</Button>
+              <Button variant="secondary" onClick={() => setAsking(true)} disabled={!!busy}>Request Changes</Button>
               <Button variant="ghost" onClick={() => act('cancel')} disabled={!!busy}>{spin('cancel') ?? <X aria-hidden />} Cancel request</Button>
             </div>
           )}
