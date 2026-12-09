@@ -92,7 +92,7 @@ test('roadmap: unbuilt items say Planned — the e-mail-to-lead parser and porta
   }
   const meta = items.find((i) => /Meta and Google/.test(i.text)); assert.equal(meta.status, 'needs_setup')
   assert.equal(ROADMAP.length, 4); assert.ok(ROADMAP[0].items.every((i) => i.status !== 'planned'), 'Stage 1 is what is live')
-  assert.match(homePage, /ROADMAP\.map/)
+  assert.match(homePage, /<RoadmapTrack stages={ROADMAP}/)
 })
 
 test('pricing: tiers by name, no amounts, trust commitments shown', () => {
