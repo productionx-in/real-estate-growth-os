@@ -14,14 +14,19 @@ export interface RunSummary {
 export async function runDueJobs(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   db: SupabaseClient<any, 'public', any>,
-  options: { limit?: number; handlers?: Record<string, JobHandler> } = {}
+  options: { limit?: number; handlers?: Record<string, JobHandler>; jobId?: string } = {}
 ): Promise<RunSummary> {
   const handlers = options.handlers ?? JOB_HANDLERS
-  const { data: jobs, error } = await db.rpc('claim_jobs', { p_limit: options.limit ?? 20, p_lock_seconds: 120 })
-  if (error) throw new Error(`claim_jobs failed: ${error.message}`)
+  // jobId: run exactly that job (if due and free) instead of the oldest due ones.
+  const { data: jobs, error } = options.jobId
+    ? await (db as unknown as { rpc: (f: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }> })
+        .rpc('claim_job', { p_job_id: options.jobId, p_lock_seconds: 120 })
+    : await db.rpc('claim_jobs', { p_limit: options.limit ?? 20, p_lock_seconds: 120 })
+  if (error) throw new Error(`claim_job(s) failed: ${error.message}`)
 
-  const summary: RunSummary = { claimed: jobs?.length ?? 0, done: 0, retried: 0, dead: 0 }
-  for (const job of (jobs ?? []) as JobRow[]) {
+  const list = (jobs ?? []) as JobRow[]
+  const summary: RunSummary = { claimed: list.length, done: 0, retried: 0, dead: 0 }
+  for (const job of list) {
     const handler = handlers[job.kind]
     try {
       if (!handler) throw new Error(`no handler registered for job kind '${job.kind}'`)
