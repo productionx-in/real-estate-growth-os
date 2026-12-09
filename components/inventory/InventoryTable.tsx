@@ -15,6 +15,8 @@ import { HoldCountdown } from './HoldCountdown'
 import { InventoryStatusDialog } from './InventoryStatusDialog'
 import { InventoryDetailDrawer } from './InventoryDetailDrawer'
 import { InventoryForm } from './InventoryForm'
+import { UnitBulkBar } from './UnitBulkBar'
+import { useWorkspacePrefs } from '@/components/settings/WorkspacePrefs'
 import {
   Edit3,
   Eye,
@@ -59,6 +61,11 @@ export function InventoryTable({
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null)
   const [statusItem, setStatusItem] = useState<InventoryItemWithRelations | null>(null)
   const [editItem, setEditItem] = useState<InventoryItemWithRelations | null>(null)
+  // Multi-select for bulk delete / change category or type (owners, admins, managers; the server checks again).
+  const { canDeleteInventory, canManageInventory } = useWorkspacePrefs()
+  const selectable = canDeleteInventory || !!canManageInventory
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const togglePick = (id: string) => setPicked((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n })
 
   // Internal client-side sorting fallback if not driven by parent
   const [internalSortBy, setInternalSortBy] = useState<string>('unit_number')
@@ -198,6 +205,13 @@ export function InventoryTable({
           <table className="data-table w-full text-left text-xs">
             <thead>
               <tr className="border-b border-[var(--border)] bg-[var(--surface-hover)]">
+                {selectable && (
+                  <th scope="col" className="w-10 px-3 py-3">
+                    <input type="checkbox" aria-label="Select all units on this page" className="size-4 accent-[var(--brand)] pointer-coarse:size-5"
+                      checked={paginatedItems.length > 0 && paginatedItems.every((i) => picked.has(i.id))}
+                      onChange={(e) => setPicked((prev) => { const n = new Set(prev); for (const i of paginatedItems) { if (e.target.checked) n.add(i.id); else n.delete(i.id) } return n })} />
+                  </th>
+                )}
                 {renderSortHeader('Unit / Plot #', 'unit_number')}
                 <th scope="col" className="px-4 py-3 font-medium text-[12px] text-[var(--foreground-muted)]">
                   Hierarchy / Location
@@ -224,6 +238,14 @@ export function InventoryTable({
                   onClick={() => setSelectedIndex(idx)}
                   className="hover:bg-[var(--surface-hover)] transition-colors cursor-pointer group"
                 >
+                  {selectable && (
+                    <td className="w-10 px-3 py-3" onClick={(e) => e.stopPropagation()}>
+                      <label className="-m-3 flex items-center justify-center p-3">
+                        <input type="checkbox" aria-label={`Select unit ${item.unit_number}`} className="size-4 accent-[var(--brand)] pointer-coarse:size-5"
+                          checked={picked.has(item.id)} onChange={() => togglePick(item.id)} />
+                      </label>
+                    </td>
+                  )}
                   {/* Unit number */}
                   <td className="px-4 py-3 font-semibold text-[var(--foreground)]">
                     <div className="flex items-center gap-1.5">
@@ -311,7 +333,7 @@ export function InventoryTable({
                       <button
                         type="button"
                         onClick={() => setSelectedIndex(idx)}
-                        className="p-1.5 rounded-md text-[var(--foreground-muted)] hover:text-[var(--foreground)] hover:bg-surface-hover transition-colors"
+                        className="p-1.5 pointer-coarse:p-3 rounded-md text-[var(--foreground-muted)] hover:text-[var(--foreground)] hover:bg-surface-hover transition-colors"
                         title="View unit details"
                         aria-label="View unit details"
                       >
@@ -320,7 +342,7 @@ export function InventoryTable({
                       <button
                         type="button"
                         onClick={() => setEditItem(item)}
-                        className="p-1.5 rounded-md text-[var(--foreground-muted)] hover:text-[var(--foreground)] hover:bg-surface-hover transition-colors"
+                        className="p-1.5 pointer-coarse:p-3 rounded-md text-[var(--foreground-muted)] hover:text-[var(--foreground)] hover:bg-surface-hover transition-colors"
                         title="Edit unit details"
                         aria-label="Edit unit details"
                       >
@@ -329,7 +351,7 @@ export function InventoryTable({
                       <button
                         type="button"
                         onClick={() => setStatusItem(item)}
-                        className="p-1.5 rounded-md text-[var(--brand)] hover:bg-brand-light transition-colors"
+                        className="p-1.5 pointer-coarse:p-3 rounded-md text-[var(--brand)] hover:bg-brand-light transition-colors"
                         title="Change status"
                         aria-label="Change status"
                       >
@@ -400,6 +422,11 @@ export function InventoryTable({
           </div>
         </div>
       </div>
+
+      {selectable && items[0] && (
+        <UnitBulkBar orgId={items[0].org_id} ids={[...picked]} canDelete={canDeleteInventory} canEdit={!!canManageInventory}
+          onClear={() => setPicked(new Set())} onDone={onItemUpdated} />
+      )}
 
       {/* Detail Drawer */}
       {selectedItem && (

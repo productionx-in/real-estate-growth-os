@@ -139,6 +139,21 @@ is issued — a later change never alters an issued invoice. Customers enter the
 a *Tax invoice* only when every particular is present; it shows CGST + SGST when both parties are in the same state,
 IGST otherwise. Nothing is pre-filled: until the accountant confirms the values, invoices remain pro-forma / receipts.
 
+## 7b. Plan requests and manual approval (migration 20260133)
+
+Choosing a plan never changes the workspace's plan, seats or limits by itself. It records a **plan request**
+(`org_subscriptions.pending_*`) with a Due invoice; the workspace keeps its current trial or plan.
+
+- **Online payment on:** the customer pays the invoice; settlement applies the plan (unchanged path).
+- **Online payment off:** the button reads "Request this plan"; the request waits in **Console → Payments →
+  Plan requests** (also on the organisation's page). Platform Owner or finance (MFA) choose:
+  - *Approve & mark paid* — enter the bank/UTR reference; the payment is recorded, the invoice paid, the plan active.
+  - *Activate now (on credit)* — the plan is active, the invoice stays Due.
+  - *Reject* — the invoice is voided; nothing else changes.
+- The customer can cancel an open request; choosing again replaces it (never two unpaid plan invoices).
+- Every decision is written to the customer's audit log and the platform audit log; owners/admins get an in-app
+  notification, and the "plan active" e-mail on approval.
+
 ## 8. Outstanding external dependencies
 
 1. Cashfree merchant approval, commercial terms and sandbox keys (blocks the validation gate and go-live).

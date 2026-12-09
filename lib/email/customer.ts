@@ -8,6 +8,7 @@ export type CustomerEmailKind = 'welcome' | 'trial_ending' | 'trial_ended' | 'in
   | 'plan_active' | 'member_joined' | 'daily_member' | 'daily_manager' | 'weekly_manager'
   | 'plot_map_activated' | 'plot_map_action_needed' | 'plot_map_published' | 'plot_map_delayed'
   | 'trial_extended' | 'support_reply' | 'support_update' | 'member_added' | 'modules_changed' | 'support_staff' | 'executive_brief'
+  | 'project_update'
 
 export interface Rendered { subject: string; html: string; text: string }
 
@@ -174,6 +175,16 @@ export const customerEmails = {
       ],
       cta: { label: 'Open the plot map', url: o.url },
     }),
+
+  project_update: (o: { orgName: string; projectName: string; event: 'created' | 'completed' | 'deleted' | 'delete_blocked'; who: string; detail?: string; url: string }) => {
+    const t = {
+      created: [`New project in RE: ${o.projectName}`, `${o.projectName} was added`, `**${o.who}** added the project **${o.projectName}** to **${o.orgName}**.`],
+      completed: [`${o.projectName} is marked Completed`, `${o.projectName} is completed`, `**${o.who}** marked **${o.projectName}** as Completed. Its units, bookings and history are kept.`],
+      deleted: [`${o.projectName} was deleted`, `${o.projectName} was deleted`, `**${o.who}** deleted the project **${o.projectName}** from **${o.orgName}**. Leads that asked about it are kept.`],
+      delete_blocked: [`${o.projectName} could not be deleted`, `${o.projectName} was not deleted`, `**${o.who}** tried to delete **${o.projectName}**, but it still has ${o.detail ?? 'live business'}. Mark it Completed to keep its history.`],
+    }[o.event]
+    return out(t[0], { preheader: `A change to the projects in ${o.orgName}.`, heading: t[1], paragraphs: [t[2], 'You can see every change in Settings → Audit log.'], cta: { label: o.event === 'deleted' ? 'Open your projects' : 'Open the project', url: o.url } })
+  },
 
   plot_map_delayed: (o: { orgName: string; projectName: string; stage: string; newDate: string; url: string }) =>
     out(`Update on your plot map for ${o.projectName}`, {
