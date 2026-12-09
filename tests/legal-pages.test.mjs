@@ -27,7 +27,7 @@ test('company facts are the owner-supplied ones; unknown ones stay null, never i
   assert.equal(L.LEGAL.brand, 'Production X')
   assert.equal(L.LEGAL.phone, '+91 70753 23598')
   assert.equal(L.LEGAL.jurisdictionCity, 'Hyderabad')
-  assert.equal(L.LEGAL.grievanceOfficer.name, 'Kiran Kumar Basa')
+  assert.equal(L.LEGAL.grievanceOfficer.name, 'G. Komala Devi')
   for (const k of ['privacyEmail', 'supportEmail', 'salesEmail']) assert.equal(L.LEGAL[k], 're@productionx.in', k)
   assert.equal(L.LEGAL.cin, null, 'no CIN yet')
   assert.equal(L.LEGAL.legalName, null, 'no registered legal name yet')
