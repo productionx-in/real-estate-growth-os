@@ -133,3 +133,12 @@ numbers or prices. Staff cannot approve or publish: "Approve & Go Live" is an ow
 `plot_map_request_go_live`, which links only plots without a unit and publishes through `plot_map_version_action` in one
 transaction. Every staff action is in `platform_audit` and the workspace's `org_audit_logs` (`actor_kind = 'platform'`);
 the file is deleted when the request closes. Covered by `tests/db-integration/p75-plot-map-requests.test.mjs`.
+
+## SECURITY DEFINER lockdown (20260131, emergency)
+
+Found 2026-12-08 on the Mumbai production database: all 211 `SECURITY DEFINER` functions in `public` were executable
+by `anon` and `authenticated` (the per-function REVOKEs were lost in the database move). The migration revokes
+`EXECUTE` on every definer function from `PUBLIC`, `anon` and `authenticated`, grants it to `service_role`, and
+re-grants only the allowlist a clean run of all migrations leaves: the `auth_*` RLS helpers, `reserve_employee_seat_atomic`
+(authenticated) and `plot_map_embed_origins`. `tests/db-integration/p76-definer-lockdown.test.mjs` fails if any other
+definer function becomes executable by `anon`/`authenticated` or by `PUBLIC`; its query is the production check.
