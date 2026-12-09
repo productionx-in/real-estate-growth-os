@@ -26,8 +26,10 @@ export interface MapTicket {
   id: string; org_id: string; project_id: string; layout_id: string; kind: TicketKind; priority: 'normal' | 'high'
   message: string; status: TicketStatus; staff_reply: string | null; raised_by: string | null; handled_by: string | null
   created_at: string; updated_at: string; closed_at: string | null
+  /** The fix draft being prepared for this ticket (20260138). */
+  version_id?: string | null
 }
-const COLUMNS = 'id, org_id, project_id, layout_id, kind, priority, message, status, staff_reply, raised_by, handled_by, created_at, updated_at, closed_at'
+const COLUMNS = 'id, org_id, project_id, layout_id, kind, priority, message, status, staff_reply, raised_by, handled_by, created_at, updated_at, closed_at, version_id'
 
 type Fail = { ok: false; status: number; error: string }
 const fail = (status: number, error: string): Fail => ({ ok: false, status, error })
@@ -43,7 +45,7 @@ export async function raiseMapTicket(db: Db, a: { orgId: string; projectId: stri
   if (message.length < 3) return fail(400, 'Tell the RE team what to change.')
   const { data: layout } = await db.from('plot_layouts').select('id, status').eq('org_id', a.orgId).eq('project_id', a.projectId).eq('id', a.layoutId).maybeSingle()
   if (!layout) return fail(404, 'Map not found.')
-  if (layout.status !== 'published') return fail(409, 'This map is not live yet. Use the set-up request instead.')
+  if (layout.status !== 'published' && !(layout.status === 'paused' && a.kind !== 'issue_report')) return fail(409, 'This map is not live yet. Use the set-up request instead.')
   const { data, error } = await db.from('plot_map_support_tickets').insert({
     org_id: a.orgId, project_id: a.projectId, layout_id: a.layoutId, kind: a.kind, priority: a.kind === 'issue_report' ? 'high' : 'normal',
     message, raised_by: a.profileId,
@@ -75,12 +77,13 @@ export async function staffTicketQueue(db: Db, statuses: readonly TicketStatus[]
   const [{ data: orgs }, { data: projects }, { data: layouts }] = await Promise.all([
     ids('org_id').length ? db.from('organisations').select('id, name').in('id', ids('org_id')) : Promise.resolve({ data: [] }),
     ids('project_id').length ? db.from('projects').select('id, name').in('id', ids('project_id')) : Promise.resolve({ data: [] }),
-    ids('layout_id').length ? db.from('plot_layouts').select('id, name').in('id', ids('layout_id')) : Promise.resolve({ data: [] }),
+    ids('layout_id').length ? db.from('plot_layouts').select('id, name, status').in('id', ids('layout_id')) : Promise.resolve({ data: [] }),
   ])
   const name = (list: unknown) => new Map(((list ?? []) as { id: string; name: string }[]).map((o) => [o.id, o.name]))
   const on = name(orgs), pn = name(projects), ln = name(layouts)
+  const ls = new Map(((layouts ?? []) as { id: string; status: string }[]).map((l) => [l.id, l.status]))
   return rows
-    .map((r) => ({ ...r, orgName: on.get(r.org_id) ?? 'Workspace', projectName: pn.get(r.project_id) ?? 'Project', layoutName: ln.get(r.layout_id) ?? 'Map' }))
+    .map((r) => ({ ...r, orgName: on.get(r.org_id) ?? 'Workspace', projectName: pn.get(r.project_id) ?? 'Project', layoutName: ln.get(r.layout_id) ?? 'Map', layoutStatus: ls.get(r.layout_id) ?? 'published' }))
     .sort((a, b) => Number(TICKET_OPEN.includes(b.status)) - Number(TICKET_OPEN.includes(a.status)) || (a.priority === b.priority ? 0 : a.priority === 'high' ? -1 : 1) || a.created_at.localeCompare(b.created_at))
 }
 

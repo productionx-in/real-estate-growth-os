@@ -85,6 +85,8 @@ export interface StaffEditorData {
   /** unitId is a marker ("linked:<shape id>") when the customer linked the plot — never the unit's id. */
   shapes: { id: string; label: string; kind: 'polygon' | 'rect'; points: Pt[]; unitId: string | null }[]
   editable: boolean
+  /** A 3D / 2D backdrop is shown instead of the page image (20260138). */
+  hasBackdrop: boolean
 }
 
 /** The version of a project's open map request that staff are preparing (20260132), if this is it. */
@@ -97,21 +99,24 @@ export async function requestVersionInProgress(orgId: string, projectId: string,
 
 export async function staffEditorData(orgId: string, versionId: string): Promise<StaffEditorData | null> {
   const client = db()
-  const { data: v } = await client.from('plot_map_versions').select('id, project_id, layout_id, version_no, status, render_status, image_path, image_width, image_height')
+  const { data: v } = await client.from('plot_map_versions').select('id, project_id, layout_id, version_no, status, render_status, image_path, image_width, image_height, backdrop_path')
     .eq('org_id', orgId).eq('id', versionId).maybeSingle()
   if (!v || v.render_status !== 'ready') return null
   // Allowed by the workspace's drawing permission, or as the draft of its open map request (customer-initiated).
-  if (!(await getStaffAccess(orgId, v.project_id)) && !(await requestVersionInProgress(orgId, v.project_id, versionId))) return null
+  // Allowed as the fix draft of a live-map ticket being worked on, too (20260138): one rule, in the database.
+  const { data: may } = await client.rpc('plot_map_staff_may_draw' as never, { p_project: v.project_id, p_version: versionId } as never)
+  if (may !== true && !(await getStaffAccess(orgId, v.project_id)) && !(await requestVersionInProgress(orgId, v.project_id, versionId))) return null
   const [{ data: layout }, { data: shapes }, signed] = await Promise.all([
     client.from('plot_layouts').select('name').eq('org_id', orgId).eq('id', v.layout_id).maybeSingle(),
     client.from('plot_map_shapes').select('id, label, kind, points, unit_id').eq('org_id', orgId).eq('version_id', versionId).order('label').limit(2000),
-    client.storage.from(PLOT_MAP_BUCKET).createSignedUrl(v.image_path, 600),
+    client.storage.from(PLOT_MAP_BUCKET).createSignedUrl(v.backdrop_path ?? v.image_path, 600),
   ])
   return {
     version: { id: v.id, projectId: v.project_id, layoutName: layout?.name ?? 'Map', versionNo: v.version_no, status: v.status, width: v.image_width!, height: v.image_height! },
     imageUrl: signed.data?.signedUrl ?? null,
     shapes: (shapes ?? []).map((s) => ({ id: s.id, label: s.label, kind: s.kind as 'polygon' | 'rect', points: s.points as unknown as Pt[], unitId: s.unit_id ? `linked:${s.id}` : null })),
     editable: v.status === 'draft' || v.status === 'rejected',
+    hasBackdrop: !!v.backdrop_path,
   }
 }
 

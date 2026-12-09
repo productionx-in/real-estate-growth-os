@@ -58,7 +58,7 @@ test('stored points are rounded to 6 decimals and labels tidied', () => {
 
 test('only confirmed links are stored: suggestions live in the browser and need a click', () => {
   const ed = read('components/plots/ShapeEditor.tsx')
-  assert.match(ed, /initialShapes\.map\(\(s\) => \(\{ \.\.\.s, key: newKey\(\) \}\)\)/, 'loaded as saved, nothing auto-linked')
+  assert.match(ed, /initialShapes\.map\(\(s, i\) => \(\{ \.\.\.s, key: s\.id \? `id\$\{s\.id\}` : `init\$\{i\}` \}\)\)/, 'loaded as saved, nothing auto-linked')
   assert.match(ed, /found\.length === 1 && !usedUnits\.has\(found\[0\]\.id\)/, 'a suggestion only when one unused unit matches')
   for (const m of ed.matchAll(/unitId: (suggestion\(sel\)!\.id|u\.id)/g)) assert.ok(m, 'set from a button')
   assert.match(ed, /onClick=\{\(\) => commit\(shapes\.map\(\(s\) => \{ const u = suggestion\(s\)/, 'bulk link is an explicit action')
