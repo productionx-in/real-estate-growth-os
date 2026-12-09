@@ -93,12 +93,14 @@ async function main() {
     })
 
     await test('a second scheduler the same day (pg_cron, a retry) sends nothing more', async () => {
-      const before = sent.length
+      const toOwner = () => sent.filter((s) => [].concat(s.body.to).includes(email)).length
+      const before = toOwner() // other workspaces' queued mail may legitimately drain on any run; the owner must get exactly one
       const body = await (await call('morning-report')).json()
       assert.equal(body.queued, false)
       await db.query(`SELECT public.enqueue_job('email.daily_reports', '{}'::jsonb, NULL, now(), 'email.daily_reports:' || to_char(now() AT TIME ZONE 'Asia/Kolkata', 'YYYYMMDD'))`)
       assert.equal(Number((await one('SELECT count(*) AS n FROM public.scheduled_jobs WHERE dedupe_key=$1', [key])).n), 1)
-      assert.equal(sent.length, before)
+      assert.equal(toOwner(), before)
+      assert.equal(before, 1)
     })
 
     await test('vercel.json runs the morning report at 02:31 UTC (08:01 IST) and the brief at 15:31 UTC', () => {
