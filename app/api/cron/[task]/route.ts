@@ -33,10 +33,15 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     console.error('[cron] enqueue failed', task, error.message)
     return NextResponse.json({ error: 'Could not queue the job' }, { status: 500 })
   }
-  // Run what is due (this job and anything the missing worker left behind), a few batches within the time limit.
+  // Then run what else is due (anything the missing worker left behind), a few batches within the time limit.
   const total = { claimed: 0, done: 0, retried: 0, dead: 0 }
   const started = Date.now()
   try {
+    // The task's own job first, so a backlog of older due jobs cannot push it past the time limit.
+    if (typeof id === 'string') {
+      const s = await runDueJobs(db, { jobId: id })
+      total.claimed += s.claimed; total.done += s.done; total.retried += s.retried; total.dead += s.dead
+    }
     for (let i = 0; i < 10 && Date.now() - started < 240_000; i++) {
       const s = await runDueJobs(db)
       total.claimed += s.claimed; total.done += s.done; total.retried += s.retried; total.dead += s.dead

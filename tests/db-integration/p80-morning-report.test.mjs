@@ -75,6 +75,9 @@ async function main() {
     })
 
     await test('Vercel Cron at 02:31 UTC: the report is queued, run and handed to Resend for the owner', async () => {
+      // A backlog older than the report (what the missing worker leaves behind) must not push it past the run limit.
+      await db.query(`INSERT INTO public.scheduled_jobs (kind, payload, run_at, dedupe_key)
+        SELECT 'test_backlog.p_eighty', '{}'::jsonb, now() - interval '1 hour', 'p80-backlog-${RUN}-' || g FROM generate_series(1, 260) g`)
       const res = await call('morning-report')
       const body = await res.json()
       assert.equal(res.status, 200, JSON.stringify(body)); assert.equal(body.queued, true); assert.ok(body.done >= 1)
@@ -125,6 +128,7 @@ async function main() {
       }
     })
   } finally {
+    await db.query(`DELETE FROM public.scheduled_jobs WHERE kind='test_backlog.p_eighty'`).catch(() => {})
     await db.query('DELETE FROM public.organisations WHERE id=$1', [org]).catch(() => {})
     await service.auth.admin.deleteUser(au.user.id).catch(() => {})
     await db.end()

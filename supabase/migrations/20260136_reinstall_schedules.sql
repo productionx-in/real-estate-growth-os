@@ -52,6 +52,34 @@ $fn$;
 REVOKE ALL ON FUNCTION public.regrow_install_schedules() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.regrow_install_schedules() TO service_role;
 
+-- Claim one job by id, so a cron call runs the job it just queued even behind a backlog of older due jobs
+-- (claim_jobs takes the oldest first). Same locking rules as claim_jobs; returns nothing if already taken/done.
+CREATE OR REPLACE FUNCTION public.claim_job(p_job_id UUID, p_lock_seconds INTEGER DEFAULT 120)
+RETURNS SETOF public.scheduled_jobs
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+BEGIN
+  RETURN QUERY
+  UPDATE public.scheduled_jobs j
+  SET status = 'running',
+      attempts = j.attempts + 1,
+      locked_until = now() + make_interval(secs => greatest(p_lock_seconds, 10)),
+      updated_at = now()
+  WHERE j.id IN (
+    SELECT s.id FROM public.scheduled_jobs s
+    WHERE s.id = p_job_id AND s.run_at <= now()
+      AND (s.status = 'pending' OR (s.status = 'running' AND s.locked_until < now()))
+    FOR UPDATE SKIP LOCKED
+  )
+  RETURNING j.*;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.claim_job(UUID, INTEGER) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.claim_job(UUID, INTEGER) TO service_role;
+
 SELECT public.regrow_install_schedules();
 
 COMMIT;
