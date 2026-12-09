@@ -43,7 +43,7 @@ export function PlansList({ plans, canEdit }: { plans: CataloguePlan[]; canEdit:
         <p className="mt-0.5 text-[13px] tabular-nums text-muted">
           {!p.current ? 'No price yet' : p.current.pricing_model === 'quote' ? 'Talk to us · no price shown' : <>{MODEL_LABEL[p.current.pricing_model].label} · {describePrice(p.current)}</>}
           {!movable && <span className="ml-2 text-subtle">· {!p.isActive ? 'not for sale' : 'hidden from website'}</span>}
-          <span className="ml-2 font-mono text-[11px] text-subtle opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">{p.code} · v{p.current?.version ?? '—'}</span>
+          <span className="ml-2 font-mono text-[11px] text-subtle transition-opacity pointer-fine:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">{p.code} · v{p.current?.version ?? '—'}</span>
         </p>
       </div>
       <Switch size="sm" className={movable && canEdit ? 'ml-12 sm:ml-0' : ''} label="Show on website" checked={p.publicVisible} disabled={!canEdit || busy}

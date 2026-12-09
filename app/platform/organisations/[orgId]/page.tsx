@@ -19,6 +19,8 @@ import { DeleteOrg, ExtendTrial, InviteLinkButton, RenameOrg } from '@/component
 import { getModules, MODULES } from '@/lib/auth/entitlements'
 import { listWorkspacePeople } from '@/lib/platform/people'
 import { PersonControls } from '@/components/platform/PeopleActions'
+import { PlanRequestQueue } from '@/components/platform/PlanRequestQueue'
+import { listPlanRequests } from '@/lib/dal/plan-requests'
 
 export const metadata: Metadata = { title: 'Organisation' }
 
@@ -45,6 +47,8 @@ export default async function PlatformOrgPage({ params }: { params: Promise<{ or
   const { data: sub } = await service.from('org_subscriptions').select('status, current_period_end').eq('org_id', orgId).maybeSingle()
 
   const grants = await listGrantsForOrg(orgId, 20)
+  const canBilling = ['super_admin', 'finance_admin', 'auditor'].includes(access.role)
+  const planRequests = canBilling ? await listPlanRequests(orgId) : []
   const modules = await getModules(orgId)
   const plotMaps = await listPlotMapUsage({ orgId, includeAllProjects: true })
   const isSupport = (SUPPORT_REQUEST_ROLES as readonly string[]).includes(access.role)
@@ -71,6 +75,18 @@ export default async function PlatformOrgPage({ params }: { params: Promise<{ or
           {org.slug} · {org.type === 'channel_partner' ? 'Channel partner' : 'Developer'} · plan {org.plan ?? '—'} · {members ?? 0} active {members === 1 ? 'member' : 'members'} · since {when(org.created_at)}
         </p>
       </div>
+
+      {planRequests.length > 0 && (
+        <Card>
+          <CardHeader>
+            <div>
+              <CardTitle>Plan request awaiting approval</CardTitle>
+              <CardDescription>The workspace keeps its current plan and limits until you approve.</CardDescription>
+            </div>
+          </CardHeader>
+          <CardContent><PlanRequestQueue rows={planRequests} showOrg={false} canAct={access.role === 'super_admin' || access.role === 'finance_admin'} /></CardContent>
+        </Card>
+      )}
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>

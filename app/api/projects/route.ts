@@ -5,6 +5,8 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { ProjectSchema } from '@/lib/validations/project'
 import { createProject } from '@/lib/dal/projects'
 import { authenticateCaller } from '@/lib/auth/tenant'
+import { projectAlert } from '@/lib/dal/project-lifecycle'
+import { auditMember } from '@/lib/dal/org-audit'
 import { createServiceClient } from '@/lib/supabase/server'
 
 export async function POST(request: NextRequest) {
@@ -120,6 +122,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: error ?? 'Failed to create project' }, { status: 500 })
     }
 
+    await auditMember(request, auth, targetOrgId, 'project.created', { type: 'project', id: project.id }, { name: project.name, category: project.category })
+    await projectAlert({ orgId: targetOrgId, projectId: project.id, projectName: project.name, event: 'created', who: auth.profile.full_name })
     return NextResponse.json({ project }, { status: 201 })
   } catch {
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
