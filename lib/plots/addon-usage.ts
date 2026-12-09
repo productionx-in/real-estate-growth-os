@@ -1,6 +1,7 @@
 // lib/plots/addon-usage.ts — what the platform console shows about Interactive Plot Map per project: entitlement,
 // configuration and publishing status, and usage counts. Counts and statuses only: no layout geometry, no inventory
 // rows, no buyer data. Platform pages call this after checking the staff role.
+import { liveLinks } from '@/lib/plots/live-links'
 import { createServiceClient } from '@/lib/supabase/server'
 import { toProjectAddon, PROJECT_ADDON_COLUMNS, type ProjectAddon } from '@/lib/plots/addons'
 
@@ -41,9 +42,9 @@ export async function listPlotMapUsage(opts: { orgId?: string; includeAllProject
     db.from('plot_layouts').select('id, project_id, status, share_enabled').in('project_id', projectIds),
   ])
   const layoutIds = (layouts ?? []).map((l) => l.id)
-  const { data: links } = layoutIds.length ? await db.from('plot_layout_links').select('layout_id').in('layout_id', layoutIds) : { data: [] }
+  // Plots linked on the LIVE map (published version or SVG), counted the same way for both kinds of map.
   const linksPerLayout = new Map<string, number>()
-  for (const l of links ?? []) linksPerLayout.set(l.layout_id, (linksPerLayout.get(l.layout_id) ?? 0) + 1)
+  for (const l of await liveLinks(db, layoutIds)) linksPerLayout.set(l.layoutId, (linksPerLayout.get(l.layoutId) ?? 0) + 1)
   const orgName = new Map((orgs ?? []).map((o) => [o.id, o.name]))
 
   const order: Record<string, number> = { pending: 0, expired: 1, suspended: 2, active: 3, not_purchased: 4 }

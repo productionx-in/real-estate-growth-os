@@ -1,9 +1,11 @@
 // app/(dashboard)/[orgSlug]/projects/[projectId]/map/page.tsx — the project's Interactive Plot Map (paid add-on,
-// activated per project: lib/plots/addons.ts). States:
+// activated per project: lib/plots/addons.ts). Add-on states first:
 //   not activated → what it is, and "Request activation" for owners/admins;   pending → request recorded;
-//   active, no layout yet → set-up steps and upload;   active → the map (managers+ see set-up progress until published);
-//   suspended / expired → the status and reason; nothing of the feature is served (layouts are kept).
-// Everyone on the team sees published layouts; owners, admins and managers also upload, publish and share.
+//   suspended / expired → the status and reason; nothing of the feature is served (maps are kept).
+// Active: four steps, nothing else — 1 Upload blueprint → 2 RE team building → 3 Review & approve → 4 Live.
+// Drawing, versions, review and alignment are the RE team's work in Console; the workspace sends the file, approves
+// the preview, then uses the live map (search, filters, public link) and asks for help through Support / Manage.
+// Everyone on the team sees published maps; owners, admins and managers send, approve (owners/admins) and share.
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -18,18 +20,13 @@ import { getLiveLayout, listLayouts } from '@/lib/dal/plot-layouts'
 import { createServiceClient } from '@/lib/supabase/server'
 import { PlotMap } from '@/components/plots/PlotMap'
 import { AutoRefresh } from '@/components/plots/AutoRefresh'
-import { LayoutManager } from '@/components/plots/LayoutManager'
 import { SatelliteAlignment } from '@/components/plots/SatelliteAlignment'
-import { MapDocuments } from '@/components/plots/MapDocuments'
-import { listMapFiles } from '@/lib/dal/plot-map-documents'
-import { listReviews } from '@/lib/dal/plot-map-publishing'
 import { cn } from '@/lib/utils/cn'
-import { getSetupView } from '@/lib/dal/plot-map-setup'
-import { SetupProgress } from '@/components/plots/SetupProgress'
-import { StaffDrawingAccess } from '@/components/plots/StaffDrawingAccess'
-import { getStaffAccess } from '@/lib/dal/plot-map-staff'
 import { MapSetupRequest } from '@/components/plots/MapSetupRequest'
 import { MAP_OPEN, MAP_STATUS_LABEL, getMapRequest, mapPreview, projectMapRequests } from '@/lib/plots/map-requests'
+import { TICKET_STATUS_LABEL, projectMapTickets } from '@/lib/plots/map-tickets'
+import { MapStepper, type MapStep } from '@/components/plots/MapStepper'
+import { LiveMapPanel } from '@/components/plots/LiveMapPanel'
 
 export const metadata: Metadata = { title: 'Plot map' }
 export const dynamic = 'force-dynamic'
@@ -81,59 +78,53 @@ export default async function ProjectMapPage({ params, searchParams }: {
   }
 
   const all = await listLayouts(org.id, projectId)
-  const visible = isManager ? all : all.filter((l) => l.status === 'published')
-  const current = adding ? null : visible.find((l) => l.id === wanted) ?? visible[0] ?? null
+  // Only published maps are shown — to everyone. Drafts are set-up work for the RE team (Console), not page clutter.
+  const visible = all.filter((l) => l.status === 'published')
+  const current = visible.find((l) => l.id === wanted) ?? visible[0] ?? null
   const live = current ? await getLiveLayout(org.id, current.id) : null
-  const files = isManager ? await listMapFiles(org.id, projectId) : null
-  const reviewList = isManager ? await listReviews(org.id, projectId) : []
-  const setup = isManager ? await getSetupView(org.id, projectId) : null
-  const staffAccess = isAdmin ? await getStaffAccess(org.id, projectId) : null
+  const db = createServiceClient()
   // Managed set-up (20260132): the project's open request, the last closed one, and the preview when it is waiting.
-  const requests = isManager ? await projectMapRequests(createServiceClient() as never, org.id, projectId, 3) : []
+  const requests = isManager ? await projectMapRequests(db as never, org.id, projectId, 3) : []
   const openReq = requests.find((r) => MAP_OPEN.includes(r.status)) ?? null
   const lastReq = openReq ? null : requests[0] ?? null
-  const preview = openReq?.status === 'preview_sent' ? await getMapRequest(createServiceClient() as never, openReq.id, org.id).then((r) => r ? mapPreview(createServiceClient() as never, org.id, r) : null) : null
-  const reviews: Record<string, { action: string; comment: string | null; actorName: string | null; at: string }[]> = {}
-  for (const r of reviewList) (reviews[r.versionId] ??= []).push(r)
+  const preview = openReq?.status === 'preview_sent' ? await getMapRequest(db as never, openReq.id, org.id).then((r) => r ? mapPreview(db as never, org.id, r) : null) : null
+  const tickets = isManager && current ? (await projectMapTickets(db as never, org.id, projectId, 10)).filter((t) => t.layout_id === current.id) : []
+  // The four steps: 1 upload → 2 RE team building → 3 review & approve → 4 live. A live map always shows; a request
+  // for another phase (or a re-done map) runs beside it.
+  const step: MapStep = live ? 4 : openReq?.status === 'preview_sent' ? 3 : openReq ? 2 : 1
+  const showRequest = isManager && (!!openReq || !live || (!!adding && !openReq))
 
   return (
     <PageShell title="Plot map" description={`${project.name} · statuses update live from inventory${addon.validUntil ? ` · active until ${day(addon.validUntil)}` : ''}`} back={back}>
       <div className="space-y-4">
-        {setup && setup.completed < setup.stages.length && <SetupProgress view={setup} orgId={org.id} canAct={isManager} />}
-        {isAdmin && setup && !setup.stages.find((s) => s.key === 'mapped')?.completedAt && (
-          <StaffDrawingAccess orgId={org.id} projectId={projectId} access={staffAccess ? { expiresAt: staffAccess.expiresAt, grantedBy: staffAccess.grantedBy } : null} />
-        )}
-        {isManager && (openReq || all.length === 0 || lastReq?.status === 'rejected') && !adding && (
+        {(isManager || live) && <MapStepper step={step} />}
+        {showRequest && (
           <MapSetupRequest orgId={org.id} projectId={projectId} canApprove={isAdmin} preview={preview}
             open={openReq ? { id: openReq.id, status: openReq.status as 'pending_review' | 'processing' | 'preview_sent', statusLabel: MAP_STATUS_LABEL[openReq.status], fileName: openReq.file_name, note: openReq.note, staffMessage: openReq.staff_message, clientMessage: openReq.client_message, createdAt: openReq.created_at } : null}
             last={lastReq && lastReq.status !== 'live' ? { status: lastReq.status as 'rejected' | 'cancelled', staffMessage: lastReq.staff_message, closedAt: lastReq.closed_at, fileName: lastReq.file_name } : null} />
         )}
-        {isManager && all.length === 0 && !adding && (
-          <section aria-label="Set up your map" className="surface-raised rounded-2xl border border-default bg-surface p-5">
-            <h2 className="text-[15px] font-semibold text-foreground">Set up your plot map</h2>
-            <ol className="mt-2 list-decimal space-y-1 pl-5 text-[13px] text-muted">
-              <li>Upload the approved layout of this project (or one phase) as a PDF, PNG or JPG, and choose the page.</li>
-              <li>Plot boundaries are drawn on it and each plot is linked to its unit in your inventory — you confirm every link.</li>
-              <li>Approve and publish the map for your team, then share the buyer link when you’re ready.</li>
-            </ol>
-          </section>
-        )}
-        {(visible.length > 1 || isManager) && (
-          <nav aria-label="Layouts" className="flex flex-wrap items-center gap-1.5">
+        {visible.length > 1 && (
+          <nav aria-label="Maps" className="flex flex-wrap items-center gap-1.5">
             {visible.map((l) => (
               <Link key={l.id} href={`?layout=${l.id}`} aria-current={current?.id === l.id ? 'page' : undefined}
                 className={cn('inline-flex min-h-9 items-center rounded-full border px-3 text-[13px]', current?.id === l.id ? 'border-brand bg-brand-light font-medium text-brand' : 'border-default text-foreground hover:bg-surface-hover')}>
-                {l.name}{l.status === 'draft' && <span className="ml-1.5 text-[11px] text-muted">draft</span>}
+                {l.name}
               </Link>
             ))}
-            {isManager && <Link href="?new=1" className={cn('inline-flex min-h-9 items-center rounded-full border border-dashed px-3 text-[13px]', adding ? 'border-brand text-brand' : 'border-strong text-muted hover:bg-surface-hover')}>+ Add a layout (phase)</Link>}
           </nav>
         )}
-        {files && <MapDocuments orgId={org.id} orgSlug={orgSlug} projectId={projectId} layouts={all.map((l) => ({ id: l.id, name: l.name }))} documents={files.documents} versions={files.versions} canApprove={isAdmin} reviews={reviews} />}
-        {isManager && <LayoutManager key={current?.id ?? 'new'} orgId={org.id} projectId={projectId} layout={current} />}
         {isManager && current && live && (
-          <SatelliteAlignment key={`sat-${current.id}`} orgId={org.id} layoutId={current.id} viewBox={live.viewBox} shapes={live.geometry.shapes} plots={live.plots}
-            saved={current.geoCorners} site={project.latitude != null && project.longitude != null ? { lat: Number(project.latitude), lng: Number(project.longitude) } : null} />
+          <LiveMapPanel orgId={org.id} projectId={projectId} layout={current} onAddPhase={openReq ? null : '?new=1'}
+            tickets={tickets.map((t) => ({ id: t.id, kind: t.kind, status: t.status, statusLabel: TICKET_STATUS_LABEL[t.status], message: t.message, staffReply: t.staff_reply, createdAt: t.created_at }))}
+            satellite={isAdmin ? (
+              <details className="rounded-xl border border-default px-3 py-2 text-[13px]">
+                <summary className="flex min-h-9 cursor-pointer items-center font-medium">Pin to the satellite map</summary>
+                <div className="pt-2">
+                  <SatelliteAlignment key={`sat-${current.id}`} orgId={org.id} layoutId={current.id} viewBox={live.viewBox} shapes={live.geometry.shapes} plots={live.plots}
+                    saved={current.geoCorners} site={project.latitude != null && project.longitude != null ? { lat: Number(project.latitude), lng: Number(project.longitude) } : null} />
+                </div>
+              </details>
+            ) : undefined} />
         )}
         {live ? (
           <><AutoRefresh seconds={30} /><PlotMap mode="team" viewBox={live.viewBox} geometry={live.geometry} plots={live.plots} showPrices unitHref={back.href} actions={canAct} image={live.image} northDeg={live.northDeg} /></>

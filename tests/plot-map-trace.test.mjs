@@ -202,7 +202,8 @@ async function main() {
   await test('workspace card: Approve & Go Live only for approvers; staff screens never show unit numbers', () => {
     const card = read('components/plots/MapSetupRequest.tsx')
     assert.match(card, /canApprove\s*\n?\s*\?\s*<Button onClick=\{\(\) => act\('go_live'\)\}/)
-    assert.match(card, /Ask for changes/)
+    assert.match(card, /Request Changes/)
+    assert.match(card, /act\('changes'\)/, 'changes go back to the RE team with a note')
     const staffPage = read('app/platform/plot-maps/requests/[requestId]/page.tsx')
     assert.ok(!/inventory_items|unit_number|suggestions/.test(staffPage))
     assert.ok(!/inventory_items|unit_number/.test(read('components/platform/MapRequestActions.tsx')))

@@ -4,6 +4,7 @@
 // schema). Goes through the normal lead intake (processInboundLead: dedupe, routing, timing); a site-visit request is a
 // lead with the preferred date in its notes for the team to schedule. Rate-limited per network and per map; a filled
 // honeypot is accepted silently and dropped; only an AVAILABLE plot on the map can be asked about.
+import { liveLinks } from '@/lib/plots/live-links'
 import { NextResponse, type NextRequest } from 'next/server'
 import { z } from 'zod'
 import { createServiceClient } from '@/lib/supabase/server'
@@ -61,10 +62,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (leadId) {
     const orgId = map.orgId // the map's own organisation, never the request's
     const db = createServiceClient() as unknown as Parameters<typeof linkLeadUnit>[0]
-    // The public map carries no internal ids: find the unit through the layout's links (or the project's unit number).
-    const { data: unit } = await (db as unknown as { from: (t: string) => any }).from('plot_layout_links') // eslint-disable-line @typescript-eslint/no-explicit-any
-      .select('unit:inventory_items!inner(id, unit_number)').eq('layout_id', map.id).eq('unit.unit_number', plot.unitNumber).limit(1).maybeSingle()
-    const unitId = (unit as { unit?: { id: string } } | null)?.unit?.id
+    // The public map carries no internal ids: find the unit among the live map's links (published version or SVG,
+    // plot_map_live_links), in this map's own organisation, by the number the buyer tapped.
+    const linked = (await liveLinks(db, [map.id])).map((l) => l.unitId)
+    const { data: unit } = linked.length ? await createServiceClient().from('inventory_items').select('id').eq('org_id', orgId)
+      .in('id', linked.slice(0, 2000)).eq('unit_number', plot.unitNumber).limit(1).maybeSingle() : { data: null }
+    const unitId = unit?.id
     if (unitId) await linkLeadUnit(db, { orgId, leadId, unitId, source: b.kind === 'site_visit' ? 'map_visit_request' : 'map_enquiry' }).catch(() => false)
     const code = cleanPartnerCode(b.cp)
     if (code) await attributeToPartner(db, { orgId, leadId, code }).catch(() => null)

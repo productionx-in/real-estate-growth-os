@@ -240,6 +240,7 @@ jobs:
           node tests/db-integration/p78-unit-delete.test.mjs 2>&1 | tee diagnostics/p78-unit-delete.log
           node tests/db-integration/p79-project-lifecycle.test.mjs 2>&1 | tee diagnostics/p79-project-lifecycle.log
           node tests/db-integration/p80-morning-report.test.mjs 2>&1 | tee diagnostics/p80-morning-report.log
+          node tests/db-integration/p81-plot-map-unify.test.mjs 2>&1 | tee diagnostics/p81-plot-map-unify.log
           node tests/db-integration/p67-partner-registration.test.mjs 2>&1 | tee diagnostics/p67-partner-registration.log
           node tests/db-integration/p68-rls-audit.test.mjs 2>&1 | tee diagnostics/p68-rls-audit.log
           node tests/db-integration/p32-lead-archive.test.mjs 2>&1 | tee diagnostics/p32-lead-archive.log

@@ -30,8 +30,9 @@ export const MAP_STATUS_LABEL: Record<MapRequestStatus, string> = {
 export const MAP_STATUS_STAFF: Record<MapRequestStatus, string> = {
   pending_review: 'New', processing: 'In progress', preview_sent: 'Preview sent', live: 'Live', rejected: 'Returned', cancelled: 'Cancelled',
 }
-export type MapFileKind = 'dxf' | 'pdf' | 'svg' | 'png' | 'jpeg'
-export const MAP_FILE_ACCEPT = '.dxf,.pdf,.svg,.png,.jpg,.jpeg'
+export type MapFileKind = 'dxf' | 'dwg' | 'pdf' | 'svg' | 'png' | 'jpeg'
+/** DWG is kept for Production X (they convert it); the engine reads the others. */
+export const MAP_FILE_ACCEPT = '.dwg,.dxf,.pdf,.svg,.png,.jpg,.jpeg'
 export const MAP_FILE_LIMITS = { bytes: DXF_MAX_BYTES, imageBytes: LIMITS.imageBytes, svgBytes: 3_000_000, pdfPages: LIMITS.pdfPages } as const
 /** Who sends and follows requests; only owners and admins approve a preview (it publishes the map). */
 export const MAP_REQUEST_ROLES = ['owner', 'admin', 'manager'] as const
@@ -39,12 +40,14 @@ export const MAP_APPROVE_ROLES = ['owner', 'admin'] as const
 
 export interface MapRequest {
   id: string; org_id: string; project_id: string; layout_id: string | null; file_kind: MapFileKind; file_name: string; file_bytes: number
-  file_sha256: string; storage_path: string | null; note: string | null; status: MapRequestStatus; version_id: string | null
+  file_sha256: string; storage_path: string | null; note: string | null
+  /** Which part of the project the file covers (20260137), as the sender typed it. */
+  phase_name: string | null; tower_name: string | null; floor_info: string | null; status: MapRequestStatus; version_id: string | null
   engine_report: EngineReport | null; staff_message: string | null; client_message: string | null
   submitted_by: string | null; handled_by: string | null; decided_by: string | null
   created_at: string; updated_at: string; sent_at: string | null; closed_at: string | null
 }
-const COLUMNS = 'id, org_id, project_id, layout_id, file_kind, file_name, file_bytes, file_sha256, storage_path, note, status, version_id, engine_report, staff_message, client_message, submitted_by, handled_by, decided_by, created_at, updated_at, sent_at, closed_at'
+const COLUMNS = 'id, org_id, project_id, layout_id, file_kind, file_name, file_bytes, file_sha256, storage_path, note, phase_name, tower_name, floor_info, status, version_id, engine_report, staff_message, client_message, submitted_by, handled_by, decided_by, created_at, updated_at, sent_at, closed_at'
 
 export interface EngineReport extends Partial<TraceReport> {
   source: MapFileKind
@@ -82,19 +85,27 @@ export function classifyMapFile(bytes: Uint8Array, fileName: string): { ok: true
   const sniffed = sniffKind(bytes)
   let kind: MapFileKind | null = sniffed
   if (!kind && looksLikeDxf(bytes)) kind = 'dxf'
+  if (!kind && isDwg(bytes)) kind = 'dwg'
   if (!kind) {
     const head = new TextDecoder('utf-8', { fatal: false }).decode(bytes.subarray(0, 2048)).replace(/^﻿/, '').trimStart()
     if (/^(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*(<!DOCTYPE svg[^>]*>\s*)?<svg[\s>]/i.test(head)) kind = 'svg'
   }
   if (!kind) {
-    if (ext === 'dwg') return { ok: false, error: 'DWG files cannot be read. In AutoCAD use Save As → DXF, or export the layout as a PDF.' }
-    return { ok: false, error: 'Send the layout as DXF, PDF, SVG, PNG or JPG.' }
+    if (ext === 'dwg') return { ok: false, error: 'This DWG file could not be read. In AutoCAD use Save As → DXF, or export the layout as a PDF.' }
+    return { ok: false, error: 'Send the layout as DWG, DXF, PDF, SVG, PNG or JPG.' }
   }
-  const expected: Record<MapFileKind, string[]> = { dxf: ['dxf'], pdf: ['pdf'], svg: ['svg'], png: ['png'], jpeg: ['jpg', 'jpeg'] }
+  const expected: Record<MapFileKind, string[]> = { dxf: ['dxf'], dwg: ['dwg'], pdf: ['pdf'], svg: ['svg'], png: ['png'], jpeg: ['jpg', 'jpeg'] }
   if (ext && !expected[kind].includes(ext)) return { ok: false, error: `The file is really a ${kind.toUpperCase()}, not what its name says. Rename it or export it again.` }
   if ((kind === 'png' || kind === 'jpeg') && bytes.length > MAP_FILE_LIMITS.imageBytes) return { ok: false, error: `Pictures can be up to ${MAP_FILE_LIMITS.imageBytes / 1024 / 1024} MB.` }
   if (kind === 'svg' && bytes.length > MAP_FILE_LIMITS.svgBytes) return { ok: false, error: 'SVG layouts can be up to 3 MB. Simplify the drawing and export again.' }
   return { ok: true, kind }
+}
+
+/** AutoCAD DWG: the file starts with its release code, "AC10" and two digits (AC1015 … AC1032). */
+export function isDwg(bytes: Uint8Array): boolean {
+  if (bytes.length < 128) return false
+  const head = String.fromCharCode(...bytes.subarray(0, 6))
+  return /^AC10\d\d$/.test(head)
 }
 
 async function checkContent(bytes: Uint8Array, kind: MapFileKind): Promise<string | null> {
@@ -121,7 +132,10 @@ export async function startMapRequestUpload(db: Db, orgId: string): Promise<{ pa
 }
 
 /** Sends the uploaded layout to Production X. Checked (type, size, structure), stored privately, not traced yet. */
-export async function submitMapRequest(db: Db, args: { orgId: string; projectId: string; profileId: string; path: string; fileName: string; note: string | null }):
+export interface MapRequestScope { phaseName?: string | null; towerName?: string | null; floorInfo?: string | null }
+const scopeText = (v: string | null | undefined) => (v ?? '').replace(/\s+/g, ' ').trim().slice(0, 80) || null
+
+export async function submitMapRequest(db: Db, args: { orgId: string; projectId: string; profileId: string; path: string; fileName: string; note: string | null; scope?: MapRequestScope }):
   Promise<{ ok: true; id: string } | Fail> {
   if (!new RegExp(`^${TMP(args.orgId)}/[0-9a-f-]{36}$`).test(args.path)) return fail(400, 'The upload was not received. Please choose the file again.')
   const bucket = db.storage.from(MAP_REQUEST_BUCKET)
@@ -137,12 +151,13 @@ export async function submitMapRequest(db: Db, args: { orgId: string; projectId:
   if (open) return fail(409, 'This project already has a map request in progress. Wait for it, or cancel it first.')
   const id = crypto.randomUUID()
   const stored = `${args.orgId}/${id}`
-  const mime: Record<MapFileKind, string> = { dxf: 'application/dxf', pdf: 'application/pdf', svg: 'image/svg+xml', png: 'image/png', jpeg: 'image/jpeg' }
+  const mime: Record<MapFileKind, string> = { dxf: 'application/dxf', dwg: 'application/octet-stream', pdf: 'application/pdf', svg: 'image/svg+xml', png: 'image/png', jpeg: 'image/jpeg' }
   const { error: upErr } = await bucket.upload(stored, bytes, { contentType: mime[c.kind], upsert: false })
   if (upErr) return fail(500, 'The file could not be saved. Please try again.')
   const { error } = await db.from('plot_map_setup_requests').insert({
     id, org_id: args.orgId, project_id: args.projectId, file_kind: c.kind, file_name: cleanFileName(args.fileName), file_bytes: bytes.length,
     file_sha256: crypto.createHash('sha256').update(bytes).digest('hex'), storage_path: stored, note: args.note?.trim().slice(0, 1000) || null,
+    phase_name: scopeText(args.scope?.phaseName), tower_name: scopeText(args.scope?.towerName), floor_info: scopeText(args.scope?.floorInfo),
     submitted_by: args.profileId,
   })
   if (error) {
@@ -254,14 +269,18 @@ export async function goLive(db: Db, args: { orgId: string; profileId: string; i
 // ── Production X (console) ──────────────────────────────────────────────────────────────────────────────────────
 
 export async function countNewMapRequests(db: unknown): Promise<number> {
-  const { count } = await (db as Db).from('plot_map_setup_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending_review')
-  return count ?? 0
+  // New set-up requests, plus open tickets about live maps (20260137) — both wait for Production X.
+  const [{ count }, { count: tickets }] = await Promise.all([
+    (db as Db).from('plot_map_setup_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending_review'),
+    (db as Db).from('plot_map_support_tickets').select('id', { count: 'exact', head: true }).eq('status', 'open'),
+  ])
+  return (count ?? 0) + (tickets ?? 0)
 }
 
 export async function staffMapQueue(db: Db, statuses: readonly MapRequestStatus[]) {
-  const { data } = await db.from('plot_map_setup_requests').select('id, org_id, project_id, file_kind, file_name, file_bytes, status, note, client_message, version_id, engine_report, created_at, updated_at, sent_at, closed_at')
+  const { data } = await db.from('plot_map_setup_requests').select('id, org_id, project_id, file_kind, file_name, file_bytes, status, note, phase_name, tower_name, floor_info, client_message, version_id, engine_report, created_at, updated_at, sent_at, closed_at')
     .in('status', [...statuses]).order('created_at', { ascending: true }).limit(200)
-  const rows = (data ?? []) as (Pick<MapRequest, 'id' | 'org_id' | 'project_id' | 'file_kind' | 'file_name' | 'file_bytes' | 'status' | 'note' | 'client_message' | 'version_id' | 'engine_report' | 'created_at' | 'updated_at' | 'sent_at' | 'closed_at'>)[]
+  const rows = (data ?? []) as (Pick<MapRequest, 'id' | 'org_id' | 'project_id' | 'file_kind' | 'file_name' | 'file_bytes' | 'status' | 'note' | 'phase_name' | 'tower_name' | 'floor_info' | 'client_message' | 'version_id' | 'engine_report' | 'created_at' | 'updated_at' | 'sent_at' | 'closed_at'>)[]
   const orgIds = [...new Set(rows.map((r) => r.org_id))], projectIds = [...new Set(rows.map((r) => r.project_id))]
   const [{ data: orgs }, { data: projects }] = await Promise.all([
     orgIds.length ? db.from('organisations').select('id, name').in('id', orgIds) : Promise.resolve({ data: [] }),
@@ -277,6 +296,12 @@ export async function mapRequestFileUrl(db: Db, r: MapRequest): Promise<string |
   if (!r.storage_path || !MAP_OPEN.includes(r.status)) return null
   const { data } = await db.storage.from(MAP_REQUEST_BUCKET).createSignedUrl(r.storage_path, 600, { download: r.file_name })
   return data?.signedUrl ?? null
+}
+
+/** The workspace's own copy of its sent file (a 10-minute download link), while the request is open. */
+export async function memberMapRequestFileUrl(db: Db, orgId: string, id: string): Promise<string | null> {
+  const r = await getMapRequest(db, id, orgId)
+  return r ? mapRequestFileUrl(db, r) : null
 }
 
 /** The map (layout) the request's version goes on: the request's own, the project's newest, or a new one. */
@@ -300,6 +325,7 @@ export async function runMapEngine(db: Db, args: { id: string; staffUserId: stri
   if (!r) return fail(404, 'Request not found.')
   if (r.status !== 'pending_review' && r.status !== 'processing') return fail(409, 'Only a new request, or one in progress, can be run.')
   if (!r.storage_path) return fail(410, 'The file is no longer stored.')
+  if (r.file_kind === 'dwg') return fail(422, 'DWG files are not traced. Download it, then return the request asking for a DXF or PDF export, or prepare the map by hand.')
   const { data: blob } = await db.storage.from(MAP_REQUEST_BUCKET).download(r.storage_path)
   if (!blob) return fail(500, 'The file could not be opened.')
   const bytes = new Uint8Array(await blob.arrayBuffer())
