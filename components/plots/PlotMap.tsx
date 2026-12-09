@@ -12,6 +12,7 @@ import type { LayoutGeometry, PlotInfo } from '@/lib/dal/plot-layouts'
 import { cn } from '@/lib/utils/cn'
 import { PlotEnquiryForm } from '@/components/plots/PlotEnquiryForm'
 import dynamic from 'next/dynamic'
+import { isPan } from '@/lib/plots/gesture'
 // Loaded only when a team member opens a plot, so the public map does not carry the inventory dialogs.
 const PlotUnitActions = dynamic(() => import('@/components/plots/PlotUnitActions').then((m) => m.PlotUnitActions), { ssr: false })
 
@@ -70,7 +71,7 @@ export function PlotMap({ mode, viewBox, geometry, plots, showPrices, unitHref, 
   const [is3d, setIs3d] = useState(initial3d)
   const [spin, setSpin] = useState(-25)
   const svgRef = useRef<SVGSVGElement>(null)
-  const drag = useRef<{ x: number; y: number; view: typeof base; moved: boolean } | null>(null)
+  const drag = useRef<{ x: number; y: number; view: typeof base; moved: boolean; key: string | null } | null>(null)
 
   const counts = useMemo(() => {
     const c: Record<string, number> = {}
@@ -102,21 +103,29 @@ export function PlotMap({ mode, viewBox, geometry, plots, showPrices, unitHref, 
     zoom(e.deltaY > 0 ? 1.15 : 1 / 1.15, cx, cy)
   }
   function onPointerDown(e: React.PointerEvent) {
-    drag.current = Object.assign({ x: e.clientX, y: e.clientY, view, moved: false }, { spin0: spin })
+    const key = (e.target as Element).getAttribute?.('data-plot') ?? null
+    drag.current = Object.assign({ x: e.clientX, y: e.clientY, view, moved: false, key }, { spin0: spin })
   }
   function onPointerMove(e: React.PointerEvent) {
     const d = drag.current
     if (!d || !svgRef.current) return
     const r = svgRef.current.getBoundingClientRect()
     const dx = ((e.clientX - d.x) / r.width) * d.view[2], dy = ((e.clientY - d.y) / r.height) * d.view[3]
-    if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 4) { d.moved = true; svgRef.current.setPointerCapture?.(e.pointerId) }
+    if (!d.moved && isPan(e.clientX - d.x, e.clientY - d.y)) { d.moved = true; svgRef.current.setPointerCapture?.(e.pointerId) }
     if (d.moved) {
       if (is3d) setSpin((d as typeof d & { spin0?: number }).spin0! + (e.clientX - d.x) * 0.4)
       else setView([d.view[0] - dx, d.view[1] - dy, d.view[2], d.view[3]])
     }
   }
-  function onPointerUp() { setTimeout(() => { drag.current = null }, 0) }
-  // One click handler for the whole map (event delegation): a drag that moved the map is not a click on a plot.
+  // A tap (under 6 px of travel) selects the plot it started on — decided here, not in the click that follows, because
+  // pointer capture and touch retargeting can send that click to the map instead of the plot.
+  function onPointerUp() {
+    const d = drag.current
+    if (d && !d.moved && d.key) setSelected(d.key)
+    endDrag()
+  }
+  function endDrag() { setTimeout(() => { drag.current = null }, 0) }
+  // Clicks that arrive without pointer events (assistive tech) still select; a drag that moved the map never does.
   function onMapClick(e: React.MouseEvent) {
     const key = (e.target as Element).getAttribute?.('data-plot')
     if (key && !drag.current?.moved) setSelected(key)
@@ -170,7 +179,7 @@ export function PlotMap({ mode, viewBox, geometry, plots, showPrices, unitHref, 
           <svg ref={svgRef} viewBox={view.join(' ')} role="group" aria-label="Plot layout"
             style={{ aspectRatio: `${base[2]} / ${base[3]}`, ...(is3d ? { transform: `rotateX(52deg) rotateZ(${spin}deg) scale(0.86)`, transformStyle: 'preserve-3d' as const } : {}) }}
             className="block max-h-[70dvh] w-full touch-none select-none motion-safe:transition-transform motion-safe:duration-300"
-            onClick={onMapClick} onWheel={onWheel} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerLeave={onPointerUp}>
+            onClick={onMapClick} onWheel={onWheel} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={endDrag} onPointerLeave={endDrag}>
             {image?.href && <image href={image.href} x={0} y={0} width={image.width} height={image.height} preserveAspectRatio="none" aria-hidden />}
             {is3d && geometry.shapes.map((s, i) => {
               // The block's sides: the same outline, darker, a little lower — drawn first so every top sits on its sides.

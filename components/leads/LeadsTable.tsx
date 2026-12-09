@@ -161,7 +161,7 @@ export function LeadsTable({ leads, orgSlug, orgId, viewerRole, assignableIds = 
                           currentAssigneeId: lead.assignee?.id ?? null,
                         })
                       }
-                      className="w-7 h-7 rounded-md flex items-center justify-center text-[var(--foreground-subtle)] hover:text-[var(--brand)] hover:bg-[var(--brand-light)] transition-colors opacity-0 group-hover:opacity-100"
+                      className="size-7 pointer-coarse:size-11 rounded-md flex items-center justify-center text-[var(--foreground-subtle)] hover:text-[var(--brand)] hover:bg-[var(--brand-light)] transition-colors pointer-fine:opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                       title="Assign lead"
                       aria-label={`Assign ${lead.name}`}
                     >
