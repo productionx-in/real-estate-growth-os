@@ -8,6 +8,7 @@ import { authorizeProjectAccess } from '@/lib/auth/tenant'
 import { requireModule } from '@/lib/auth/entitlements'
 import { createServiceClient } from '@/lib/supabase/server'
 import { auditMember } from '@/lib/dal/org-audit'
+import { projectAlert, unitsOutsideCategory } from '@/lib/dal/project-lifecycle'
 
 interface RouteParams {
   params: Promise<{ projectId: string }>
@@ -58,7 +59,9 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     const { project, error } = await updateProject(projectId, parsed.data)
     if (error?.startsWith('project category: ')) {
       // The project still has units of another category (migration 20260091): say so plainly.
-      return NextResponse.json({ error: error.slice('project category: '.length) }, { status: 409 })
+      // The screen offers to convert every unit or make the project Mixed use (POST ./category).
+      const counts = await unitsOutsideCategory(authResult.context.orgId, projectId, parsed.data.category)
+      return NextResponse.json({ error: error.slice('project category: '.length), code: 'category_conflict', counts }, { status: 409 })
     }
     if (error || !project) {
       return NextResponse.json({ error: error ?? 'Update failed' }, { status: 500 })
@@ -90,6 +93,8 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
     // Never take real business with it (lib/dal/deletion.ts).
     const blockers = await projectDeleteBlockers(orgId, projectId)
     if (blockers.length) {
+      await auditMember(request, authResult.context, orgId, 'project.delete_blocked', { type: 'project', id: projectId }, { name: project.name, reasons: describeBlockers(blockers) })
+      await projectAlert({ orgId, projectId, projectName: project.name, event: 'delete_blocked', who: authResult.context.profile.full_name, detail: describeBlockers(blockers) })
       return NextResponse.json({
         error: `This project can’t be deleted: it has ${describeBlockers(blockers)}. Mark it Completed instead to keep its history.`,
         blockers,
@@ -111,6 +116,7 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
     await auditMember(request, authResult.context, orgId, 'project.deleted', { type: 'project', id: projectId }, {
       name: project.name, units_removed: units ?? 0,
     })
+    await projectAlert({ orgId, projectId, projectName: project.name, event: 'deleted', who: authResult.context.profile.full_name })
 
     return NextResponse.json({ success: true })
   } catch {

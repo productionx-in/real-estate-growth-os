@@ -1,7 +1,8 @@
 'use client'
 // components/projects/ProjectForm.tsx
 import { useState } from 'react'
-import { Select } from '@/components/ui'
+import { Button, Select } from '@/components/ui'
+import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
@@ -143,6 +144,25 @@ export function ProjectForm({ orgSlug, orgId, defaultValues, projectId }: Projec
   const [errors, setErrors] = useState<Partial<Record<keyof ProjectFormValues, string>>>({})
   const [loading, setLoading] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
+  // Changing the category of a project whose units are of another kind: convert them all, or make it Mixed use.
+  const [conflict, setConflict] = useState<Record<string, number> | null>(null)
+  const [migrating, setMigrating] = useState(false)
+  async function resolveCategory(mode: 'convert' | 'mixed') {
+    if (!projectId) return
+    setMigrating(true)
+    try {
+      const res = await fetch(`/api/projects/${projectId}/category`, {
+        method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ category: form.category, mode }),
+      })
+      const out = await res.json().catch(() => ({}))
+      if (!res.ok) { setServerError(out.error ?? 'Could not change the category.'); setConflict(null); return }
+      const finalCategory = out.category as ProjectCategory
+      setForm((prev) => ({ ...prev, category: finalCategory }))
+      setConflict(null)
+      await save({ ...form, category: finalCategory })
+    } catch { setServerError('Network error. Please try again.') } finally { setMigrating(false) }
+  }
 
   function set<K extends keyof ProjectFormValues>(key: K, value: ProjectFormValues[K]) {
     setForm((prev) => ({ ...prev, [key]: value }))
@@ -161,7 +181,10 @@ export function ProjectForm({ orgSlug, orgId, defaultValues, projectId }: Projec
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!validate()) return
+    await save(form)
+  }
 
+  async function save(values: typeof form) {
     setLoading(true)
     setServerError(null)
 
@@ -170,19 +193,21 @@ export function ProjectForm({ orgSlug, orgId, defaultValues, projectId }: Projec
       const method = isEditing ? 'PUT' : 'POST'
 
       const payload = {
-        ...form,
+        ...values,
         ...(orgId ? { orgId, org_id: orgId } : {}),
         orgSlug,
       }
 
       const response = await fetch(url, {
         method,
+        cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       })
 
       if (!response.ok) {
-        const data = await response.json()
+        const data = await response.json().catch(() => ({}))
+        if (response.status === 409 && data.code === 'category_conflict' && data.counts && Object.keys(data.counts).length) { setConflict(data.counts); return }
         setServerError(data.error ?? 'Something went wrong')
         return
       }
@@ -200,6 +225,26 @@ export function ProjectForm({ orgSlug, orgId, defaultValues, projectId }: Projec
 
   return (
     <form onSubmit={handleSubmit} noValidate className="max-w-5xl space-y-6">
+      <Dialog open={conflict !== null} onOpenChange={(o) => { if (!o) setConflict(null) }}>
+        {conflict && (() => {
+          const total = Object.values(conflict).reduce((a, b) => a + b, 0)
+          const kinds = Object.entries(conflict).map(([k, n]) => `${n} ${PROJECT_CATEGORY_LABELS[k as ProjectCategory] ?? k}`).join(', ')
+          return (
+            <DialogContent title={`${total} unit${total === 1 ? ' is' : 's are'} not ${PROJECT_CATEGORY_LABELS[form.category]}`}
+              description={`This project has ${kinds}. Choose how to change the category.`}>
+              <div className="space-y-2 text-[13px]">
+                <p><strong className="text-foreground">Convert all units</strong> <span className="text-muted">— every unit becomes {PROJECT_CATEGORY_LABELS[form.category]}. Status, prices and bookings stay.</span></p>
+                <p><strong className="text-foreground">Make it Mixed use</strong> <span className="text-muted">— the project holds units of different kinds; nothing about the units changes.</span></p>
+              </div>
+              <DialogFooter>
+                <DialogClose asChild><Button variant="secondary">Cancel</Button></DialogClose>
+                <Button variant="secondary" loading={migrating} onClick={() => resolveCategory('mixed')}>Make it Mixed use</Button>
+                <Button loading={migrating} onClick={() => resolveCategory('convert')}>Convert {total} unit{total === 1 ? '' : 's'}</Button>
+              </DialogFooter>
+            </DialogContent>
+          )
+        })()}
+      </Dialog>
       {serverError && (
         <div className="p-3.5 rounded-lg bg-danger-bg border border-danger/30 text-xs text-danger flex items-center justify-between">
           <span>{serverError}</span>

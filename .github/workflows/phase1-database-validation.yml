@@ -235,6 +235,7 @@ jobs:
           node tests/db-integration/p73-smart-import.test.mjs 2>&1 | tee diagnostics/p73-smart-import.log
           node tests/db-integration/p74-project-import.test.mjs 2>&1 | tee diagnostics/p74-project-import.log
           node tests/db-integration/p76-definer-lockdown.test.mjs 2>&1 | tee diagnostics/p76-definer-lockdown.log
+          node tests/db-integration/p79-project-lifecycle.test.mjs 2>&1 | tee diagnostics/p79-project-lifecycle.log
           node tests/db-integration/p67-partner-registration.test.mjs 2>&1 | tee diagnostics/p67-partner-registration.log
           node tests/db-integration/p68-rls-audit.test.mjs 2>&1 | tee diagnostics/p68-rls-audit.log
           node tests/db-integration/p32-lead-archive.test.mjs 2>&1 | tee diagnostics/p32-lead-archive.log
