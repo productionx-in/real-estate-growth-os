@@ -244,6 +244,7 @@ jobs:
           node tests/db-integration/p82-plot-map-studio.test.mjs 2>&1 | tee diagnostics/p82-plot-map-studio.log
           node tests/db-integration/p83-tower-floor-plans.test.mjs 2>&1 | tee diagnostics/p83-tower-floor-plans.log
           node tests/db-integration/p84-speed-indexes.test.mjs 2>&1 | tee diagnostics/p84-speed-indexes.log
+          node tests/db-integration/p85-virtual-gallery.test.mjs 2>&1 | tee diagnostics/p85-virtual-gallery.log
           node tests/db-integration/p67-partner-registration.test.mjs 2>&1 | tee diagnostics/p67-partner-registration.log
           node tests/db-integration/p68-rls-audit.test.mjs 2>&1 | tee diagnostics/p68-rls-audit.log
           node tests/db-integration/p32-lead-archive.test.mjs 2>&1 | tee diagnostics/p32-lead-archive.log

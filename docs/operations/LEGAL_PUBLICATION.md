@@ -5,7 +5,7 @@ Pages: `/privacy`, `/terms`, `/refund-cancellation`, `/data-deletion`, `/securit
 facts from `lib/legal.ts`; they are public, indexed, in the sitemap and linked from the global footer.
 
 **Status (9 Dec 2026):** published with the owner's details (trading name Production X, Hyderabad, +91 70753 23598,
-re@productionx.in, grievance contact Kiran Kumar Basa). **The text has not been reviewed by counsel.** Have it reviewed
+re@productionx.in, grievance contact G. Komala Devi). **The text has not been reviewed by counsel.** Have it reviewed
 before relying on it, and before Meta / Google App Review if their reviewers or your advisers require it.
 
 ## Still empty on purpose (never guessed in code)
