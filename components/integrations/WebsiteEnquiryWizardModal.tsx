@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import type { IntegrationConnectionRecord } from '@/lib/integrations/types'
 import { generateFormEmbedSnippets } from '@/lib/integrations/forms/generator'
+import { SetupHelp } from './SetupHelp'
 import { WebsiteCapturePanel } from '@/components/integrations/WebsiteCapturePanel'
 import { Alert, Input, Select } from '@/components/ui'
 import { ModalShell } from '@/components/ui/modal-shell'
@@ -202,6 +203,20 @@ export function WebsiteEnquiryWizardModal({
         {/* Content Body */}
         <div className="p-6 overflow-y-auto flex-1 space-y-6">
           {/* TAB 0: Capture the site's own forms */}
+          {orgId && (
+            <div className="mb-4">
+              <SetupHelp
+                orgId={orgId}
+                topic="website enquiry forms"
+                audience="Web Dev"
+                instructions={[
+                  'Please add RE (by Production X) lead capture to our website.',
+                  connectionId ? `Paste this before </body> on every page with an enquiry form:\n${snippets.scriptTag}` : 'The embed code appears in RE once the website connection is saved.',
+                  'Questions: re@productionx.in',
+                ].join('\n\n')}
+              />
+            </div>
+          )}
           {activeTab === 'capture' && orgId && (
             <WebsiteCapturePanel orgId={orgId} projects={projects} onSaved={() => onConnectionCreated?.()} />
           )}
