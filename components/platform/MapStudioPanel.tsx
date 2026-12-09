@@ -6,17 +6,21 @@
 //   3D / 2D backdrop: PNG/JPG/WebP up to 15 MB, shown 1:1 behind the outlines (same framing as the page image).
 import { useRef, useState } from 'react'
 import { ImagePlus, Link2, Loader2, ShieldCheck, Trash2, Upload } from 'lucide-react'
-import { Alert, Badge, Button, Card, Field, Select } from '@/components/ui'
+import { Alert, Badge, Button, Card, Field, Input, Select } from '@/components/ui'
 import { toast } from '@/components/ui/toast'
 import type { StudioQa } from '@/lib/plots/studio'
 
 const MB = 1024 * 1024
 
-export function MapStudioPanel({ orgId, versionId, editable, hasBackdrop, rioOnline, page }: {
-  orgId: string; versionId: string; editable: boolean; hasBackdrop: boolean; rioOnline: boolean; page: { width: number; height: number }
+export function MapStudioPanel({ orgId, versionId, editable, hasBackdrop, binding, rioOnline, page }: {
+  orgId: string; versionId: string; editable: boolean; hasBackdrop: boolean; binding: { viewType: 'masterplan' | 'tower_floor_plan'; towerName: string | null; floorFrom: number | null; floorTo: number | null }; rioOnline: boolean; page: { width: number; height: number }
 }) {
   const base = `/api/admin/plot-maps/versions/${versionId}/studio`
-  const [busy, setBusy] = useState<'qa' | 'link' | 'import' | 'backdrop' | 'remove' | null>(null)
+  const [busy, setBusy] = useState<'qa' | 'link' | 'import' | 'backdrop' | 'remove' | 'binding' | null>(null)
+  const [viewType, setViewType] = useState(binding.viewType)
+  const [tower, setTower] = useState(binding.towerName ?? '')
+  const [from, setFrom] = useState(binding.floorFrom != null ? String(binding.floorFrom) : '')
+  const [to, setTo] = useState(binding.floorTo != null ? String(binding.floorTo) : '')
   const [error, setError] = useState<string | null>(null)
   const [qa, setQa] = useState<StudioQa | null>(null)
   const [showLinks, setShowLinks] = useState(false)
@@ -76,6 +80,17 @@ export function MapStudioPanel({ orgId, versionId, editable, hasBackdrop, rioOnl
     } catch { setError('Network error. Please try again.') } finally { setBusy(null) }
   }
 
+  async function saveBinding() {
+    setBusy('binding'); setError(null)
+    const plan = viewType === 'tower_floor_plan'
+    try {
+      const res = await fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orgId, action: 'floor_binding', viewType, towerName: plan ? tower.trim() : null, floorFrom: plan && from !== '' ? Number(from) : null, floorTo: plan && to !== '' ? Number(to) : null }) })
+      const out = await res.json().catch(() => ({}))
+      if (!res.ok) { setError(out.error ?? 'Could not save the tower and floors.'); return }
+      toast.success(plan ? `Floor plan bound to ${tower.trim()}, floors ${from}–${to}` : 'Set as a masterplan')
+    } catch { setError('Network error. Please try again.') } finally { setBusy(null) }
+  }
+
   const spin = (b: typeof busy) => (busy === b ? <Loader2 className="animate-spin" aria-hidden /> : null)
   const issues = qa ? qa.overlaps.length + qa.duplicates.length + qa.outOfBounds.length + qa.crossing.length + qa.tooSmall.length : 0
   return (
@@ -130,6 +145,25 @@ export function MapStudioPanel({ orgId, versionId, editable, hasBackdrop, rioOnl
           <Button size="sm" onClick={() => importRef.current?.click()} disabled={!editable || !!busy}>{spin('import') ?? <Upload aria-hidden />} Import outlines</Button>
         </div>
         {!editable && <p className="text-[12px] text-muted">Only a draft can be changed. For a live map, create a fix draft from its ticket.</p>}
+      </section>
+
+      <section className="space-y-2" aria-labelledby="studio-floors">
+        <h3 id="studio-floors" className="text-[13px] font-semibold">Tower floor plan (map once, apply to a floor range)</h3>
+        <p className="text-[12px] text-muted">For an apartment tower: upload one typical floor plan, number each flat by its stack (<code className="text-[11px]">01</code>, <code className="text-[11px]">02</code>…), then bind it to the floors it repeats on. Buyers pick any floor in the range and see that floor’s live availability on these outlines.</p>
+        <div className="flex flex-wrap items-end gap-2">
+          <Field label="This map is" className="min-w-44">
+            <Select value={viewType} onChange={(e) => setViewType(e.target.value as typeof viewType)} disabled={!editable}>
+              <option value="masterplan">A masterplan (plots)</option>
+              <option value="tower_floor_plan">A tower’s typical floor plan</option>
+            </Select>
+          </Field>
+          {viewType === 'tower_floor_plan' && (<>
+            <Field label="Tower" className="w-32"><Input  value={tower} maxLength={60} placeholder="Tower A" onChange={(e) => setTower(e.target.value)} disabled={!editable} /></Field>
+            <Field label="Floors from" className="w-24"><Input type="number" inputMode="numeric"  value={from} onChange={(e) => setFrom(e.target.value)} disabled={!editable} /></Field>
+            <Field label="to" className="w-24"><Input type="number" inputMode="numeric"  value={to} onChange={(e) => setTo(e.target.value)} disabled={!editable} /></Field>
+          </>)}
+          <Button size="sm" onClick={saveBinding} disabled={!editable || !!busy}>{spin('binding')} Save</Button>
+        </div>
       </section>
 
       <section className="space-y-2" aria-labelledby="studio-backdrop">

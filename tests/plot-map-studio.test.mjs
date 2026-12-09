@@ -155,7 +155,7 @@ await test('fix drafts keep the live map up; publishing a fix keeps a paused map
 
 await test('customer page: paused maps are explained, not shown as live; buyer links read only published maps', () => {
   const page = read('app/(dashboard)/[orgSlug]/projects/[projectId]/map/page.tsx')
-  assert.match(page, /const visible = all\.filter\(\(l\) => l\.status === 'published'\)/)
+  assert.match(page, /const visible = all\.filter\(\(l\) => l\.status === 'published' && !floorPlanLayouts\.has\(l\.id\)\)/)
   assert.match(page, /paused\.length > 0/)
   assert.match(read('lib/dal/plot-layouts.ts'), /\.eq\('status', 'published'\)/)
   assert.match(read('lib/dal/plot-map-publishing.ts'), /v\.backdrop_path \?\? v\.image_path/)

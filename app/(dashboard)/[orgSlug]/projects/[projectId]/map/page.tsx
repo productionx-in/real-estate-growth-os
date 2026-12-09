@@ -6,6 +6,9 @@
 // Drawing, versions, review and alignment are the RE team's work in Console; the workspace sends the file, approves
 // the preview, then uses the live map (search, filters, public link) and asks for help through Support / Manage.
 // Everyone on the team sees published maps; owners, admins and managers send, approve (owners/admins) and share.
+import { TowerView } from '@/components/plots/TowerView'
+import { listFloorPlans, listTowerUnits } from '@/lib/dal/tower-view'
+import { buildTowers } from '@/lib/plots/towers'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -79,7 +82,11 @@ export default async function ProjectMapPage({ params, searchParams }: {
 
   const all = await listLayouts(org.id, projectId)
   // Only published maps are shown — to everyone. Drafts are set-up work for the RE team (Console), not page clutter.
-  const visible = all.filter((l) => l.status === 'published')
+  // Tower floor plans (20260140) are layers of the Tower view, not maps of their own.
+  const floorPlans = await listFloorPlans(org.id, projectId)
+  const floorPlanLayouts = new Set(floorPlans.map((p) => p.layoutId))
+  const visible = all.filter((l) => l.status === 'published' && !floorPlanLayouts.has(l.id))
+  const towerSet = buildTowers(await listTowerUnits(org.id, projectId, true))
   // Paused by the RE team (20260138): hidden from buyers and partners; the team is told why and that nothing is lost.
   const paused = all.filter((l) => (l.status as string) === 'paused')
   const current = visible.find((l) => l.id === wanted) ?? visible[0] ?? null
@@ -99,6 +106,7 @@ export default async function ProjectMapPage({ params, searchParams }: {
   return (
     <PageShell title="Plot map" description={`${project.name} · statuses update live from inventory${addon.validUntil ? ` · active until ${day(addon.validUntil)}` : ''}`} back={back}>
       <div className="space-y-4">
+        {towerSet.towers.length > 0 && <TowerView towers={towerSet.towers} floorPlans={floorPlans} canAct={canAct} showPrices unitHref={back.href} />}
         {(isManager || live) && <MapStepper step={step} />}
         {isManager && paused.length > 0 && (
           <Alert tone="warning" title={paused.length === 1 ? `${paused[0].name} is paused` : `${paused.length} maps are paused`}>
@@ -135,7 +143,7 @@ export default async function ProjectMapPage({ params, searchParams }: {
         )}
         {live ? (
           <><AutoRefresh seconds={30} /><PlotMap mode="team" viewBox={live.viewBox} geometry={live.geometry} plots={live.plots} showPrices unitHref={back.href} actions={canAct} image={live.image} northDeg={live.northDeg} /></>
-        ) : !isManager && (
+        ) : !isManager && towerSet.towers.length === 0 && (
           <div className="rounded-xl border border-dashed border-default p-8 text-center text-[13px] text-muted">
             <Link href={back.href} className="inline-flex items-center gap-1 font-medium text-brand"><ArrowLeft aria-hidden className="size-3.5" /> Back to the project</Link>
             <p className="mt-2">No plot map has been published for this project yet.</p>

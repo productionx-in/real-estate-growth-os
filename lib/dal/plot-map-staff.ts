@@ -87,6 +87,8 @@ export interface StaffEditorData {
   editable: boolean
   /** A 3D / 2D backdrop is shown instead of the page image (20260138). */
   hasBackdrop: boolean
+  /** Masterplan, or a tower's typical floor plan bound to floors from..to (20260140). */
+  binding: { viewType: 'masterplan' | 'tower_floor_plan'; towerName: string | null; floorFrom: number | null; floorTo: number | null }
 }
 
 /** The version of a project's open map request that staff are preparing (20260132), if this is it. */
@@ -106,6 +108,7 @@ export async function staffEditorData(orgId: string, versionId: string): Promise
   // Allowed as the fix draft of a live-map ticket being worked on, too (20260138): one rule, in the database.
   const { data: may } = await client.rpc('plot_map_staff_may_draw' as never, { p_project: v.project_id, p_version: versionId } as never)
   if (may !== true && !(await getStaffAccess(orgId, v.project_id)) && !(await requestVersionInProgress(orgId, v.project_id, versionId))) return null
+  const { data: b } = await (client as unknown as import('@supabase/supabase-js').SupabaseClient).from('plot_map_versions').select('view_type, tower_name, floor_from, floor_to').eq('id', versionId).maybeSingle()
   const [{ data: layout }, { data: shapes }, signed] = await Promise.all([
     client.from('plot_layouts').select('name').eq('org_id', orgId).eq('id', v.layout_id).maybeSingle(),
     client.from('plot_map_shapes').select('id, label, kind, points, unit_id').eq('org_id', orgId).eq('version_id', versionId).order('label').limit(2000),
@@ -117,6 +120,7 @@ export async function staffEditorData(orgId: string, versionId: string): Promise
     shapes: (shapes ?? []).map((s) => ({ id: s.id, label: s.label, kind: s.kind as 'polygon' | 'rect', points: s.points as unknown as Pt[], unitId: s.unit_id ? `linked:${s.id}` : null })),
     editable: v.status === 'draft' || v.status === 'rejected',
     hasBackdrop: !!v.backdrop_path,
+    binding: { viewType: b?.view_type === 'tower_floor_plan' ? 'tower_floor_plan' : 'masterplan', towerName: b?.tower_name ?? null, floorFrom: b?.floor_from ?? null, floorTo: b?.floor_to ?? null },
   }
 }
 

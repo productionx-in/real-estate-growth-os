@@ -37,7 +37,7 @@ assert.deepEqual(S.calculatorsFromStored({ ...older, gstPct: 5 }).plc, DEFAULT_P
 // The unit quote applies them, from the unit's own corner flag, facing and floor; the dialog lists them as toggles.
 const route = read('app/api/inventory/[inventoryId]/quote/route.ts')
 assert.match(route, /select\('[^']*floor_number, is_corner_plot, facing'\)/)
-assert.match(route, /premiums: unitPremiums\(\{ isCorner: u\.is_corner_plot === true, facing: u\.facing \?\? null, floor: u\.floor_number \?\? null \}, c\.plc\)/)
+assert.match(route, /premiums: unitPremiums\(\{ isCorner: u\.is_corner_plot === true, facing: u\.facing \?\? null, floor }, c\.plc\)/)
 const dialog = read('components/inventory/UnitQuoteDialog.tsx')
 assert.match(dialog, /charges: \[\.\.\.\(data\.premiums \?\? \[\]\), \.\.\.s\.charges\]\.filter/)
 assert.match(dialog, /\.\.\.\(data\.premiums \?\? \[\]\)\.map\(\(c\) => c\.label\)/, 'each PLC line can be switched off for this quote')

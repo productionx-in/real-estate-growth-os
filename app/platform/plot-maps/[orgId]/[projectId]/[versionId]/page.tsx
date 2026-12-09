@@ -32,7 +32,7 @@ export default async function StaffDrawPage({ params }: { params: Promise<{ orgI
   return (
     <div className="space-y-3">
       {back}
-      <MapStudioPanel orgId={orgId} versionId={versionId} editable={data.editable} hasBackdrop={!!data.hasBackdrop} rioOnline={configuredProviders().length > 0}
+      <MapStudioPanel orgId={orgId} versionId={versionId} editable={data.editable} hasBackdrop={!!data.hasBackdrop} binding={data.binding} rioOnline={configuredProviders().length > 0}
         page={{ width: data.version.width, height: data.version.height }} />
       <ShapeEditor drawOnly endpoint={`/api/admin/plot-maps/versions/${versionId}/shapes`}
         orgId={orgId} versionId={versionId} width={data.version.width} height={data.version.height} imageUrl={data.imageUrl}
