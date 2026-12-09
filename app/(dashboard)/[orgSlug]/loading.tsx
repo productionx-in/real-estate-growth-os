@@ -1,6 +1,6 @@
-// Workspace pages: the building animation inside the shell while a page's data loads (sidebar and header stay put).
-import { ShellLoader } from '@/components/brand/ShellLoader'
+// Shown at once on navigation while this page's data loads (shell stays put).
+import { PageSkeleton } from '@/components/layout/PageSkeleton'
 
 export default function Loading() {
-  return <ShellLoader label="Loading…" />
+  return <PageSkeleton variant="list" label="Loading" />
 }

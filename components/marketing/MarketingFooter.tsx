@@ -28,7 +28,7 @@ export function MarketingFooter({ blurb, extraLinks = [] }: { blurb?: string; ex
           <nav key={c.title} aria-label={c.title} className="text-[13px]">
             <p className="font-semibold text-inverse">{c.title}</p>
             <ul className="mt-3 space-y-2">
-              {c.links.map((l) => <li key={l.href + l.label}><SiteLink className={link} href={l.href}>{l.label}</SiteLink></li>)}
+              {c.links.map((l) => <li key={l.href + l.label}><SiteLink className={link} href={l.href} prefetch={false}>{l.label}</SiteLink></li>)}
             </ul>
           </nav>
         ))}

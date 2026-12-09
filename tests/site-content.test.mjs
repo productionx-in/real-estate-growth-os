@@ -101,7 +101,11 @@ await test('route: MFA staff with the edit capability, validated, refreshes the 
   }
   assert.doesNotMatch(dal, /target_entity_id: page/, 'the audit target is the version row (uuid), not the page key')
   assert.match(dal, /target_entity_id: versionId/)
-  assert.match(read('proxy.ts'), /pathname === '\/' && request\.cookies\.has\('__prerender_bypass'\)/, 'staff can preview the home page while signed in')
+  // Staff previewing the home page while signed in: the home page is no longer redirected for signed-in people at all
+  // (it shows "Open workspace" instead), so no draft-mode bypass is needed and the preview always renders.
+  const proxySrc = read('proxy.ts')
+  assert.doesNotMatch(proxySrc, /pathname === '\/'[^\n]*\n?[^\n]*select-org|\(pathname === '\/login' \|\| pathname === '\/'\)/, 'a signed-in visitor of the home page is never redirected away from it')
+  assert.match(read('components/marketing/OpenWorkspaceLink.tsx'), /Open workspace/, 'signed-in visitors get an Open workspace link instead')
   assert.match(dal, /site_content\.section_toggled/); assert.match(dal, /validateContent\(page, stored\)/, 'publish re-checks the stored draft')
 })
 

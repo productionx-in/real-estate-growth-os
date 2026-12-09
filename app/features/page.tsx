@@ -83,7 +83,7 @@ export default function FeaturesPage() {
       </section>
 
       <section className="mx-auto max-w-6xl px-4 sm:px-6 py-16 flex flex-col sm:flex-row gap-3">
-        <Link href="/demo" className="inline-flex items-center justify-center gap-2 px-5 py-3 text-[15px] font-semibold text-brand-foreground bg-brand hover:bg-brand-hover rounded-xl">Book a demo <ArrowRight className="w-4 h-4" aria-hidden="true" /></Link>
+        <Link href="/demo" prefetch={false} className="inline-flex items-center justify-center gap-2 px-5 py-3 text-[15px] font-semibold text-brand-foreground bg-brand hover:bg-brand-hover rounded-xl">Book a demo <ArrowRight className="w-4 h-4" aria-hidden="true" /></Link>
         <Link href="/demo?interest=consultation" className="inline-flex items-center justify-center px-5 py-3 text-[15px] font-semibold bg-surface border border-[var(--border-strong)] hover:bg-surface-hover rounded-xl">Request a consultation</Link>
       </section>
     </MarketingShell>

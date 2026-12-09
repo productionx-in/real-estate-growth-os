@@ -36,11 +36,16 @@ interface OrgLayoutProps {
 export default async function OrgLayout({ children, params }: OrgLayoutProps) {
   const { orgSlug } = await params
   const workspace = await getVerifiedWorkspace(orgSlug)
-  const hold = workspace.org.lifecycle_state === 'suspended'
-    ? await billingHoldStatus(workspace.org.id, workspace.profile.id) : { hold: false, canPay: false }
-  const modules = await getModules(workspace.org.id)
+  // One round of independent lookups, not four in a row: each is a database call, and the shell waits for all of them.
+  const [hold, modules, { inventory: inv, alerts, security, modules: visibility }, sales, twoStep] = await Promise.all([
+    workspace.org.lifecycle_state === 'suspended'
+      ? billingHoldStatus(workspace.org.id, workspace.profile.id) : Promise.resolve({ hold: false, canPay: false }),
+    getModules(workspace.org.id),
+    getWorkspaceSettings(workspace.org.id),
+    getSalesStructure(workspace.org.id),
+    createClient().then(readTwoStep),
+  ])
   const disabledModules = Object.entries(modules).filter(([, on]) => !on).map(([m]) => m)
-  const [{ inventory: inv, alerts, security, modules: visibility }, sales, twoStep] = await Promise.all([getWorkspaceSettings(workspace.org.id), getSalesStructure(workspace.org.id), createClient().then(readTwoStep)])
   // Two-step verification (lib/auth/two-step.ts): the code each session, or set-up when the workspace requires it.
   // The server refuses the same requests (lib/auth/tenant.ts); this is the screen that lets the person continue.
   const need = twoStepNeed(twoStep, security.requireTwoStep)

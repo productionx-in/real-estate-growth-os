@@ -213,7 +213,7 @@ export function AcceptInviteForm({ invitation, token }: AcceptInviteFormProps) {
           <div>
             <div className="flex items-center justify-between mb-1">
               <label htmlFor="invite-password" className="block text-[12px] font-medium text-[var(--foreground)]">Password</label>
-              <Link href="/login" className="text-[12px] text-[var(--brand)] hover:underline">Forgot password?</Link>
+              <Link href="/login" prefetch={false} className="text-[12px] text-[var(--brand)] hover:underline">Forgot password?</Link>
             </div>
             <PasswordInput id="invite-password" autoComplete="current-password" required autoFocus value={password} disabled={loading} onChange={(e) => setPassword(e.target.value)} placeholder="Your RE password" />
           </div>

@@ -99,7 +99,7 @@ export default function MigrationPage() {
             <Link href="/demo?interest=migration" className="inline-flex items-center justify-center gap-2 px-5 py-3 text-[15px] font-semibold text-brand-foreground bg-brand hover:bg-brand-hover rounded-xl shadow-sm transition-colors">
               Request a migration assessment <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
-            <Link href="/demo" className="inline-flex items-center justify-center px-5 py-3 text-[15px] font-semibold text-foreground bg-surface border border-[var(--border-strong)] hover:bg-surface-hover rounded-xl transition-colors">
+            <Link href="/demo" prefetch={false} className="inline-flex items-center justify-center px-5 py-3 text-[15px] font-semibold text-foreground bg-surface border border-[var(--border-strong)] hover:bg-surface-hover rounded-xl transition-colors">
               Book a demo first
             </Link>
           </div>

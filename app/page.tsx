@@ -1,5 +1,5 @@
-// app/page.tsx — Public front page, rendered statically and refreshed when its copy is published. Signed-in users are sent to their workspace by proxy.ts
-// before this page renders, so it never reads the session itself.
+// app/page.tsx — Public front page, rendered statically and refreshed when its copy is published. It never reads the session: signed-in visitors see
+// "Open workspace" in the header instead of "Sign in" (components/marketing/OpenWorkspaceLink.tsx).
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import {
@@ -220,7 +220,7 @@ export default async function HomePage() {
           <h2 id="audiences-heading" className="sr-only">Who RE is for</h2>
           <div className="grid gap-5 md:grid-cols-2">
             {audiences.items.map((x) => (
-              <SiteLink key={x.title} href={x.href || '/demo'} className="ceramic lift group p-8">
+              <SiteLink key={x.title} href={x.href || '/demo'} prefetch={(x.href || '/demo') === '/demo' ? false : undefined} className="ceramic lift group p-8">
                 <Building2 className="w-7 h-7 text-[var(--brand)]" aria-hidden="true" />
                 <h3 className="mt-4 text-[22px] font-bold tracking-tight">{x.title}</h3>
                 <p className="mt-2 text-[15px] text-[var(--foreground-muted)] leading-relaxed">{x.body}</p>
@@ -303,7 +303,7 @@ export default async function HomePage() {
           </>
         )}
         <p className="mt-10 text-center text-[14px] text-[var(--foreground-muted)] inline-flex w-full justify-center items-center gap-2">
-          <Lock className="w-4 h-4" aria-hidden="true" /> Already a customer? <Link href="/login" className="font-semibold text-[var(--brand)] hover:underline">Sign in</Link>
+          <Lock className="w-4 h-4" aria-hidden="true" /> Already a customer? <Link href="/login" prefetch={false} className="font-semibold text-[var(--brand)] hover:underline">Sign in</Link>
         </p>
       </section>
     </MarketingShell>

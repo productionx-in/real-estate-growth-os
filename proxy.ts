@@ -95,7 +95,8 @@ export async function proxy(request: NextRequest) {
   )
 
   // Public pages, API routes and public files never need the session here: API routes authenticate their own callers,
-  // and public pages only care whether someone is signed in on '/' and '/login' (to send them to their workspace).
+  // and public pages only care whether someone is signed in on '/login' (to send them to their workspace). The home page
+  // no longer redirects: it shows "Open workspace" instead (components/marketing/OpenWorkspaceLink.tsx), so it stays static.
   // Calling the Auth server costs a round trip, so skip it unless the answer changes what happens next.
   const isPublic =
     isApiRoute ||
@@ -109,7 +110,7 @@ export async function proxy(request: NextRequest) {
     /^\/u\/[0-9a-f-]{36}$/.test(pathname) || // marketing e-mail unsubscribe (the link is the key; nothing private is shown)
     /^\/p\/[a-z0-9-]{1,80}$/.test(pathname) // a project's public showroom: the page itself shows only published microsites
   const hasSessionCookie = request.cookies.getAll().some((c) => /^sb-.+-auth-token/.test(c.name))
-  const needsUser = hasSessionCookie && (!isPublic || pathname === '/' || pathname === '/login')
+  const needsUser = hasSessionCookie && (!isPublic || pathname === '/login')
 
   let user = null
   if (needsUser) {
@@ -123,10 +124,7 @@ export async function proxy(request: NextRequest) {
 
   // Allow public routes and invite verification
   if (isPublic) {
-    // Staff previewing a website-content draft (/api/platform/site-content/preview sets Next's draft-mode cookie)
-    // see the home page instead of being sent to their workspaces. Next verifies the cookie before showing a draft.
-    const previewing = pathname === '/' && request.cookies.has('__prerender_bypass')
-    if (user && !previewing && (pathname === '/login' || pathname === '/')) {
+    if (user && pathname === '/login') {
       const url = request.nextUrl.clone()
       url.pathname = '/select-org'
       return NextResponse.redirect(url)
@@ -156,8 +154,15 @@ export async function proxy(request: NextRequest) {
   return markIndexing(supabaseResponse, pathname)
 }
 
+// The proxy runs only where it has work to do. The public marketing and legal pages and /login are excluded so they are
+// served straight from the static cache with no proxy hop (tests/proxy-matcher.test.mjs keeps this list equal to
+// lib/site/urls.ts). The home page is matched only when a sign-in link's `code` / `error_code` lands on it (section 1b).
+// Workspaces live at /[orgSlug]/..., so the rest is matched by exclusion rather than by listing prefixes.
+// (Next reads `matcher` at build time, so it must stay a plain string literal.)
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|sw\\.js$|manifest\\.webmanifest$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!$|login$|features$|real-estate-crm$|inventory-management$|sales-operations$|site-visits-and-bookings$|channel-partner-management$|sales-analytics$|integrations$|developers$|agencies$|migration$|resources(?:/[a-z0-9-]+)?$|pricing$|tour$|demo$|leakage-audit$|privacy$|terms$|refund-policy$|contact$|_next/static|_next/image|favicon\\.ico$|sw\\.js$|manifest\\.webmanifest$|brand/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    { source: '/', has: [{ type: 'query', key: 'code' }] },
+    { source: '/', has: [{ type: 'query', key: 'error_code' }] },
   ],
 }

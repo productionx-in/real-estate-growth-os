@@ -35,7 +35,7 @@ export default function ContactPage() {
           <ul className="mt-8 space-y-6 text-[15px]">
             <li className="flex gap-4">
               <CalendarCheck className="w-6 h-6 text-[var(--brand)] flex-shrink-0" aria-hidden="true" />
-              <div><p className="font-semibold">Sales and demos</p><p className="text-muted">Use the form, or <Link href="/demo" className="text-[var(--brand)] hover:underline">book a demo</Link>. Email: <ContactLine email={LEGAL.salesEmail} what="sales email" /></p></div>
+              <div><p className="font-semibold">Sales and demos</p><p className="text-muted">Use the form, or <Link href="/demo" prefetch={false} className="text-[var(--brand)] hover:underline">book a demo</Link>. Email: <ContactLine email={LEGAL.salesEmail} what="sales email" /></p></div>
             </li>
             <li className="flex gap-4">
               <LifeBuoy className="w-6 h-6 text-[var(--brand)] flex-shrink-0" aria-hidden="true" />

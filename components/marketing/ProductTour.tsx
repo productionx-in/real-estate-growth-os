@@ -119,7 +119,7 @@ export function ProductTour({ steps }: { steps: TourStep[] }) {
               <ArrowLeft className="size-4" aria-hidden="true" /> Back
             </button>
             {last ? (
-              <Link href="/demo" className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[var(--ink)] px-5 text-[14px] font-semibold text-[#fff] hover:bg-brand">
+              <Link href="/demo" prefetch={false} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[var(--ink)] px-5 text-[14px] font-semibold text-[#fff] hover:bg-brand">
                 Book a demo <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
             ) : (

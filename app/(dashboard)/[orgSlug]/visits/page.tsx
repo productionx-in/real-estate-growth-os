@@ -37,10 +37,12 @@ export default async function VisitsPage({ params, searchParams }: {
   const { orgSlug } = await params
   const sp = await searchParams
   const { org, role, profile, isManager } = await getVerifiedWorkspace(orgSlug)
-  const { timezone } = await getResponseMinutes(org.id)
   const canAct = role !== 'readonly'
   const scope = leadScopeOf(role)
-  const viewer = await resolveLeadViewer(org.id, role, profile.id)
+  // Independent lookups run together: each is a database call.
+  const [{ timezone }, viewer, workspaceSettings] = await Promise.all([
+    getResponseMinutes(org.id), resolveLeadViewer(org.id, role, profile.id), getWorkspaceSettings(org.id),
+  ])
   // A sales executive or post-sales sees their own visits; a team lead their team's (or just theirs).
   const mine = scope === 'own' || scope === 'booked' || sp.scope === 'mine'
   const teamIds = scope === 'team' && !mine ? [profile.id, ...(viewer.teamProfileIds ?? [])] : null
@@ -54,7 +56,7 @@ export default async function VisitsPage({ params, searchParams }: {
   const shift = (days: number) => localDay(new Date(from.getTime() + days * 86_400_000 + 12 * 3600_000), timezone)
 
   const db = createServiceClient()
-  const checkinRadius = (await getWorkspaceSettings(org.id)).visits.checkinRadiusM
+  const checkinRadius = workspaceSettings.visits.checkinRadiusM
   // Status filter: upcoming, completed, no-show or cancelled (all when not set).
   const STATUS_FILTER: Record<string, string[]> = { upcoming: ['scheduled', 'rescheduled', 'checked_in'], completed: ['completed'], no_show: ['no_show'], cancelled: ['cancelled'] }
   const statusFilter = sp.status && STATUS_FILTER[sp.status] ? sp.status : undefined

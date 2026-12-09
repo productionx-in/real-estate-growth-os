@@ -31,7 +31,7 @@ export function MobileMenu({ groups }: { groups: { label: string; links: { href:
                 <p className="text-[12px] font-semibold uppercase tracking-wider text-subtle">{g.label}</p>
                 <ul className="mt-2">
                   {g.links.map((l) => (
-                    <li key={l.href}><Link href={l.href} className="block py-2.5 text-[15px] font-medium text-foreground">{l.label}</Link></li>
+                    <li key={l.href}><Link href={l.href} prefetch={false} className="block py-2.5 text-[15px] font-medium text-foreground">{l.label}</Link></li>
                   ))}
                 </ul>
               </div>
