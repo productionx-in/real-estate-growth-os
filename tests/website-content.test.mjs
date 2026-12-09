@@ -78,9 +78,11 @@ test('no invented trust signals or unqualified promises', () => {
   }
 })
 
-test('one h1 per page template; FAQ answers are visible text, not hidden structured data', () => {
+test('one h1 per page template; FAQPage markup is built only from the visible FAQ items', () => {
   for (const f of ['components/marketing/ProductPage.tsx', 'components/marketing/ArticlePage.tsx']) assert.equal((read(f).match(/<h1[\s>]/g) ?? []).length, 1, f)
-  assert.doesNotMatch(read('components/marketing/JsonLd.tsx').replace(/^\s*\/\/.*$/gm, ''), /FAQPage/)
+  // The owner asked for FAQPage markup (PR 5): it must come from the same visible text, on the home page only.
+  assert.match(read('app/page.tsx'), /faqJsonLd\(faq\.items\.map\(\(f\) => \(\{ q: f\.title, a: f\.body \}\)\)\)/)
+  for (const f of ['components/marketing/ProductPage.tsx', 'components/marketing/ArticlePage.tsx']) assert.doesNotMatch(read(f), /faqJsonLd/, `${f} does not emit FAQPage`)
 })
 
 test('internal links on public pages point at real pages', () => {

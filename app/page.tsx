@@ -12,6 +12,12 @@ import { LeadFlowPreview } from '@/components/marketing/LeadFlowPreview'
 import { ROADMAP, STATUS_LABEL } from '@/lib/marketing/roadmap'
 import { siteContent } from '@/lib/site-content/load'
 import { SiteLink } from '@/components/marketing/SiteLink'
+import { SourcesFlow } from '@/components/marketing/motion/SourcesFlow'
+import { BeforeAfterCard } from '@/components/marketing/motion/BeforeAfterCard'
+import { RioShowcase } from '@/components/marketing/motion/RioShowcase'
+import { InventoryCostBento } from '@/components/marketing/motion/InventoryCostBento'
+import { PartnerReceipt } from '@/components/marketing/motion/PartnerReceipt'
+import { JsonLd, faqJsonLd, howToJsonLd, serviceJsonLd } from '@/components/marketing/JsonLd'
 
 // Copy comes from Console → Website content (lib/site-content), with the approved built-in copy as the fallback;
 // refreshed when a new version is published, and at least every 5 minutes.
@@ -34,6 +40,7 @@ export default async function HomePage() {
 
   return (
     <MarketingShell>
+      <JsonLd data={[serviceJsonLd(), ...(howItWorks.visible ? [howToJsonLd(howItWorks.items.map((i) => ({ name: i.title, text: i.body })))] : []), ...(faq.visible && faq.items.length ? [faqJsonLd(faq.items.map((f) => ({ q: f.title, a: f.body })))] : [])]} />
       {/* Hero */}
       <section className="relative overflow-hidden">
         <div aria-hidden="true" className="hero-mist absolute inset-0" />
@@ -79,6 +86,7 @@ export default async function HomePage() {
             <h2 id="sources-heading" className="text-center text-[13px] font-semibold uppercase tracking-wider text-[var(--foreground-subtle)]">
               {sources.headline}
             </h2>
+            <div className="mt-6"><SourcesFlow /></div>
             {sources.visible && (
               <ul className="mt-5 flex flex-wrap justify-center gap-2.5" aria-label="Ready to use">
                 {sources.items.map((s) => (
@@ -109,18 +117,18 @@ export default async function HomePage() {
             <h2 id="leaks-heading" className="mt-2 text-[30px] sm:text-[36px] font-bold tracking-tight leading-tight">{problem.headline}</h2>
             {problem.subheadline && <p className="mt-4 text-[16px] text-[var(--foreground-muted)] leading-relaxed">{problem.subheadline}</p>}
           </div>
-          <div className="mt-10 grid gap-5 md:grid-cols-3">
+          <div className="mt-10"><BeforeAfterCard /></div>
+          <ul className="mt-8 grid gap-4 md:grid-cols-3">
             {problem.items.map((l, i) => {
               const Icon = icon(LEAK_ICONS, i)
               return (
-                <div key={l.title} className="ceramic lift p-6">
-                  <span className="w-10 h-10 rounded-xl bg-danger-bg text-danger flex items-center justify-center"><Icon className="w-5 h-5" aria-hidden="true" /></span>
-                  <h3 className="mt-4 text-[17px] font-semibold">{l.title}</h3>
-                  <p className="mt-2 text-[14px] text-[var(--foreground-muted)] leading-relaxed">{l.body}</p>
-                </div>
+                <li key={l.title} className="flex gap-3">
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-danger-bg text-danger"><Icon className="h-4 w-4" aria-hidden="true" /></span>
+                  <div><h3 className="text-[15px] font-semibold">{l.title}</h3><p className="mt-1 text-[13px] leading-relaxed text-[var(--foreground-muted)]">{l.body}</p></div>
+                </li>
               )
             })}
-          </div>
+          </ul>
         </section>
       )}
 
@@ -148,6 +156,35 @@ export default async function HomePage() {
           </div>
         </section>
       )}
+
+      {/* Rio, inventory and partners — shown, not described. Illustrations use sample data. */}
+      <section aria-labelledby="rio-heading" className="mx-auto max-w-6xl px-4 sm:px-6 py-20">
+        <div className="max-w-2xl">
+          <p className="text-[13px] font-semibold uppercase tracking-wider text-[var(--brand)]">Rio assistant</p>
+          <h2 id="rio-heading" className="mt-2 text-[30px] sm:text-[36px] font-bold tracking-tight leading-tight">Your team sells. Rio handles the typing.</h2>
+        </div>
+        <div className="mt-8"><RioShowcase /></div>
+      </section>
+
+      <section aria-labelledby="inventory-heading" className="mx-auto max-w-6xl px-4 sm:px-6 pb-20">
+        <div className="max-w-2xl">
+          <p className="text-[13px] font-semibold uppercase tracking-wider text-[var(--brand)]">Inventory and cost sheets</p>
+          <h2 id="inventory-heading" className="mt-2 text-[30px] sm:text-[36px] font-bold tracking-tight leading-tight">Every unit and its price, at a glance</h2>
+          <p className="mt-3 text-[15px] text-[var(--foreground-muted)]">Apartments or villa plots: open, on hold or booked, with a cost sheet one tap away.</p>
+        </div>
+        <div className="mt-8"><InventoryCostBento /></div>
+      </section>
+
+      <section aria-labelledby="partners-heading" className="mx-auto max-w-6xl px-4 sm:px-6 pb-20">
+        <div className="grid items-center gap-8 md:grid-cols-2">
+          <div>
+            <p className="text-[13px] font-semibold uppercase tracking-wider text-[var(--brand)]">Channel partners</p>
+            <h2 id="partners-heading" className="mt-2 text-[30px] sm:text-[36px] font-bold tracking-tight leading-tight">Share a link. See when the buyer opens it.</h2>
+            <p className="mt-3 text-[15px] text-[var(--foreground-muted)]">Partners share project links with buyers and get a timestamped receipt. Buyers need no login.</p>
+          </div>
+          <PartnerReceipt />
+        </div>
+      </section>
 
       {/* Product areas */}
       {modules.visible && (
