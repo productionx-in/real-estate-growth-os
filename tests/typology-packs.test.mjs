@@ -49,3 +49,14 @@ assert.ok(sql.includes('ALTER TABLE public.inventory_items_all ADD COLUMN IF NOT
 assert.ok(!/DROP TABLE|DROP COLUMN|DELETE FROM/i.test(sql.replace(/--.*$/gm, '')), 'additive only')
 console.log('  ✓ migration 20260143: RLS on, server-only grants, tenant guards, additive')
 console.log('Typology packs: 4 checks passed.')
+
+// The API is strict, gated and rate-limited; the viewer lazy-loads plans and the page signs at most 30 per view.
+const route = readFileSync(new URL('../app/api/plot-maps/gallery/packs/route.ts', import.meta.url), 'utf8')
+assert.ok(route.includes('gatePlotMapWrite') && route.includes('checkDistributedRateLimit') && (route.match(/\.strict\(\)/g) ?? []).length >= 9, 'packs API: gated, rate-limited, strict input')
+assert.ok(!/from\('storage'|createClient\(/.test(route), 'packs API uses only the server client')
+const viewer = readFileSync(new URL('../components/gallery/FloorViewer.tsx', import.meta.url), 'utf8')
+assert.ok(viewer.includes('loading="lazy"') && viewer.includes('role="tablist"') && viewer.includes('Room Specifications'), 'floor viewer: lazy plans, accessible tabs, room panel')
+const page = readFileSync(new URL('../app/(dashboard)/[orgSlug]/projects/[projectId]/map/page.tsx', import.meta.url), 'utf8')
+assert.ok(page.includes('signed < 30') && page.includes('<TypologyAdmin') && page.includes('<FloorViewer'), 'gallery tab shows unit types and caps signing')
+console.log('  ✓ packs API is strict and gated; floor viewer is lazy and accessible; page wiring')
+console.log('Typology wiring: 1 check passed.')

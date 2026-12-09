@@ -33,6 +33,9 @@ import { LiveMapPanel } from '@/components/plots/LiveMapPanel'
 import { GalleryAdmin } from '@/components/gallery/GalleryAdmin'
 import { GalleryViewer } from '@/components/gallery/GalleryViewer'
 import { aerialUrls, galleryVisible, getGallerySettings } from '@/lib/plots/gallery-server'
+import { TypologyAdmin } from '@/components/gallery/TypologyAdmin'
+import { FloorViewer, type ViewerFloor } from '@/components/gallery/FloorViewer'
+import { listPacks, planUrls } from '@/lib/plots/typology-server'
 
 export const metadata: Metadata = { title: 'Plot map' }
 export const dynamic = 'force-dynamic'
@@ -101,6 +104,26 @@ export default async function ProjectMapPage({ params, searchParams }: {
   const hasGallery = galleryVisible(gallery) && !!live
   const showGallery = hasGallery && view === 'gallery'
   const aerial = showGallery ? await aerialUrls(db, org.id, projectId, gallery) : null
+  // Typology packs (20260143): unit-type plans with floor tabs and Room Specifications, shown under the aerial.
+  const packs = showGallery ? await listPacks(db, org.id, projectId) : []
+  const packFloors = new Map<string, ViewerFloor[]>()
+  let adminUnits: { id: string; unitNumber: string; visualTypeId: string | null }[] = []
+  if (showGallery) {
+    let signed = 0 // sign at most 30 floor plans per page view (10-minute links)
+    for (const p of packs) {
+      const floors: ViewerFloor[] = []
+      for (const f of p.floors) {
+        const plan = signed < 30 && f.plan ? await planUrls(db, org.id, projectId, f.plan) : null
+        if (plan) signed++
+        floors.push({ id: f.id, label: f.label, plan, rooms: f.rooms })
+      }
+      packFloors.set(p.id, floors)
+    }
+    if (isManager) {
+      const { data: us } = await db.from('inventory_items').select('id, unit_number, visual_type_id').eq('org_id', org.id).eq('project_id', projectId).order('unit_number').limit(2000)
+      adminUnits = (us ?? []).map((u) => ({ id: u.id as string, unitNumber: String(u.unit_number), visualTypeId: (u.visual_type_id as string | null) ?? null }))
+    }
+  }
   // Managed set-up (20260132): the project's open request, the last closed one, and the preview when it is waiting.
   const requests = isManager ? await projectMapRequests(db as never, org.id, projectId, 3) : []
   const openReq = requests.find((r) => MAP_OPEN.includes(r.status)) ?? null
@@ -174,6 +197,8 @@ export default async function ProjectMapPage({ params, searchParams }: {
               <GalleryViewer mode="team" viewBox={live.viewBox} geometry={live.geometry} plots={live.plots} showPrices unitHref={back.href} actions={canAct} northDeg={live.northDeg}
                 image={aerial ? { href: aerial.desktop, mobileHref: aerial.mobile, width: live.image?.width ?? aerial.width, height: live.image?.height ?? aerial.height } : { href: live.image!.href, width: live.image!.width, height: live.image!.height }} />
             )}
+            {packs.filter((p) => p.floors.length).map((p) => <FloorViewer key={p.id} name={p.name} floors={packFloors.get(p.id) ?? []} />)}
+            {isManager && <TypologyAdmin orgId={org.id} projectId={projectId} packs={packs} units={adminUnits} />}
           </>
         ) : live ? (
           <><AutoRefresh seconds={30} /><PlotMap mode="team" viewBox={live.viewBox} geometry={live.geometry} plots={live.plots} showPrices unitHref={back.href} actions={canAct} image={live.image} northDeg={live.northDeg} />

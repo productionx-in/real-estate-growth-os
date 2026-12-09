@@ -895,6 +895,7 @@ export interface Database {
           custom_attributes: Json
           created_at: string
           updated_at: string
+          visual_type_id: string | null
         }
         Insert: {
           id?: string
@@ -933,6 +934,7 @@ export interface Database {
           custom_attributes?: Json
           created_at?: string
           updated_at?: string
+          visual_type_id?: string | null
         }
         Update: {
           id?: string
@@ -971,6 +973,7 @@ export interface Database {
           custom_attributes?: Json
           created_at?: string
           updated_at?: string
+          visual_type_id?: string | null
         }
         Relationships: [
           {
