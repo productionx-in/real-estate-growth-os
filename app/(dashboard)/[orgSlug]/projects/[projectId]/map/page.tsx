@@ -35,6 +35,10 @@ import { GalleryViewer } from '@/components/gallery/GalleryViewer'
 import { aerialUrls, galleryVisible, getGallerySettings } from '@/lib/plots/gallery-server'
 import { TypologyAdmin } from '@/components/gallery/TypologyAdmin'
 import { FloorViewer, type ViewerFloor } from '@/components/gallery/FloorViewer'
+import { TourViewer } from '@/components/gallery/TourViewer'
+import { TourAdmin } from '@/components/gallery/TourAdmin'
+import { getTour, sceneUrls } from '@/lib/plots/tour-server'
+import { getMicrositeByProject } from '@/lib/automation/microsite'
 import { listPacks, planUrls } from '@/lib/plots/typology-server'
 
 export const metadata: Metadata = { title: 'Plot map' }
@@ -106,6 +110,10 @@ export default async function ProjectMapPage({ params, searchParams }: {
   const aerial = showGallery ? await aerialUrls(db, org.id, projectId, gallery) : null
   // Typology packs (20260143): unit-type plans with floor tabs and Room Specifications, shown under the aerial.
   const packs = showGallery ? await listPacks(db, org.id, projectId) : []
+  // 360° tour (20260144): scenes signed for the team view; the public page is /p/<slug>/tour once published.
+  const tour = showGallery ? await getTour(db, org.id, projectId) : null
+  const tourScenes = tour ? await sceneUrls(db, org.id, projectId, tour.scenes) : []
+  const tourSlug = showGallery && tour?.isPublic ? (await getMicrositeByProject(projectId))?.slug ?? null : null
   const packFloors = new Map<string, ViewerFloor[]>()
   let adminUnits: { id: string; unitNumber: string; visualTypeId: string | null }[] = []
   if (showGallery) {
@@ -199,6 +207,8 @@ export default async function ProjectMapPage({ params, searchParams }: {
             )}
             {packs.filter((p) => p.floors.length).map((p) => <FloorViewer key={p.id} name={p.name} floors={packFloors.get(p.id) ?? []} />)}
             {isManager && <TypologyAdmin orgId={org.id} projectId={projectId} packs={packs} units={adminUnits} />}
+            {tourScenes.length > 0 && <TourViewer scenes={tourScenes} />}
+            {isManager && tour && <TourAdmin orgId={org.id} projectId={projectId} scenes={tour.scenes.map((t) => ({ id: t.id, name: t.name }))} isPublic={tour.isPublic} publicUrl={tourSlug ? `/p/${tourSlug}/tour` : null} />}
           </>
         ) : live ? (
           <><AutoRefresh seconds={30} /><PlotMap mode="team" viewBox={live.viewBox} geometry={live.geometry} plots={live.plots} showPrices unitHref={back.href} actions={canAct} image={live.image} northDeg={live.northDeg} />
