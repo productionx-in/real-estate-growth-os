@@ -63,13 +63,16 @@ export async function dashboardFigures(db: Db, actor: Actor) {
   if (!can(actor.role, 'dashboard')) return null
   const soon = new Date(Date.now() + 7 * 86_400_000).toISOString()
   const [orgs, subs, cases, prospects, grants] = await Promise.all([
-    db.from('organisations').select('type, lifecycle_state, billing_hold'),
-    db.from('org_subscriptions').select('status, billing_cycle, contracted_base_price_cents, additional_seats, contracted_additional_seat_price_cents, current_period_end'),
+    db.from('organisations').select('id, type, lifecycle_state, billing_hold, is_demo'),
+    db.from('org_subscriptions').select('org_id, status, billing_cycle, contracted_base_price_cents, additional_seats, contracted_additional_seat_price_cents, current_period_end'),
     can(actor.role, 'supportRead') ? db.from('support_cases').select('status, priority').in('status', ['open', 'in_progress', 'waiting_on_customer']) : Promise.resolve({ data: [] }),
     can(actor.role, 'salesRead') ? scopedProspects(db, actor).select('stage, next_follow_up_at') : Promise.resolve({ data: [] }),
     db.from('support_access_grants').select('status').in('status', ['pending', 'active']),
   ])
-  const o = orgs.data ?? [], s = subs.data ?? []
+  // Demo workspaces are staging fixtures: never counted in revenue, paying subscriptions or customer totals.
+  const o = (orgs.data ?? []).filter((x) => !x.is_demo)
+  const realOrgIds = new Set(o.map((x) => x.id as string))
+  const s = (subs.data ?? []).filter((x) => realOrgIds.has(x.org_id as string))
   const active = s.filter((x) => x.status === 'active' || x.status === 'past_due')
   // Monthly recurring revenue from contracted prices (annual contracts as twelfths), before GST.
   const mrrPaise = active.reduce((sum, x) => {
@@ -140,7 +143,7 @@ export async function dashboardActivity(db: Db, actor: Actor, weeks = 12) {
   if (!can(actor.role, 'dashboard')) return null
   const since = new Date(Date.now() - weeks * 7 * 86_400_000).toISOString()
   const [orgs, prospects, audit] = await Promise.all([
-    db.from('organisations').select('created_at').gte('created_at', since),
+    db.from('organisations').select('created_at').eq('is_demo', false).gte('created_at', since),
     can(actor.role, 'salesRead') ? scopedProspects(db, actor).select('created_at') : Promise.resolve({ data: [] }),
     AUDIT_READERS.includes(actor.role)
       ? db.from('platform_audit_logs').select('id, created_at, actor_role, action, target_entity_type').order('created_at', { ascending: false }).limit(6)

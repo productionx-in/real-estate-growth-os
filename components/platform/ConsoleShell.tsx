@@ -2,7 +2,7 @@
 // components/platform/ConsoleShell.tsx — the internal console's frame: dark navigation rail (drawer on phones),
 // page header with the signed-in staff member. Which links appear is decided on the server (layout.tsx);
 // every page and API route checks the role again.
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { ReMark } from '@/components/brand/Logo'
 import { usePathname, useRouter } from 'next/navigation'
@@ -10,9 +10,10 @@ import {
   Microscope,
   Bot, Building2, ChevronDown, CreditCard, LayoutDashboard, LifeBuoy, LogOut, Menu, PlusCircle, ScrollText, ShieldCheck, TrendingUp, UserCog, Users, Mail, Plug, Puzzle, MapPinned, X,
   type LucideIcon,
-  Globe, PlayCircle, UserRound, Tags, FileText, FileUp, Building,
+  Globe, PlayCircle, Settings2, UserRound, Tags, FileText, FileUp, Building,
 } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
+import { NavProgress } from '@/components/platform/NavProgress'
 import { ConsoleSearch } from '@/components/platform/ConsoleSearch'
 import { createClient } from '@/lib/supabase/client'
 import { ThemeToggle } from '@/components/theme/ThemeToggle'
@@ -20,25 +21,27 @@ import { AppearanceMenu } from '@/components/theme/AppearanceMenu'
 import { UserAvatar } from '@/components/ui/user-avatar'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 
-export type ConsoleIcon = 'dashboard' | 'organisations' | 'provision' | 'sales' | 'support' | 'payments' | 'audit' | 'staff' | 'people' | 'email' | 'integrations' | 'addons' | 'assistant' | 'maps' | 'website' | 'demo' | 'pricing' | 'content' | 'research' | 'imports' | 'projects'
-export interface ConsoleNavItem { href: string; label: string; icon: ConsoleIcon; badge?: number; badgeTone?: 'alert' | 'info' }
+export type ConsoleIcon = 'dashboard' | 'organisations' | 'provision' | 'sales' | 'support' | 'payments' | 'audit' | 'staff' | 'people' | 'email' | 'integrations' | 'addons' | 'assistant' | 'maps' | 'website' | 'demo' | 'pricing' | 'content' | 'research' | 'imports' | 'projects' | 'settings'
+export interface ConsoleNavItem { href: string; label: string; icon: ConsoleIcon; badge?: number; badgeTone?: 'alert' | 'info'; /** Other paths that belong to this entry (tabs, hub pages): it stays highlighted on them. */ also?: string[] }
 export interface ConsoleNavGroup { label: string; items: ConsoleNavItem[] }
 
 const ICONS: Record<ConsoleIcon, LucideIcon> = {
   dashboard: LayoutDashboard, organisations: Building2, provision: PlusCircle, sales: TrendingUp,
-  support: LifeBuoy, payments: CreditCard, audit: ScrollText, staff: UserCog, people: Users, email: Mail, integrations: Plug, addons: Puzzle, assistant: Bot, maps: MapPinned, projects: Building, website: Globe, demo: PlayCircle, pricing: Tags, content: FileText, research: Microscope, imports: FileUp,
+  support: LifeBuoy, payments: CreditCard, audit: ScrollText, staff: UserCog, people: Users, email: Mail, integrations: Plug, addons: Puzzle, assistant: Bot, maps: MapPinned, projects: Building, website: Globe, demo: PlayCircle, pricing: Tags, content: FileText, research: Microscope, imports: FileUp, settings: Settings2,
 }
 
-function isActive(pathname: string, href: string) {
-  return href === '/platform' ? pathname === '/platform' : pathname === href || pathname.startsWith(`${href}/`)
+const under = (pathname: string, base: string) => base === '/platform' ? pathname === '/platform' : pathname === base || pathname.startsWith(`${base}/`)
+function isActive(pathname: string, item: ConsoleNavItem) {
+  const base = item.href.split('?')[0]
+  return under(pathname, base) || (item.also ?? []).some((a) => under(pathname, a))
 }
 
 function Rail({ groups, onNavigate }: { groups: ConsoleNavGroup[]; onNavigate?: () => void }) {
   const pathname = usePathname() ?? ''
   // The most specific matching item is the active one (Map set-ups vs Map requests under it).
-  const current = groups.flatMap((g) => g.items).filter((i) => isActive(pathname, i.href)).sort((a, b) => b.href.length - a.href.length)[0]?.href
+  const current = groups.flatMap((g) => g.items).filter((i) => isActive(pathname, i)).sort((a, b) => b.href.length - a.href.length)[0]?.href
   return (
-    <nav aria-label="Console" className="flex-1 space-y-6 overflow-y-auto px-3 py-5">
+    <nav aria-label="Console" className="flex-1 space-y-4 overflow-y-auto px-3 py-4">
       {groups.map((g) => (
         <div key={g.label}>
           <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-rail-muted">{g.label}</p>
@@ -84,7 +87,7 @@ function Brand() {
 
 /** Title for the header, from the deepest matching nav item ("Support", "Organisations"…). */
 function pageTitle(groups: ConsoleNavGroup[], pathname: string) {
-  const items = groups.flatMap((g) => g.items).filter((i) => isActive(pathname, i.href)).sort((a, b) => b.href.length - a.href.length)
+  const items = groups.flatMap((g) => g.items).filter((i) => isActive(pathname, i)).sort((a, b) => b.href.length - a.href.length)
   return items[0]?.label ?? 'Console'
 }
 
@@ -156,6 +159,7 @@ export function ConsoleShell({ groups, userLabel, roleLabel, avatarUrl = null, c
 
   return (
     <div className="min-h-dvh bg-background text-foreground md:flex">
+      <Suspense fallback={null}><NavProgress /></Suspense>
       {/* Desktop rail */}
       <aside className="sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col border-r border-rail-border bg-rail md:flex">
         <Brand />
@@ -187,7 +191,8 @@ export function ConsoleShell({ groups, userLabel, roleLabel, avatarUrl = null, c
             className="-ml-2 grid size-11 place-items-center rounded-lg text-muted hover:bg-surface-hover hover:text-foreground md:hidden">
             <Menu className="size-5" aria-hidden="true" />
           </button>
-          <p className="min-w-0 truncate text-[16px] font-semibold md:text-[18px]">{groups.length ? pageTitle(groups, pathname) : 'Verify it’s you'}</p>
+          {/* The page's own heading carries the title on desktop; this one only orients people on a phone. */}
+          <p className="min-w-0 truncate text-[16px] font-semibold md:hidden">{groups.length ? pageTitle(groups, pathname) : 'Verify it’s you'}</p>
           <div className="ml-auto flex shrink-0 items-center gap-1">{groups.length > 0 && <ConsoleSearch />}<ThemeToggle /><UserMenu userLabel={userLabel} roleLabel={roleLabel} avatarUrl={avatarUrl} /></div>
         </header>
         <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 overflow-x-clip px-4 py-6 md:px-8 md:py-8">{children}</main>

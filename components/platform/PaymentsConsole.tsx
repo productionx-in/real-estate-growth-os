@@ -3,6 +3,7 @@
 // /api/admin/payments, which checks the staff role and MFA again; the database checks the role a third time and
 // refuses self-approval of refunds. No secret is ever shown here.
 import { useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Activity, AlertTriangle, CheckCircle2, RefreshCw, ShieldCheck } from 'lucide-react'
 import { Alert, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Field, Input, Select, Textarea } from '@/components/ui'
@@ -15,7 +16,14 @@ const STATUS_TONE: Record<string, 'success' | 'warning' | 'danger' | 'neutral' |
   requested: 'warning', approved: 'info', submitted: 'info', processed: 'success', failed: 'danger', rejected: 'neutral',
 }
 
-export function PaymentsConsole({ overview, role, userId }: { overview: PaymentsOverview; role: string; userId: string }) {
+export type PaymentsTab = 'requests' | 'invoices' | 'gateways' | 'disputes'
+
+const ALERT_TITLE: Record<string, string> = { gst_unconfigured: 'GST details missing' }
+const alertTitle = (kind: string) => ALERT_TITLE[kind] ?? (kind.charAt(0).toUpperCase() + kind.slice(1).replace(/_/g, ' '))
+/** Seed notes name internal migrations; staff never need those. */
+const plainNote = (n: string | null) => (n ?? '').replace(/\s*\(?\bmigration \d+\b\)?/gi, '').replace(/\s+;/g, ';').trim()
+
+export function PaymentsConsole({ overview, role, userId, tab }: { overview: PaymentsOverview; role: string; userId: string; tab: Exclude<PaymentsTab, 'requests'> }) {
   const router = useRouter()
   const owner = role === 'super_admin'
   const operator = owner || role === 'finance_admin'
@@ -36,13 +44,6 @@ export function PaymentsConsole({ overview, role, userId }: { overview: Payments
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-[22px] font-semibold tracking-tight">Payments</h1>
-          <p className="text-[13px] text-muted">Environment: <strong>{overview.environment}</strong>. Gateway credentials are set in the server environment, never here. There is no automatic failover.</p>
-        </div>
-        {operator && <Button variant="secondary" size="sm" disabled={!!busy} onClick={() => act('health', { action: 'health_check' }, 'Health checked.')}><RefreshCw className="w-4 h-4" aria-hidden="true" /> Check gateways now</Button>}
-      </div>
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
 
       <Card>
@@ -55,7 +56,8 @@ export function PaymentsConsole({ overview, role, userId }: { overview: Payments
             <ul className="space-y-2 text-[13px]">
               {overview.alerts.map((a) => (
                 <li key={a.id} className="rounded-lg border border-[var(--danger)]/30 bg-[var(--danger-bg)] px-3 py-2">
-                  <strong className="capitalize">{a.kind.replace(/_/g, ' ')}</strong>{a.scope ? ` (${a.scope})` : ''} — {a.detail}
+                  <strong>{alertTitle(a.kind)}</strong>{a.scope ? ` (${a.scope})` : ''} — {a.detail}
+                  {a.kind === 'gst_unconfigured' && <> <Link href="/platform/payments?tab=gateways#gst" className="font-medium text-brand hover:underline">Open Gateways &amp; GST</Link></>}
                   <span className="block text-subtle">Open since {when(a.opened_at)} · last seen {when(a.last_seen_at)}</span>
                 </li>
               ))}
@@ -64,7 +66,9 @@ export function PaymentsConsole({ overview, role, userId }: { overview: Payments
         </CardContent>
       </Card>
 
-      <section aria-labelledby="gw" className="grid gap-4 md:grid-cols-2">
+      {tab === 'gateways' && operator && <div><Button variant="secondary" size="sm" disabled={!!busy} onClick={() => act('health', { action: 'health_check' }, 'Health checked.')}><RefreshCw className="w-4 h-4" aria-hidden="true" /> Check gateways now</Button></div>}
+
+      {tab === 'gateways' && <section aria-labelledby="gw" className="grid gap-4 md:grid-cols-2">
         <h2 id="gw" className="sr-only">Gateways</h2>
         {overview.gateways.map((g) => (
           <Card key={`${g.provider}-${g.environment}`}>
@@ -74,7 +78,7 @@ export function PaymentsConsole({ overview, role, userId }: { overview: Payments
                 {g.is_primary && <Badge tone="brand">Primary</Badge>}
                 <Badge tone={STATUS_TONE[g.status] ?? 'neutral'}>{g.status.replace('_', ' ')}</Badge>
               </CardTitle>
-              <CardDescription>{g.notes}</CardDescription>
+              <CardDescription>{plainNote(g.notes)}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3 text-[13px]">
               <dl className="grid grid-cols-2 gap-x-4 gap-y-1">
@@ -101,9 +105,9 @@ export function PaymentsConsole({ overview, role, userId }: { overview: Payments
             </CardContent>
           </Card>
         ))}
-      </section>
+      </section>}
 
-      <Card>
+      {tab === 'disputes' && <Card>
         <CardHeader>
           <CardTitle>Refunds</CardTitle>
           <CardDescription>Every refund needs approval by someone other than the requester; above {rupees(overview.settings?.refund_second_approval_above_cents ?? 0)}, two independent approvers. Refunds always go through the provider that took the payment.</CardDescription>
@@ -138,10 +142,10 @@ export function PaymentsConsole({ overview, role, userId }: { overview: Payments
             </table>
           )}
         </CardContent>
-      </Card>
+      </Card>}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
+        {tab === 'invoices' && <Card>
           <CardHeader><CardTitle>Unapplied money</CardTitle><CardDescription>Received but not applied (invoice already paid, amount differs…). Refund it or resolve it.</CardDescription></CardHeader>
           <CardContent className="space-y-2 text-[13px]">
             {overview.unapplied.length === 0 ? <p className="text-muted">Nothing to resolve.</p> : overview.unapplied.map((u) => (
@@ -151,18 +155,18 @@ export function PaymentsConsole({ overview, role, userId }: { overview: Payments
               </div>
             ))}
           </CardContent>
-        </Card>
-        <Card>
+        </Card>}
+        {tab === 'disputes' && <Card>
           <CardHeader><CardTitle>Disputes</CardTitle><CardDescription>Open chargebacks, soonest response deadline first. Respond in the provider dashboard with the invoice and usage history.</CardDescription></CardHeader>
           <CardContent className="space-y-2 text-[13px]">
             {overview.disputes.length === 0 ? <p className="text-muted">No open disputes.</p> : overview.disputes.map((d) => (
               <div key={d.id} className="border-b border-default pb-2"><strong>{rupees(d.amount_cents)}</strong> <span className="capitalize">{d.provider}</span> · {d.status.replace('_', ' ')}<div className="text-subtle">Respond by {when(d.respond_by)}</div></div>
             ))}
           </CardContent>
-        </Card>
+        </Card>}
       </div>
 
-      <Card>
+      {tab === 'invoices' && <Card>
         <CardHeader>
           <CardTitle>Reconciliation exceptions</CardTitle>
           <CardDescription>Provider settlements are matched to recorded payments every night. Anything that does not match is listed here until resolved.</CardDescription>
@@ -178,9 +182,9 @@ export function PaymentsConsole({ overview, role, userId }: { overview: Payments
             </div>
           ))}
         </CardContent>
-      </Card>
+      </Card>}
 
-      <Card>
+      {tab === 'gateways' && <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><ShieldCheck className="w-5 h-5" aria-hidden="true" /> Verified provider outages</CardTitle>
           <CardDescription>Recording a verified outage gives customers whose payment was due during it {overview.settings?.outage_grace_days ?? 3} extra days to pay. Platform Owner only.</CardDescription>
@@ -189,11 +193,11 @@ export function PaymentsConsole({ overview, role, userId }: { overview: Payments
           {overview.outages.map((o) => <div key={o.id} className="border-b border-default pb-2 capitalize">{o.provider} ({o.environment}) · {when(o.started_at)} – {when(o.ended_at)} · {o.affected} customers given {o.grace_days} days<div className="normal-case text-subtle">{o.evidence}</div></div>)}
           {owner && <OutageForm busy={!!busy} onSubmit={(b) => act('outage', { action: 'outage_record', ...b }, 'Outage recorded and extra days granted.')} />}
         </CardContent>
-      </Card>
+      </Card>}
 
-      <GstSettings settings={overview.settings} owner={owner} busy={!!busy} onSave={(v) => act('gst', { action: 'update_gst', ...v }, 'GST particulars saved. They apply to invoices issued from now on.')} />
+      {tab === 'gateways' && <GstSettings settings={overview.settings} owner={owner} busy={!!busy} onSave={(v) => act('gst', { action: 'update_gst', ...v }, 'GST particulars saved. They apply to invoices issued from now on.')} />}
 
-      <p className="text-[12px] text-subtle">Recurring payments: {overview.settings?.recurring_payments_enabled ? 'enabled' : 'disabled until merchant approval and testing are complete'}. Mandates: {overview.mandates.length ? overview.mandates.map(([s, n]) => `${s} ${n}`).join(', ') : 'none'}.</p>
+      {tab === 'gateways' && <p className="text-[12px] text-subtle">Recurring payments: {overview.settings?.recurring_payments_enabled ? 'enabled' : 'disabled until merchant approval and testing are complete'}. Mandates: {overview.mandates.length ? overview.mandates.map(([s, n]) => `${s} ${n}`).join(', ') : 'none'}.</p>}
     </div>
   )
 }
@@ -222,7 +226,7 @@ function GstSettings({ settings, owner, busy, onSave }: { settings: PaymentsOver
   const missing = [!settings?.supplier_legal_name && 'legal name', !settings?.supplier_gstin && 'GSTIN', !settings?.supplier_state_code && 'state code', !settings?.sac_code && 'SAC code'].filter(Boolean)
   const set = (k: keyof GstValues) => (e: React.ChangeEvent<HTMLInputElement>) => setV({ ...v, [k]: e.target.value })
   return (
-    <Card>
+    <Card id="gst">
       <CardHeader>
         <CardTitle className="flex items-center gap-2"><ShieldCheck className="w-4 h-4" aria-hidden="true" /> GST on invoices</CardTitle>
         <CardDescription>

@@ -52,19 +52,25 @@ export default async function OrganisationsPage({ searchParams }: { searchParams
           <Button asChild size="sm"><Link href="/platform/sales?stage=new">Review and activate</Link></Button>
         </div>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <FilterTabs label="Filter by health" tabs={[
-          { href: q({ health: undefined }), label: 'All', count: count(), active: !sp.health },
-          { href: q({ health: 'at_risk' }), label: 'At risk', count: count('at_risk'), active: sp.health === 'at_risk', tone: 'danger' },
-          { href: q({ health: 'watch' }), label: 'Watch', count: count('watch'), active: sp.health === 'watch' },
-          { href: q({ health: 'healthy' }), label: 'Healthy', count: count('healthy'), active: sp.health === 'healthy' },
-        ]} />
-        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-          <FilterTabs label="Filter by type" tabs={[
-            { href: q({ type: undefined }), label: 'All types', active: !sp.type },
-            { href: q({ type: 'developer' }), label: 'Developers', active: sp.type === 'developer' },
-            { href: q({ type: 'agency' }), label: 'Agencies', active: sp.type === 'agency' },
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="w-14 shrink-0 text-[12px] font-medium text-subtle">Health</span>
+          <FilterTabs label="Filter by health" tabs={[
+            { href: q({ health: undefined }), label: 'All', count: count(), active: !sp.health },
+            { href: q({ health: 'at_risk' }), label: 'At risk', count: count('at_risk'), active: sp.health === 'at_risk', tone: 'danger' },
+            { href: q({ health: 'watch' }), label: 'Watch', count: count('watch'), active: sp.health === 'watch' },
+            { href: q({ health: 'healthy' }), label: 'Healthy', count: count('healthy'), active: sp.health === 'healthy' },
           ]} />
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="w-14 shrink-0 text-[12px] font-medium text-subtle">Type</span>
+            <FilterTabs label="Filter by type" tabs={[
+              { href: q({ type: undefined }), label: 'All', active: !sp.type },
+              { href: q({ type: 'developer' }), label: 'Developers', active: sp.type === 'developer' },
+              { href: q({ type: 'agency' }), label: 'Agencies', active: sp.type === 'agency' },
+            ]} />
+          </div>
           <form role="search" className="w-full sm:w-56">
             {sp.health && <input type="hidden" name="health" value={sp.health} />}
             {sp.type && <input type="hidden" name="type" value={sp.type} />}

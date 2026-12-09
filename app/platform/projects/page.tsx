@@ -7,9 +7,10 @@ import { getConsoleAccess } from '@/lib/auth/platform'
 import { can, type StaffRole } from '@/lib/platform/portal'
 import { createServiceClient } from '@/lib/supabase/server'
 import { Alert, Badge } from '@/components/ui'
+import { PlotMapTabs } from '@/components/platform/PlotMapTabs'
 import { FilterTabs, PageHeader, TableCard, Td, Th } from '@/components/platform/ConsoleUI'
 
-export const metadata: Metadata = { title: 'Projects & plot maps' }
+export const metadata: Metadata = { title: 'Plot Maps' }
 export const dynamic = 'force-dynamic'
 
 const STAGES = ['planning', 'pre_launch', 'launched', 'ongoing', 'completed'] as const
@@ -48,7 +49,8 @@ export default async function ProjectsControlPage({ searchParams }: { searchPara
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Projects & plot maps" description={`${(projects ?? []).length} projects in ${list.length} workspaces. Lifecycle of the last 30 days: ${(events ?? []).length} events${refused ? `, ${refused} delete${refused === 1 ? '' : 's'} refused` : ''}. Counts and statuses only.`} />
+      <PageHeader title="Plot Maps" description={`${(projects ?? []).length} projects in ${list.length} workspaces. Lifecycle of the last 30 days: ${(events ?? []).length} events${refused ? `, ${refused} delete${refused === 1 ? '' : 's'} refused` : ''}. Counts and statuses only.`} />
+      <PlotMapTabs active="projects" canQueue={can(access.role as StaffRole, 'plotMapSetup')} />
       <FilterTabs label="View" tabs={[
         { href: '/platform/projects', label: 'By workspace', count: list.length, active: show !== 'events' },
         { href: '/platform/projects?show=events', label: 'Lifecycle events', count: (events ?? []).length, active: show === 'events' },

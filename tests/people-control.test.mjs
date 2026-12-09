@@ -41,7 +41,7 @@ test('staff: deactivation signs out; only a deactivated person can be removed; n
 })
 test('console: People in the nav for Owner and platform admin; People card on each customer page', () => {
   assert.match(read('lib/platform/portal.ts'), /people: \['super_admin', 'platform_admin'\]/)
-  assert.match(read('app/platform/layout.tsx'), /can\(role, 'people'\)/)
+  assert.match(read('lib/platform/settings-hub.ts'), /can\(role, 'people'\)/)
   assert.match(read('app/platform/organisations/[orgId]/page.tsx'), /listWorkspacePeople\(orgId\)/)
 })
 test('permanent delete: leaves every workspace, erases name, contact and sign-in; audit keeps only a masked e-mail', () => {

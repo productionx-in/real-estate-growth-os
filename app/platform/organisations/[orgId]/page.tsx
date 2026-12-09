@@ -92,19 +92,6 @@ export default async function PlatformOrgPage({ params }: { params: Promise<{ or
         <Card>
           <CardHeader>
             <div>
-              <CardTitle>Workspace state</CardTitle>
-              <CardDescription>Currently <strong>{org.lifecycle_state}</strong>{org.lifecycle_reason ? ` — ${org.lifecycle_reason}` : ''} · {when(org.lifecycle_changed_at)}</CardDescription>
-            </div>
-          </CardHeader>
-          <CardContent>
-            {isSuper ? <LifecycleControl orgId={org.id} current={org.lifecycle_state} />
-              : <p className="text-[13px] text-muted">Only a super admin can change a workspace’s state.</p>}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <div>
               <CardTitle>Support access</CardTitle>
               <CardDescription>Read-only, time-limited, approved by the customer’s owner or admin. No impersonation.</CardDescription>
             </div>
@@ -288,12 +275,30 @@ export default async function PlatformOrgPage({ params }: { params: Promise<{ or
           </CardContent>
         </Card>
       )}
-      {isSuper && (
-        <Card className="border-danger/40">
-          <CardHeader><div><CardTitle className="text-danger">Deactivate or delete workspace</CardTitle><CardDescription>Platform Owner only.</CardDescription></div></CardHeader>
-          <CardContent><DeleteOrg orgId={org.id} name={org.name} state={org.lifecycle_state} /></CardContent>
+      <section aria-labelledby="danger-zone" className="space-y-3 rounded-2xl border border-danger/40 p-4">
+        <div>
+          <h2 id="danger-zone" className="text-[15px] font-semibold text-danger">Danger zone</h2>
+          <p className="text-[13px] text-muted">Changes who can sign in to this workspace. Every change is recorded in the audit log.</p>
+        </div>
+        <Card>
+          <CardHeader>
+            <div>
+              <CardTitle>Workspace state</CardTitle>
+              <CardDescription>Currently <strong>{org.lifecycle_state.replace('_', ' ')}</strong>{org.lifecycle_reason ? ` — ${org.lifecycle_reason}` : ''} · {when(org.lifecycle_changed_at)}</CardDescription>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {isSuper ? <LifecycleControl orgId={org.id} current={org.lifecycle_state} />
+              : <p className="text-[13px] text-muted">Only a super admin can change a workspace’s state.</p>}
+          </CardContent>
         </Card>
-      )}
+        {isSuper && (
+          <Card className="border-danger/40">
+            <CardHeader><div><CardTitle className="text-danger">Deactivate or delete workspace</CardTitle><CardDescription>Platform Owner only.</CardDescription></div></CardHeader>
+            <CardContent><DeleteOrg orgId={org.id} name={org.name} state={org.lifecycle_state} /></CardContent>
+          </Card>
+        )}
+      </section>
     </div>
   )
 }
