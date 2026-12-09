@@ -233,3 +233,20 @@ rollback notes and a production read-only check plan.
   - `DROP TABLE project_addon_events, project_addons`;
   - `DROP FUNCTION project_addon_state, guard_project_addon, log_project_addon`.
 - **No customer data is created or changed** by the migration.
+
+## 10. Managed set-up by Production X (20260132)
+
+1. On the project's **Map** page, an owner, admin or manager sends a layout file — DXF (best), vector PDF, SVG, or a
+   PNG/JPG — with an optional note. Status **New**. One open request per project; DWG is refused with "Save As → DXF".
+2. **Console → Map requests**: staff open the request (10-minute file link) and press **Run Rio Background Engine**
+   (₹0, server-side, no AI). DXF / vector PDF / SVG: closed outlines become plots, numbered from the text inside them;
+   site boundaries and containers are dropped, duplicates and unnumbered plots flagged. Scanned PDFs are refused;
+   pictures become the backdrop for hand drawing. The result is a new **draft** version (shapes `source = 'auto_trace'`).
+3. Staff refine it in the existing draw-only editor (no unit links) and **Send Preview to Client** with a message.
+4. The workspace sees the preview with suggested plot ↔ unit links (same number, free units of this project only) and
+   either **Ask for changes** (back to staff) or, as owner/admin, ticks the links and **Approve & Go Live**: links,
+   submit → QA → approve → publish in one transaction, audited as `plot_map.request_live`.
+
+Rio never publishes, links, or changes prices or bookings. The file is deleted when the request goes live, is returned
+or is cancelled. The SVG upload and Draw tools are unchanged. Tests: `tests/plot-map-trace.test.mjs`,
+`tests/db-integration/p75-plot-map-requests.test.mjs`.

@@ -36,7 +36,8 @@ export default async function PlotMapSetupQueuePage({ searchParams }: { searchPa
     : show === 'unassigned' ? open.filter((r) => !r.assignee) : show === 'done' ? rows.filter((r) => r.view.completed === r.view.stages.length) : open
   return (
     <div className="space-y-5">
-      <PageHeader title="Map set-ups" description="Interactive Plot Map set-ups in progress. Stages complete only from recorded steps; estimates are in working hours (Mon–Sat, 10:00–19:00 IST) and pause while a blocker waits on the customer." />
+      <PageHeader title="Map set-ups" description="Interactive Plot Map set-ups in progress. Stages complete only from recorded steps; estimates are in working hours (Mon–Sat, 10:00–19:00 IST) and pause while a blocker waits on the customer."
+        actions={<Link href="/platform/plot-maps/requests" className="text-[13px] font-medium text-brand hover:underline">Map requests →</Link>} />
       <FilterTabs label="Filter" tabs={[
         { href: '?show=open', label: 'In progress', count: open.length, active: show === 'open' },
         { href: '?show=overdue', label: 'Overdue', count: open.filter((r) => r.view.overdue).length, active: show === 'overdue', tone: 'danger' },

@@ -1,4 +1,5 @@
-// lib/dal/plot-map-staff.ts — option (c): RE staff draw plot boundaries for a customer (20260085).
+// lib/dal/plot-map-staff.ts — option (c): RE staff draw plot boundaries for a customer (20260085), and the draft of
+// a map set-up request the customer sent while Production X prepares it (20260132, lib/plots/map-requests.ts).
 // The workspace's owner or admin allows it per project for up to 31 days (default 14) and can withdraw it at any
 // time. While allowed, staff with CAN.plotMapSetup see the project's draft page images and plot outlines — never
 // inventory, prices or buyers — and save through save_plot_map_shapes_as_staff(), which keeps every confirmed link
@@ -86,11 +87,21 @@ export interface StaffEditorData {
   editable: boolean
 }
 
+/** The version of a project's open map request that staff are preparing (20260132), if this is it. */
+export async function requestVersionInProgress(orgId: string, projectId: string, versionId: string): Promise<boolean> {
+  // Untyped: the table is newer than types/database.ts.
+  const { data } = await (db() as unknown as import('@supabase/supabase-js').SupabaseClient).from('plot_map_setup_requests').select('id').eq('org_id', orgId).eq('project_id', projectId)
+    .eq('version_id', versionId).eq('status', 'processing').maybeSingle()
+  return !!data
+}
+
 export async function staffEditorData(orgId: string, versionId: string): Promise<StaffEditorData | null> {
   const client = db()
   const { data: v } = await client.from('plot_map_versions').select('id, project_id, layout_id, version_no, status, render_status, image_path, image_width, image_height')
     .eq('org_id', orgId).eq('id', versionId).maybeSingle()
-  if (!v || v.render_status !== 'ready' || !(await getStaffAccess(orgId, v.project_id))) return null
+  if (!v || v.render_status !== 'ready') return null
+  // Allowed by the workspace's drawing permission, or as the draft of its open map request (customer-initiated).
+  if (!(await getStaffAccess(orgId, v.project_id)) && !(await requestVersionInProgress(orgId, v.project_id, versionId))) return null
   const [{ data: layout }, { data: shapes }, signed] = await Promise.all([
     client.from('plot_layouts').select('name').eq('org_id', orgId).eq('id', v.layout_id).maybeSingle(),
     client.from('plot_map_shapes').select('id, label, kind, points, unit_id').eq('org_id', orgId).eq('version_id', versionId).order('label').limit(2000),
