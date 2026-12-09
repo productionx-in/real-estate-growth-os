@@ -155,10 +155,11 @@ function DomainSheet({ orgId, purpose, domains, onChange, onClose, onWebsiteSetu
               <div key={d.id} className="space-y-3 rounded-2xl border border-default p-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="flex items-center gap-2 text-[14px] font-semibold text-foreground">{email ? <Mail className="size-4" aria-hidden /> : <Globe className="size-4" aria-hidden />}{email && d.sendAs ? `${d.sendAs}@${d.domain}` : d.domain}</p>
-                  <span className={cn('rounded-full px-2.5 py-1 text-[12px] font-medium', ok ? TONE.connected : TONE.action_required)}>{ok ? '✅ Verified' : '⚠️ Action required'}</span>
+                  <span className={cn('rounded-full px-2.5 py-1 text-[12px] font-medium', ok ? TONE.connected : email ? TONE.action_required : TONE.not_connected)}>{ok ? '✅ Verified' : email ? '⚠️ Action required' : 'Optional · not verified'}</span>
                 </div>
                 {!ok && (
                   <>
+                    {!email && <p className="text-[12px] text-muted">Optional. Your website forms already work without this; adding the record only proves the domain is yours.</p>}
                     <ol className="space-y-4">
                       <li className="text-[13px] text-foreground"><span className="font-semibold">1. Open your domain provider</span> — where you bought {d.domain}.
                         <details className="mt-1 text-[12px] text-muted"><summary className="cursor-pointer text-brand">Where is that? (GoDaddy, Hostinger, Cloudflare…)</summary>
