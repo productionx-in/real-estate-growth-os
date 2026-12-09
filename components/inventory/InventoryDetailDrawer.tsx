@@ -220,7 +220,7 @@ export function InventoryDetailDrawer({
           <div className="flex items-center gap-2">
             <button
               onClick={onClose}
-              className="w-8 h-8 rounded-md flex items-center justify-center text-[var(--foreground-muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface)] transition-colors"
+              className="size-8 pointer-coarse:size-11 rounded-md flex items-center justify-center text-[var(--foreground-muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface)] transition-colors"
               title="Close (Esc)"
               aria-label="Close inventory unit details"
             >

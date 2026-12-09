@@ -1,5 +1,6 @@
 // app/platform/layout.tsx — RE internal console. Platform staff only, MFA-verified session on every screen.
 // Shows customer workspace metadata; customer business data only through a support grant.
+import { FreshAfterSave } from '@/components/layout/FreshAfterSave'
 import { Toaster } from '@/components/ui/toast'
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
@@ -74,5 +75,5 @@ export default async function PlatformLayout({ children }: { children: React.Rea
   ].filter((g) => g.items.length > 0)
 
   const { data: me } = await createServiceClient().from('profiles').select('avatar_url').eq('auth_user_id', access.userId).maybeSingle()
-  return <><ConsoleShell groups={groups} userLabel={access.label} roleLabel={roleLabel} avatarUrl={me?.avatar_url ?? null}>{children}</ConsoleShell><Toaster /></>
+  return <><ConsoleShell groups={groups} userLabel={access.label} roleLabel={roleLabel} avatarUrl={me?.avatar_url ?? null}>{children}</ConsoleShell><Toaster /><FreshAfterSave /></>
 }

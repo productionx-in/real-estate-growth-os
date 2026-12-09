@@ -126,7 +126,7 @@ export function InventoryStatusDialog({
             <button
               onClick={onClose}
               aria-label="Close"
-              className="w-7 h-7 pointer-coarse:w-11 pointer-coarse:h-11 rounded-md flex items-center justify-center text-[var(--foreground-muted)] hover:bg-[var(--surface-hover)] transition-colors"
+              className="size-7 pointer-coarse:size-11 rounded-md flex items-center justify-center text-[var(--foreground-muted)] hover:bg-[var(--surface-hover)] transition-colors"
             >
               <X className="w-4 h-4" />
             </button>

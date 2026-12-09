@@ -10,8 +10,9 @@ const nextConfig: NextConfig = {
     webpackMemoryOptimizations: true,
     cpus: 2,
     // Client router cache: a page visited in the last 30 s (3 min for static pages) is shown again instantly when the
-    // person switches back to it from the sidebar, instead of waiting on the server. Saving anything calls
-    // router.refresh(), which clears this cache, so people still see their own changes straight away.
+    // person switches back to it from the sidebar, instead of waiting on the server. Every successful save to /api
+    // calls router.refresh() (components/layout/FreshAfterSave.tsx), which clears this cache, so people still see
+    // their own changes straight away — on phones too.
     staleTimes: { dynamic: 30, static: 180 },
   },
   webpack(config, { dev }) {

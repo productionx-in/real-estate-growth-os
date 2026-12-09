@@ -31,7 +31,7 @@ function Tile({ href, label, hint, value, icon: Icon, tone }: { href: string; la
         <Icon aria-hidden className={cn('size-4 transition-transform duration-300 group-hover:scale-110', hot ? (tone === 'danger' ? 'text-danger' : 'text-warning') : 'text-subtle')} />
       </div>
       <p className={cn('mt-1 text-[26px] font-bold tabular-nums [transform:translateZ(24px)]', hot ? (tone === 'danger' ? 'text-danger' : 'text-warning') : 'text-foreground')}>{value}</p>
-      <p className="text-[11px] text-subtle">{hint} <span className="text-brand opacity-0 transition-opacity group-hover:opacity-100">Open →</span></p>
+      <p className="text-[11px] text-subtle">{hint} <span className="text-brand transition-opacity pointer-fine:opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100">Open →</span></p>
     </Link>
     </Tilt>
   )
