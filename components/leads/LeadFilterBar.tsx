@@ -7,9 +7,10 @@ import { useRouter } from 'next/navigation'
 import { Search, X } from 'lucide-react'
 import { Button, Input } from '@/components/ui'
 import { MultiFilterPill, SingleFilterPill } from '@/components/ui/filter-pill'
+import { LeadDateFilter } from './LeadDateFilter'
 import { STATUS_LABELS, STATUS_ORDER } from '@/lib/leads/transitions'
 import {
-  CREATED, FOCI, PRIORITIES, SOURCES, SOURCE_LABELS, isEmpty, toLeadSearch,
+  FOCI, PRIORITIES, SOURCES, SOURCE_LABELS, isEmpty, toLeadSearch,
   type Layout, type LeadFilters,
 } from '@/lib/leads/view-filters'
 
@@ -79,8 +80,8 @@ export function LeadFilterBar({ orgSlug, filters, layout, viewId, projects, memb
       {canFilterAssignee && select(filters.assignee, (v) => apply({ assignee: v }), 'Anyone', [
         { id: 'me', label: 'Assigned to me' }, { id: 'none', label: 'Unassigned' }, ...members,
       ])}
-      {select(filters.created, (v) => apply({ created: v as LeadFilters['created'] }), 'Any time',
-        Object.entries(CREATED).map(([id, label]) => ({ id, label: `Added: ${label.toLowerCase()}` })))}
+      <LeadDateFilter value={{ created: filters.created, from: filters.from, to: filters.to }}
+        onChange={(d) => apply({ created: d.created, from: d.from, to: d.to })} />
       {select(filters.focus, (v) => apply({ focus: v as LeadFilters['focus'] }), 'Needs attention',
         Object.entries(FOCI).map(([id, label]) => ({ id, label })))}
 

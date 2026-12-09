@@ -64,7 +64,10 @@ export const SOURCE_LABELS: Record<LeadSource, string> = {
 }
 export const SOURCES = Object.keys(SOURCE_LABELS) as LeadSource[]
 export const PRIORITIES: LeadPriority[] = ['high', 'medium', 'low']
-export const CREATED = { '7d': 'Last 7 days', '30d': 'Last 30 days', '90d': 'Last 90 days' } as const
+export const CREATED = {
+  today: 'Today', yesterday: 'Yesterday', '7d': 'Last 7 days', this_month: 'This month', last_month: 'Last month',
+  '30d': 'Last 30 days', '90d': 'Last 90 days',
+} as const
 export type Created = keyof typeof CREATED
 export type Layout = 'list' | 'board'
 
@@ -77,6 +80,9 @@ export interface LeadFilters {
   assignee?: string
   focus?: Focus
   created?: Created
+  /** A date range by the day the lead was added, inclusive, India time (YYYY-MM-DD). Replaces `created` when set. */
+  from?: string
+  to?: string
   /** One tag (lib/leads/tags.ts). */
   tag?: string
   q?: string
@@ -115,7 +121,11 @@ export function normalizeFilters(raw: unknown): LeadFilters {
     f.assignee = r.assignee.toLowerCase()
   }
   if (isFocus(r.focus)) f.focus = r.focus
-  if (typeof r.created === 'string' && r.created in CREATED) f.created = r.created as Created
+  let from = isoDay(r.from), to = isoDay(r.to)
+  if (from && to && from > to) [from, to] = [to, from]
+  if (from) f.from = from
+  if (to) f.to = to
+  if (!from && !to && typeof r.created === 'string' && Object.prototype.hasOwnProperty.call(CREATED, r.created)) f.created = r.created as Created
   const tag = normalizeTag(r.tag)
   if (tag) f.tag = tag
   const q = cleanSearch(r.q)
@@ -137,7 +147,7 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
 /** Reads the leads page URL. Old links (?scope=my, ?scope=unassigned) keep working. */
 export function parseLeadSearch(sp: SearchParams): { filters: LeadFilters; layout: Layout; viewId: string | null } {
   const raw: Record<string, unknown> = {}
-  for (const key of ['status', 'source', 'priority', 'project', 'assignee', 'focus', 'created', 'tag', 'q']) {
+  for (const key of ['status', 'source', 'priority', 'project', 'assignee', 'focus', 'created', 'from', 'to', 'tag', 'q']) {
     const v = first(sp[key])
     if (v !== undefined) raw[key] = v
   }
@@ -166,7 +176,71 @@ export function toLeadSearch(filters: LeadFilters, opts: { layout?: Layout; view
 /** Who is looking (see LeadViewer in lib/auth/permissions.ts). A team lead's teammates come from resolveLeadViewer. */
 export type Viewer = LeadViewer
 
-const CREATED_DAYS: Record<Created, number> = { '7d': 7, '30d': 30, '90d': 90 }
+// ── Dates: leads are filtered by the calendar day they were added, in India time (IST, UTC+05:30, no DST) ──────
+const IST_MS = 330 * 60_000
+const DAY_MS = 86_400_000
+const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/
+
+/** A real calendar date as YYYY-MM-DD, or undefined. */
+export function isoDay(v: unknown): string | undefined {
+  if (typeof v !== 'string') return undefined
+  const m = ISO_DAY.exec(v.trim())
+  if (!m) return undefined
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]))
+  return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] && +m[1] >= 2000 && +m[1] <= 2100 ? v.trim() : undefined
+}
+/** Today's date in India for a moment. */
+export function istDay(now: Date): string { return new Date(now.getTime() + IST_MS).toISOString().slice(0, 10) }
+const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10)
+/** Midnight in India at the start of a day, as a UTC instant. */
+const istStart = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) - IST_MS).toISOString()
+/** First and last day of a month (YYYY-MM). */
+export function monthRange(month: string): { from: string; to: string } {
+  const [y, m] = month.split('-').map(Number)
+  return { from: `${month}-01`, to: new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10) }
+}
+
+/** The days a preset or a range covers, inclusive (open-ended when one side is missing). */
+export function createdDays(f: Pick<LeadFilters, 'created' | 'from' | 'to'>, now: Date): { from?: string; to?: string } {
+  if (f.from || f.to) return { from: f.from, to: f.to }
+  if (!f.created) return {}
+  const today = istDay(now)
+  switch (f.created) {
+    case 'today': return { from: today, to: today }
+    case 'yesterday': { const y = addDays(today, -1); return { from: y, to: y } }
+    case 'this_month': return { from: `${today.slice(0, 7)}-01`, to: today }
+    case 'last_month': return monthRange(addDays(`${today.slice(0, 7)}-01`, -1).slice(0, 7))
+    // "Last 7 days" keeps its meaning: the last 7×24 hours.
+    default: return {}
+  }
+}
+
+/** created_at bounds for a query: created_at >= gte AND created_at < lt. */
+export function createdBounds(f: Pick<LeadFilters, 'created' | 'from' | 'to'>, now: Date): { gte?: string; lt?: string } {
+  if (!f.from && !f.to && f.created && f.created in CREATED_DAYS) {
+    return { gte: new Date(now.getTime() - CREATED_DAYS[f.created as keyof typeof CREATED_DAYS] * DAY_MS).toISOString() }
+  }
+  const d = createdDays(f, now)
+  return { gte: d.from ? istStart(d.from) : undefined, lt: d.to ? istStart(addDays(d.to, 1)) : undefined }
+}
+
+const fmtDay = (day: string, year: boolean) => new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}), timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`))
+/** Short label for the date filter: "Today", "Sep 2026", "3 – 10 Sep 2026", "From 3 Sep 2026". */
+export function createdLabel(f: Pick<LeadFilters, 'created' | 'from' | 'to'>): string | null {
+  if (f.from && f.to) {
+    const whole = monthRange(f.from.slice(0, 7))
+    if (whole.from === f.from && whole.to === f.to) {
+      return new Intl.DateTimeFormat('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${f.from}T00:00:00Z`))
+    }
+    if (f.from === f.to) return fmtDay(f.from, true)
+    return `${fmtDay(f.from, f.from.slice(0, 4) !== f.to.slice(0, 4))} – ${fmtDay(f.to, true)}`
+  }
+  if (f.from) return `From ${fmtDay(f.from, true)}`
+  if (f.to) return `Until ${fmtDay(f.to, true)}`
+  return f.created ? CREATED[f.created] : null
+}
+
+const CREATED_DAYS = { '7d': 7, '30d': 30, '90d': 90 } as const
 
 /**
  * Applies filters to a leads query that is already scoped to one organisation.
@@ -202,7 +276,9 @@ export function applyLeadFilters<Q extends { is: any; not: any; lt: any; lte: an
   if (f.source) q = q.in('source', f.source)
   if (f.priority) q = q.in('priority', f.priority)
   if (f.project) q = q.eq('project_id', f.project)
-  if (f.created) q = q.gte('created_at', new Date(now.getTime() - CREATED_DAYS[f.created] * 86_400_000).toISOString())
+  const added = createdBounds(f, now)
+  if (added.gte) q = q.gte('created_at', added.gte)
+  if (added.lt) q = q.lt('created_at', added.lt)
   if (f.focus) q = applyFocus(q, f.focus, now)
   if (f.tag) q = q.contains('tags', [f.tag])
   if (f.q) {
