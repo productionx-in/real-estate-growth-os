@@ -739,3 +739,32 @@ svg[data-animated] .rio-wing { transform-box: fill-box; transform-origin: 10% 20
   --sheen-x: 50%;
   --sheen-y: 50%;
 }
+
+/* ── Marketing motion (PR 5): GPU-only (transform / opacity / stroke-dashoffset), paused for reduced motion ───────── */
+:root {
+  --mk-r: 0deg;
+  --mk-d: 0s;
+}
+@keyframes mk-flow { to { stroke-dashoffset: -24; } }
+@keyframes mk-float { 0%, 100% { transform: translateY(0) rotate(var(--mk-r)); } 50% { transform: translateY(-6px) rotate(var(--mk-r)); } }
+@keyframes mk-pop { 0%, 8% { opacity: 0; transform: translateY(8px) scale(0.96); } 16%, 86% { opacity: 1; transform: none; } 94%, 100% { opacity: 0; transform: translateY(-4px); } }
+@keyframes mk-mark { 0%, 10% { background-size: 0 100%; } 24%, 100% { background-size: 100% 100%; } }
+@keyframes mk-pulse { 0% { transform: scale(0.8); opacity: 0.8; } 100% { transform: scale(2.2); opacity: 0; } }
+@keyframes mk-slide { 0%, 12% { transform: translateX(-14px); opacity: 0; } 24%, 90% { transform: none; opacity: 1; } 100% { opacity: 0; } }
+@keyframes mk-fill { 0% { transform: scaleX(0); } 70%, 100% { transform: scaleX(1); } }
+.mk-flow-line { stroke-dasharray: 5 7; animation: mk-flow 1.4s linear infinite; }
+.mk-float { animation: mk-float 6s ease-in-out infinite; }
+.mk-pop { animation: mk-pop 9s ease-in-out infinite; animation-delay: var(--mk-d); }
+.mk-slide { animation: mk-slide 9s ease-in-out infinite; animation-delay: var(--mk-d); }
+.mk-pulse { animation: mk-pulse 2.4s ease-out infinite; animation-delay: var(--mk-d); transform-origin: center; transform-box: fill-box; }
+.mk-mark { background: linear-gradient(rgb(129 140 248 / 0.45), rgb(129 140 248 / 0.45)) no-repeat left / 0 100%; animation: mk-mark 9s ease-in-out infinite; animation-delay: var(--mk-d); border-radius: 4px; padding: 0 2px; }
+.mk-fill { transform-origin: left; animation: mk-fill 4s ease-out infinite; animation-delay: var(--mk-d); }
+.mk-grid-dark { background-color: #14171f; background-image: linear-gradient(rgb(255 255 255 / 0.05) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / 0.05) 1px, transparent 1px); background-size: 28px 28px; }
+@media (prefers-reduced-motion: reduce) {
+  .mk-flow-line, .mk-float, .mk-pop, .mk-slide, .mk-pulse, .mk-mark, .mk-fill { animation: none !important; }
+  .mk-pop, .mk-slide { opacity: 1; transform: none; }
+  .mk-mark { background-size: 100% 100%; }
+}
+@keyframes mk-slide-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.mk-slide-in { animation: mk-slide-in 0.28s ease-out; }
+@media (prefers-reduced-motion: reduce) { .mk-slide-in { animation: none; } }
