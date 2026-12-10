@@ -16,6 +16,7 @@ export const RESERVED_SLUGS = new Set([
   'select-org',
   'create-org',
   'my',
+  'walk-in',
   'settings',
   'favicon.ico',
   'robots.txt',

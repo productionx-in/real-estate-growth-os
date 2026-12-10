@@ -26,6 +26,8 @@ export async function processInboundLead(
     receivedAt?: Date
     /** A project already resolved on the server (e.g. a published project showroom); never taken from a request body. */
     projectId?: string | null
+    /** A source already known on the server (e.g. a walk-in at the site); never taken from a request body. */
+    source?: 'walk_in'
   }
 ): Promise<InboundProcessingResult> {
   const service = options?.customClient ?? createServiceClient()
@@ -280,7 +282,7 @@ export async function processInboundLead(
   }
 
   // 5. Inbound Lead Insertion
-  const leadSourceEnum = mapProviderToLeadSource(payload.provider)
+  const leadSourceEnum = options?.source ?? mapProviderToLeadSource(payload.provider)
 
   let leadPriority: 'low' | 'medium' | 'high' = 'medium'
   let leadNotes = payload.notes ?? null
