@@ -3,8 +3,8 @@
 // performance/manage). Saves through /api/performance/*; the server checks the role and the rules again.
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Archive, Plus, Trash2 } from 'lucide-react'
-import { Alert, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Select } from '@/components/ui'
+import { Archive, Plus, Trash2, Target} from 'lucide-react'
+import { Alert, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Select, EmptyState } from '@/components/ui'
 import { Switch } from '@/components/notifications/AlertPreferences'
 import {
   ACHIEVEMENT_METRICS, BADGE_ICONS, METRICS, PERIODS, TARGET_METRICS, XP_EVENTS,
@@ -93,7 +93,7 @@ function TargetsSection({ orgId, targets, people, teams, history, onSaved }: { o
           <div className="flex items-end"><Button onClick={create} loading={busy} disabled={!f.amount || (f.scope !== 'everyone' && !f.who)}><Plus aria-hidden /> Set target</Button></div>
         </div>
         {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
-        {targets.length === 0 ? <p className="text-[13px] text-muted">No targets yet.</p> : (
+        {targets.length === 0 ? <EmptyState compact icon={Target} title="No targets yet" /> : (
           <div className="overflow-x-auto">
             <table className="data-table w-full min-w-[640px] text-left text-[13px]">
               <thead className="text-[12px] text-muted"><tr className="border-b border-default"><th className="py-2 font-medium">For</th><th className="py-2 font-medium">Activity</th><th className="py-2 font-medium">Period</th><th className="py-2 font-medium">Dates</th><th className="py-2 text-right font-medium">Target</th><th className="py-2" /></tr></thead>

@@ -1,11 +1,11 @@
 // app/platform/page.tsx — console home, built per role (docs/design/console-roles.md). Live figures only;
 // workspace metadata and RE’s own data, never a customer's leads, buyers or documents.
+import { EmptyState } from '@/components/ui'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import {
   AlarmClock, AlertTriangle, BadgeIndianRupee, Building2, CalendarClock, ClipboardList, Hourglass, IndianRupee,
-  Inbox, LifeBuoy, Receipt, RefreshCcw, ScrollText, Scale, ShieldAlert, Target, Trophy, UserX, Users,
-} from 'lucide-react'
+  Inbox, LifeBuoy, Receipt, RefreshCcw, ScrollText, Scale, ShieldAlert, Target, Trophy, UserX, Users, History } from 'lucide-react'
 import { getConsoleAccess } from '@/lib/auth/platform'
 import { createServiceClient } from '@/lib/supabase/server'
 import { dashboardActivity, dashboardFigures, ROLE_LABEL, type Db, type StaffRole } from '@/lib/platform/portal'
@@ -151,7 +151,7 @@ export default async function ConsoleHome() {
   )
   const teamPanel = sales?.all && (
     <Panel title="Sales team" className="lg:col-span-2">
-      {sales.team.length === 0 ? <p className="py-6 text-center text-[13px] text-muted">No prospects are assigned yet. Assign them from the Sales pipeline.</p> : (
+      {sales.team.length === 0 ? <EmptyState compact icon={Users} title="No prospects assigned" description="Assign them from the Sales pipeline." /> : (
         <div className="-mx-5 -mb-5 overflow-x-auto">
           <table className="data-table w-full min-w-[440px] text-[13px]">
             <thead><tr><Th>Person</Th><Th className="text-right">Open</Th><Th className="text-right">Overdue</Th><Th className="text-right">Won</Th></tr></thead>
@@ -209,7 +209,7 @@ export default async function ConsoleHome() {
   )
   const activityPanel = (
     <Panel title="Recent staff activity" className="lg:col-span-2" action={act.recent.length ? <Link href="/platform/audit" className="text-[13px] font-medium text-brand hover:underline">Audit log</Link> : undefined}>
-      {act.recent.length === 0 ? <p className="py-6 text-center text-[13px] text-muted">No staff actions recorded yet.</p> : (
+      {act.recent.length === 0 ? <EmptyState compact icon={History} title="No staff actions yet" /> : (
         <div className="-mx-5 -mb-5 overflow-x-auto">
           <table className="data-table w-full min-w-[520px] text-[13px]">
             <thead><tr><Th>Action</Th><Th>By</Th><Th>On</Th><Th className="text-right">When</Th></tr></thead>

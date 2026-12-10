@@ -1,12 +1,13 @@
 // app/platform/projects/page.tsx — Projects & plot maps control: per workspace, how many projects are in each stage,
 // how many units they hold, the Interactive Plot Map add-on state, and the project lifecycle events of the last 30
 // days (created, completed, deleted, delete refused, category changed). Metadata only: no units, prices or buyers.
+import { Map as MapIcon } from 'lucide-react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { getConsoleAccess } from '@/lib/auth/platform'
 import { can, type StaffRole } from '@/lib/platform/portal'
 import { createServiceClient } from '@/lib/supabase/server'
-import { Alert, Badge } from '@/components/ui'
+import { Alert, Badge, EmptyState } from '@/components/ui'
 import { PlotMapTabs } from '@/components/platform/PlotMapTabs'
 import { FilterTabs, PageHeader, TableCard, Td, Th } from '@/components/platform/ConsoleUI'
 
@@ -78,7 +79,7 @@ export default async function ProjectsControlPage({ searchParams }: { searchPara
             </tbody>
           </TableCard>
         )
-      ) : list.length === 0 ? <p className="text-[13px] text-muted">No projects yet.</p> : (
+      ) : list.length === 0 ? <EmptyState compact icon={MapIcon} title="No projects yet" /> : (
         <TableCard minWidth={860}>
           <thead><tr><Th>Workspace</Th><Th>Projects</Th>{STAGES.map((s) => <Th key={s}>{STAGE_LABEL[s]}</Th>)}<Th>Units</Th><Th>Plot map add-on</Th></tr></thead>
           <tbody>

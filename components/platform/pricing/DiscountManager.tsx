@@ -4,9 +4,9 @@
 // the plan runs; for chosen plans and billing cycles; with dates and a use limit. Each discount is one card with a
 // plain-language summary (e.g. "HYDFOUNDER20 · 20% off first annual invoice · 0/10 used"); creating and editing
 // happen in a slide-over panel. Pause, resume or archive any time. Saves through the existing pricing API.
-import { HintLine } from '@/components/ui'
+import { HintLine, EmptyState } from '@/components/ui'
 import { useState } from 'react'
-import { Pause, Pencil, Play, Plus, Archive } from 'lucide-react'
+import { Pause, Pencil, Play, Plus, Archive, Tag} from 'lucide-react'
 import { Alert, Badge, Button, Field, Input, Select } from '@/components/ui'
 import { Sheet, SheetContent } from '@/components/ui/sheet'
 import { Segmented, Switch } from '@/components/ui/switch'
@@ -46,7 +46,7 @@ export function DiscountManager({ initial, planCodes, canEdit }: { initial: Disc
         {canEdit && <Button size="sm" onClick={() => open(null, EMPTY)}><Plus aria-hidden /> New discount</Button>}
       </div>
 
-      {initial.length === 0 ? <p className="rounded-2xl border border-dashed border-default p-6 text-center text-[13px] text-muted">No discounts yet.</p> : (
+      {initial.length === 0 ? <EmptyState compact icon={Tag} title="No discounts yet" /> : (
         <ul className="grid gap-3 md:grid-cols-2">
           {initial.map((d) => (
             <li key={d.id} className={`surface-raised flex flex-col gap-3 rounded-2xl border border-default bg-surface p-4 ${d.status === 'active' ? '' : 'opacity-75'}`}>
