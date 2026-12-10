@@ -29,6 +29,12 @@ export interface CellOptions {
   /** Cells smaller than this many pixels are noise (digits' counters, dots). */
   minPixels?: number
   maxCells?: number
+  /** The document's own border colour (from the vision pre-pass), for coloured or illustrated layouts. Default: dark grey/black. */
+  lineRgb?: [number, number, number]
+  /** How close (RGB distance) a pixel must be to `lineRgb` to count as linework. */
+  lineTol?: number
+  /** Fill colours the pre-pass named as parks, roads or amenities. A cell whose average colour matches one is not a plot. */
+  nonPlot?: { rgb: [number, number, number]; kind: string }[]
 }
 export interface CellResult {
   cells: Cell[]
@@ -43,14 +49,14 @@ const DEFAULTS = { lineLuma: 170, grow: 1, minPixels: 80, maxCells: 4000 }
 const NEI4: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]]
 
 /** Linework: dark and nearly grey (a coloured fill, even a dark green, is not a line). */
-function lineMask(r: Raster, lumaMax: number): Uint8Array {
+function lineMask(r: Raster, lumaMax: number, lineRgb?: [number, number, number], tol = 60): Uint8Array {
   const { data, width: W, height: H, channels: C } = r
   const m = new Uint8Array(W * H)
   for (let i = 0, p = 0; i < W * H; i++, p += C) {
     const R = data[p], G = C >= 3 ? data[p + 1] : R, B = C >= 3 ? data[p + 2] : R
     const lo = Math.min(R, G, B), hi = Math.max(R, G, B)
     const luma = 0.299 * R + 0.587 * G + 0.114 * B
-    if (luma < lumaMax && hi - lo < 70) m[i] = 1
+    if (lineRgb) { if (Math.hypot(R - lineRgb[0], G - lineRgb[1], B - lineRgb[2]) <= tol) m[i] = 1 } else if (luma < lumaMax && hi - lo < 70) m[i] = 1
   }
   return m
 }
@@ -112,7 +118,7 @@ function traceOuter(labels: Int32Array, W: number, H: number, label: number, sx:
 export function detectCells(r: Raster, opts: CellOptions = {}): CellResult {
   const o = { ...DEFAULTS, ...opts }
   const { width: W, height: H, data, channels: C } = r
-  const lines = grow(lineMask(r, o.lineLuma), W, H, o.grow)
+  const lines = grow(lineMask(r, o.lineLuma, o.lineRgb, o.lineTol ?? 60), W, H, o.grow)
   const labels = new Int32Array(W * H) // 0 = line or unlabelled
   const stack = new Int32Array(W * H)
   type Raw = { id: number; pixels: number; minX: number; minY: number; maxX: number; maxY: number; sx: number; sy: number; sumX: number; sumY: number; r: number; g: number; b: number; edge: boolean }
@@ -145,7 +151,12 @@ export function detectCells(r: Raster, opts: CellOptions = {}): CellResult {
   }
   // The typical plot: the median of cells that do not touch the picture edge and are not green.
   const isGreen = (c: Raw) => { const R = c.r / c.pixels, G = c.g / c.pixels, B = c.b / c.pixels; return G > R + 14 && G > B + 14 && G > 110 }
-  const body = raws.filter((c) => !c.edge && !isGreen(c)).map((c) => c.pixels).sort((a, b) => a - b)
+  const nonPlot = (o.nonPlot ?? []).filter((n) => 0.299 * n.rgb[0] + 0.587 * n.rgb[1] + 0.114 * n.rgb[2] < 235) // a "white" non-plot colour would swallow every plot
+  const isNonPlot = (c: Raw) => { const R = c.r / c.pixels, G = c.g / c.pixels, B = c.b / c.pixels; return nonPlot.some((n) => Math.hypot(R - n.rgb[0], G - n.rgb[1], B - n.rgb[2]) < 40) }
+  const sized = raws.filter((c) => !c.edge && !isGreen(c) && !isNonPlot(c)).map((c) => c.pixels).sort((a, b) => a - b)
+  // Specks (the counters inside big printed digits and letters) are far smaller than any plot: leave them out of "typical".
+  const ref = sized.length ? sized[Math.floor(sized.length * 0.85)] : 0
+  const body = sized.filter((px) => px >= ref * 0.1)
   // Use the middle half so a few huge blocks or specks do not move the "typical" size.
   const mid = body.length ? body.slice(Math.floor(body.length * 0.25), Math.max(Math.floor(body.length * 0.25) + 1, Math.ceil(body.length * 0.75))) : []
   const medianPx = mid.length ? mid[Math.floor(mid.length / 2)] : 0
@@ -156,7 +167,7 @@ export function detectCells(r: Raster, opts: CellOptions = {}): CellResult {
     let kind: CellKind = 'plot'
     const bw = c.maxX - c.minX + 1, bh = c.maxY - c.minY + 1
     if (c.edge) kind = 'outside'
-    else if (isGreen(c)) kind = 'park'
+    else if (isGreen(c) || isNonPlot(c)) kind = 'park'
     else if (medianPx && c.pixels > medianPx * 6) kind = 'oversize'
     else if (medianPx && c.pixels < medianPx * 0.12) kind = 'oversize' // far smaller than a plot: a legend swatch, a dot
     else if (medianPx && Math.min(bw, bh) < Math.sqrt(medianPx) * 0.3) kind = 'road' // a thin strip

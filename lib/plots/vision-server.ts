@@ -11,7 +11,7 @@ import { DrawingError } from '@/lib/plots/trace/drawing'
 import { renderRaster, type RenderedPage } from '@/lib/plots/trace/render'
 import { detectCells, plotBlockBox, recropCells, type CellResult } from '@/lib/plots/cells'
 import { MAP_REQUEST_BUCKET, getMapRequest, persistDraft, type EngineReport } from '@/lib/plots/map-requests'
-import { TILE_PROMPT, TILE_SCHEMA, VISION_TILE_EDGE, assignLabels, parseTileAnswer, tileGrid, tilesFor, visionConfig, type Tile, type TileLabel, type TileSkip } from '@/lib/plots/vision'
+import { PRE_PROMPT, PRE_SCHEMA, TILE_SCHEMA, VISION_TILE_EDGE, assignLabels, chooseOrder, mapRead, parsePreAnswer, parseTileAnswer, tileGrid, tilePrompt, tilesFor, visionConfig, type DocStyle, type RawRead, type Tile } from '@/lib/plots/vision'
 
 type Db = SupabaseClient
 type Fail = { ok: false; status: number; error: string }
@@ -41,13 +41,13 @@ async function cropPixels(png: Uint8Array, W: number, H: number, box: CropBox): 
 }
 
 /** One tile read: the picture's tile in, plot numbers (and non-plot spots) out. `fetchImpl` is injectable for tests. */
-export async function askGemini(cfg: { key: string; model: string }, jpeg: Uint8Array, fetchImpl: typeof fetch = fetch, timeoutMs = 45_000): Promise<{ text: string | null; refused: boolean }> {
+export async function askGemini(cfg: { key: string; model: string }, jpeg: Uint8Array, fetchImpl: typeof fetch = fetch, timeoutMs = 45_000, prompt: string = tilePrompt(null), schema: unknown = TILE_SCHEMA): Promise<{ text: string | null; refused: boolean }> {
   const res = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.key },
     body: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ inline_data: { mime_type: 'image/jpeg', data: Buffer.from(jpeg).toString('base64') } }, { text: TILE_PROMPT }] }],
-      generationConfig: { responseMimeType: 'application/json', responseSchema: TILE_SCHEMA, temperature: 0, maxOutputTokens: 12000 },
+      contents: [{ role: 'user', parts: [{ inline_data: { mime_type: 'image/jpeg', data: Buffer.from(jpeg).toString('base64') } }, { text: prompt }] }],
+      generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0, maxOutputTokens: 12000 },
     }),
     signal: AbortSignal.timeout(timeoutMs),
   })
@@ -60,10 +60,20 @@ export async function askGemini(cfg: { key: string; model: string }, jpeg: Uint8
 }
 
 /** Read every tile (three at a time, one retry each, an overall deadline). A failed tile just contributes nothing. */
-async function readTiles(cfg: { key: string; model: string }, page: Uint8Array, tiles: Tile[], fetchImpl?: typeof fetch, deadlineMs = 100_000) {
+/** The pre-pass: one look at the whole cropped parcel to learn how this document draws and numbers its plots. Never fatal. */
+async function readStyle(cfg: { key: string; model: string }, page: Uint8Array, fetchImpl?: typeof fetch): Promise<DocStyle | null> {
+  try {
+    const jpeg = new Uint8Array(await sharp(page).resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 85 }).toBuffer())
+    const a = await askGemini(cfg, jpeg, fetchImpl, 30_000, PRE_PROMPT, PRE_SCHEMA)
+    return a.text ? parsePreAnswer(a.text) : null
+  } catch { return null }
+}
+
+async function readTiles(cfg: { key: string; model: string }, page: Uint8Array, tiles: Tile[], style: DocStyle | null, fetchImpl?: typeof fetch, deadlineMs = 100_000) {
   const meta = await sharp(page).metadata()
   const W = meta.width!, H = meta.height!
-  const reads: { labels: TileLabel[]; skips: TileSkip[] }[] = []
+  const reads: RawRead[] = []
+  const prompt = tilePrompt(style)
   let failed = 0
   const t0 = Date.now()
   let next = 0
@@ -76,7 +86,7 @@ async function readTiles(cfg: { key: string; model: string }, page: Uint8Array, 
     for (let attempt = 0; attempt < 2; attempt++) {
       if (Date.now() - t0 > deadlineMs) break
       try {
-        const a = await askGemini(cfg, jpeg, fetchImpl, Math.max(5_000, Math.min(45_000, deadlineMs - (Date.now() - t0))))
+        const a = await askGemini(cfg, jpeg, fetchImpl, Math.max(5_000, Math.min(45_000, deadlineMs - (Date.now() - t0))), prompt)
         const parsed = a.text ? parseTileAnswer(a.text, exact) : null
         if (parsed) { reads.push(parsed); return }
       } catch { /* retry once */ }
@@ -119,10 +129,12 @@ export async function runVisionExtract(db: Db, args: { id: string; staffUserId: 
 
   // 1. The picture the outlines will sit on, and the cells drawn on it.
   let rendered: RenderedPage, found: CellResult
+  let style: DocStyle | null = null
   try {
     rendered = await renderRaster(source)
     const raw = await sharp(rendered.page).resize({ width: 3600, height: 3600, fit: 'inside', withoutEnlargement: true }).removeAlpha().raw().toBuffer({ resolveWithObject: true })
-    found = detectCells({ data: raw.data, width: raw.info.width, height: raw.info.height, channels: 3 })
+    style = await readStyle(cfg, rendered.page, args.fetchImpl)
+    found = detectCells({ data: raw.data, width: raw.info.width, height: raw.info.height, channels: 3 }, { ...(style?.borderRgb ? { lineRgb: style.borderRgb } : {}), ...(style?.nonPlot.length ? { nonPlot: style.nonPlot } : {}) })
   } catch (e) {
     return fail(422, e instanceof DrawingError ? e.message : 'The picture could not be read. Ask the client for a PNG or JPG export.')
   }
@@ -147,18 +159,21 @@ export async function runVisionExtract(db: Db, args: { id: string; staffUserId: 
 
   // 3. Read the numbers, tile by tile.
   const tiles = tileGrid(tilesFor(found.plots.length))
-  const { reads, failed } = await readTiles(cfg, rendered.page, tiles, args.fetchImpl)
+  const { reads, failed } = await readTiles(cfg, rendered.page, tiles, style, args.fetchImpl)
   if (failed > tiles.length / 2 || !reads.length) return fail(502, 'The AI service could not be reached or refused the request. Try again in a minute, or draw the plot numbers by hand.')
 
-  // 4. Numbers onto cells.
-  const { shapes, report: vr } = assignLabels(found, reads, { n: tiles.length, failed })
+  // 4. Numbers onto cells. The reading order of the AI's coordinates is checked against the real cells first, and a run where
+  // hardly any number lands inside a plot is refused rather than saved as a page of "Unnumbered" shapes.
+  const order = chooseOrder(found, reads)
+  if (order.read >= 8 && order.rate < 0.25) return fail(422, `Rio found the plots but could not match the numbers it read to them (${Math.round(order.rate * 100)}% matched). Set the layout box around the plots only and try again, or number them by hand.`)
+  const { shapes, report: vr } = assignLabels(found, reads.map((r) => mapRead(r, order.swap)), { n: tiles.length, failed })
   if (!shapes.length) return fail(422, 'No usable plot outlines were found on this picture. Draw them by hand in the editor.')
 
   const report: EngineReport = {
     source: r.file_kind, mode: 'vision', ranAt: new Date().toISOString(), ...(args.page ? { page: args.page } : {}),
     plots: vr.plots, numbered: vr.numbered, unnumbered: vr.unnumbered.slice(0, 100), duplicates: vr.duplicates.slice(0, 100),
     overlaps: vr.overlaps, closedOutlines: vr.cells,
-    vision: { model: cfg.model, cells: vr.cells, tiles: vr.tiles.n, tilesFailed: vr.tiles.failed, skippedByAi: vr.skippedByAi, unplaced: vr.unplaced, conflicts: vr.conflicts.slice(0, 50), cropped },
+    vision: { model: cfg.model, cells: vr.cells, tiles: vr.tiles.n, tilesFailed: vr.tiles.failed, skippedByAi: vr.skippedByAi, unplaced: vr.unplaced, conflicts: vr.conflicts.slice(0, 50), cropped, read: vr.read, placed: vr.placed, swapped: order.swap, numbering: style?.numbering ?? null, style: style?.notes ?? '', zones: style ? style.nonPlot.map((n) => n.kind) : [] },
     visionDropped: vr.dropped,
   }
   return persistDraft(db, { r, staffUserId: args.staffUserId, rendered, shapes: shapes.map((s) => ({ label: s.label, points: s.points })), report })

@@ -21,20 +21,85 @@ export const VISION_TILE_EDGE = 2048
 export const TILE_OVERLAP = 0.12
 export const MAX_TILE_COLS = 3
 
-export const TILE_PROMPT = [
-  'You are reading one tile of a real-estate site layout (a plot map).',
-  'Task 1: list every PLOT NUMBER printed inside a plot in this tile, exactly as printed (digits and any letter prefix such as N-46).',
-  'For each, give the centre of the number\'s text as x,y integers from 0 to 1000 (x from the left edge, y down from the top, relative to this tile).',
-  'Ignore any number that is cut off by the tile edge. Never invent or correct numbers; skip any you cannot read clearly. Do not return road widths, dimensions, areas, coordinates or phase names.',
-  'Task 2: list the centre x,y of every area in this tile that is NOT a sellable plot: parks, gardens, open space, amenity or utility areas, roundabouts, water bodies, the legend, the title block, north arrow and notes. Say which kind each is.',
-].join(' ')
+/** What the pre-pass learned about this document: how its plots are drawn and numbered. All optional: a failed pre-pass just means defaults. */
+export interface DocStyle {
+  borderRgb: [number, number, number] | null     // the plot border colour, only when it is NOT plain dark grey/black
+  nonPlot: { kind: string; rgb: [number, number, number] }[]
+  numbering: 'numeric' | 'alphanumeric' | 'block-wise' | 'mixed' | null
+  examples: string[]
+  notes: string
+}
 
-/** Gemini's schema dialect for a tile's answer. */
+export const PRE_PROMPT = [
+  'You are looking at a cropped real-estate site layout (a plot map). Describe how THIS document is drawn so a program can read it. Do not list every plot.',
+  'border_color: the colour of the lines that outline individual plots, as #RRGGBB (black #000000 for a normal black-and-white print).',
+  'non_plot: the fill colours used for areas that are NOT sellable plots (parks, gardens, open space, amenities, roads, water, roundabouts), each with a kind and #RRGGBB. Leave out white and leave out the plot fill itself.',
+  'numbering: how plots are numbered: numeric (1, 2, 3), alphanumeric (A-12, N-46, 12A), block-wise (a block letter or name plus a number) or mixed.',
+  'examples: up to 8 plot numbers exactly as printed (not road widths, dimensions or areas).',
+  'notes: one short sentence on anything unusual (illustrated brochure, coloured plots, numbers outside plots).',
+].join(' ')
+export const PRE_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    border_color: { type: 'STRING' },
+    non_plot: { type: 'ARRAY', items: { type: 'OBJECT', properties: { kind: { type: 'STRING' }, color: { type: 'STRING' } }, required: ['kind', 'color'] } },
+    numbering: { type: 'STRING' },
+    examples: { type: 'ARRAY', items: { type: 'STRING' } },
+    notes: { type: 'STRING' },
+  },
+  required: ['border_color', 'non_plot', 'numbering', 'examples'],
+} as const
+
+const hexRgb = (h: unknown): [number, number, number] | null => {
+  if (typeof h !== 'string') return null
+  const m = /^#?([0-9a-f]{6})$/i.exec(h.trim())
+  if (!m) return null
+  const v = parseInt(m[1], 16)
+  return [(v >> 16) & 255, (v >> 8) & 255, v & 255]
+}
+const luma = (c: [number, number, number]) => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
+
+export function parsePreAnswer(text: string): DocStyle | null {
+  let json: unknown
+  try { json = JSON.parse(text) } catch { return null }
+  const o = json as { border_color?: unknown; non_plot?: unknown; numbering?: unknown; examples?: unknown; notes?: unknown }
+  if (!o || typeof o !== 'object') return null
+  const border = hexRgb(o.border_color)
+  // Plain black/grey linework is the default; only a coloured or light border needs its own colour.
+  const chroma = border ? Math.max(...border) - Math.min(...border) : 0
+  const borderRgb = border && (chroma > 50 || luma(border) > 110) ? border : null
+  const nonPlot: DocStyle['nonPlot'] = []
+  if (Array.isArray(o.non_plot)) for (const n of (o.non_plot as { kind?: unknown; color?: unknown }[]).slice(0, 8)) {
+    const rgb = hexRgb(n?.color)
+    const kind = typeof n?.kind === 'string' ? n.kind.slice(0, 30) : 'other'
+    if (rgb && luma(rgb) < 235 && !/plot/i.test(kind)) nonPlot.push({ kind, rgb })
+  }
+  const numbering = o.numbering === 'numeric' || o.numbering === 'alphanumeric' || o.numbering === 'block-wise' || o.numbering === 'mixed' ? o.numbering : null
+  const examples = Array.isArray(o.examples) ? (o.examples as unknown[]).map((e) => (typeof e === 'string' ? plotNumberOf(normaliseLabel(e)) : null)).filter((e): e is string => !!e).slice(0, 8) : []
+  return { borderRgb, nonPlot, numbering, examples, notes: typeof o.notes === 'string' ? o.notes.slice(0, 200) : '' }
+}
+
+/** The tile prompt, with what the pre-pass learned about how this document numbers its plots. */
+export function tilePrompt(style: DocStyle | null): string {
+  return [
+    'You are reading one tile of a real-estate site layout (a plot map).',
+    'Task 1: list every PLOT NUMBER printed inside a plot in this tile, exactly as printed (digits and any letter prefix such as N-46).',
+    style?.examples.length ? `This layout numbers its plots like: ${style.examples.join(', ')}.` : '',
+    'For each, give box_2d, the tight box around the number\'s text, as [ymin, xmin, ymax, xmax] integers from 0 to 1000 relative to THIS tile (y down from the top, x from the left).',
+    'Ignore any number cut off by the tile edge. Never invent or correct numbers; skip any you cannot read clearly. Do not return road widths, dimensions, areas (sq.yds), coordinates or phase names.',
+    'Task 2: list the box_2d of every area in this tile that is NOT a sellable plot: parks, gardens, open space, amenity or utility areas, roundabouts, water bodies, the legend, the title block, north arrow and notes. Say which kind each is.',
+  ].filter(Boolean).join(' ')
+}
+/** Kept for callers that want the plain prompt. */
+export const TILE_PROMPT = tilePrompt(null)
+
+const BOX = { type: 'ARRAY', items: { type: 'INTEGER' } } as const
+/** Gemini's schema dialect for a tile's answer. box_2d is Gemini's own [ymin, xmin, ymax, xmax] convention. */
 export const TILE_SCHEMA = {
   type: 'OBJECT',
   properties: {
-    labels: { type: 'ARRAY', items: { type: 'OBJECT', properties: { text: { type: 'STRING' }, x: { type: 'NUMBER' }, y: { type: 'NUMBER' } }, required: ['text', 'x', 'y'] } },
-    skips: { type: 'ARRAY', items: { type: 'OBJECT', properties: { kind: { type: 'STRING' }, x: { type: 'NUMBER' }, y: { type: 'NUMBER' } }, required: ['kind', 'x', 'y'] } },
+    labels: { type: 'ARRAY', items: { type: 'OBJECT', properties: { text: { type: 'STRING' }, box_2d: BOX }, required: ['text', 'box_2d'] } },
+    skips: { type: 'ARRAY', items: { type: 'OBJECT', properties: { kind: { type: 'STRING' }, box_2d: BOX }, required: ['kind', 'box_2d'] } },
   },
   required: ['labels', 'skips'],
 } as const
@@ -56,31 +121,89 @@ export const tilesFor = (plotCells: number): number => (plotCells > 90 ? 3 : plo
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 
-/** A tile answer → points in the whole picture (fractions), or null when it is not the shape asked for. */
-export function parseTileAnswer(text: string, tile: Tile): { labels: TileLabel[]; skips: TileSkip[] } | null {
+/** What one tile said, still in the tile's own 0–1 space (u across, v down) so the reading order can be checked before it is mapped. */
+export interface RawRead { tile: Tile; labels: { text: string; at: Pt }[]; skips: { kind: string; at: Pt }[] }
+
+/** A box_2d [ymin, xmin, ymax, xmax] (0–1000) or an older {x, y} point → the centre as 0–1 of the tile, or null. */
+function centreOf(o: { box_2d?: unknown; x?: unknown; y?: unknown } | null | undefined): Pt | null {
+  if (!o) return null
+  const b = o.box_2d
+  if (Array.isArray(b) && b.length === 4 && b.every((v) => typeof v === 'number' && Number.isFinite(v))) {
+    const [y0, x0, y1, x1] = b as number[]
+    if (Math.min(y0, x0, y1, x1) < 0 || Math.max(y0, x0, y1, x1) > 1000) return null
+    return [(x0 + x1) / 2000, (y0 + y1) / 2000]
+  }
+  const a = num(o.x), c = num(o.y)
+  return a !== null && c !== null && a >= 0 && a <= 1000 && c >= 0 && c <= 1000 ? [a / 1000, c / 1000] : null
+}
+
+/** A tile answer → numbers and non-plot spots in the tile's own space, or null when it is not the shape asked for. */
+export function parseTileAnswer(text: string, tile: Tile): RawRead | null {
   let json: unknown
   try { json = JSON.parse(text) } catch { return null }
   const o = json as { labels?: unknown; skips?: unknown }
   if (!Array.isArray(o?.labels)) return null
-  const at = (x: unknown, y: unknown): Pt | null => {
-    const a = num(x), b = num(y)
-    if (a === null || b === null || a < 0 || a > 1000 || b < 0 || b > 1000) return null
-    return [round6(tile.x + (a / 1000) * tile.w), round6(tile.y + (b / 1000) * tile.h)]
-  }
-  const labels: TileLabel[] = []
-  for (const l of o.labels as { text?: unknown; x?: unknown; y?: unknown }[]) {
+  const labels: RawRead['labels'] = []
+  for (const l of o.labels as { text?: unknown; box_2d?: unknown; x?: unknown; y?: unknown }[]) {
     if (typeof l?.text !== 'string') continue
-    const p = at(l.x, l.y)
-    const text = normaliseLabel(l.text).slice(0, SHAPE_LIMITS.labelMax)
-    const n = plotNumberOf(text)
+    const p = centreOf(l)
+    const n = plotNumberOf(normaliseLabel(l.text).slice(0, SHAPE_LIMITS.labelMax))
     if (p && n) labels.push({ text: n, at: p })
   }
-  const skips: TileSkip[] = []
-  if (Array.isArray(o.skips)) for (const k of o.skips as { kind?: unknown; x?: unknown; y?: unknown }[]) {
-    const p = at(k?.x, k?.y)
+  const skips: RawRead['skips'] = []
+  if (Array.isArray(o.skips)) for (const k of o.skips as { kind?: unknown; box_2d?: unknown; x?: unknown; y?: unknown }[]) {
+    const p = centreOf(k)
     if (p) skips.push({ kind: typeof k.kind === 'string' ? k.kind.slice(0, 30) : 'other', at: p })
   }
-  return { labels, skips }
+  return { tile, labels, skips }
+}
+
+/** Tile space → the whole picture (0–1 of the cropped parcel). `swap` reads the pair as (v, u) instead. */
+export function mapRead(r: RawRead, swap = false): { labels: TileLabel[]; skips: TileSkip[] } {
+  const at = (p: Pt): Pt => {
+    const [u, v] = swap ? [p[1], p[0]] : p
+    return [round6(r.tile.x + u * r.tile.w), round6(r.tile.y + v * r.tile.h)]
+  }
+  return { labels: r.labels.map((l) => ({ text: l.text, at: at(l.at) })), skips: r.skips.map((k) => ({ kind: k.kind, at: at(k.at) })) }
+}
+
+const inside = (pt: Pt, poly: Pt[]): boolean => {
+  let c = false
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j]
+    if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < ((xj - xi) * (pt[1] - yi)) / (yj - yi) + xi) c = !c
+  }
+  return c
+}
+
+/** A coarse grid over the plot cells: which cell holds a point, or the nearest centre within reach. */
+export function locator(result: CellResult) {
+  const plots = result.plots
+  const G = 32
+  const grid = new Map<number, number[]>()
+  plots.forEach((c, i) => {
+    const x0 = Math.floor(c.bbox[0] * G), x1 = Math.min(G - 1, Math.floor(c.bbox[2] * G)), y0 = Math.floor(c.bbox[1] * G), y1 = Math.min(G - 1, Math.floor(c.bbox[3] * G))
+    for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) { const k = gy * G + gx; (grid.get(k) ?? grid.set(k, []).get(k)!).push(i) }
+  })
+  const near = (p: Pt): number[] => grid.get(Math.min(G - 1, Math.max(0, Math.floor(p[1] * G))) * G + Math.min(G - 1, Math.max(0, Math.floor(p[0] * G)))) ?? []
+  const cellAt = (p: Pt): number => { for (const i of near(p)) if (inside(p, plots[i].points)) return i; return -1 }
+  const reach = Math.sqrt(Math.max(result.medianArea, 1e-9)) * 0.7
+  const nearest = (p: Pt): number => {
+    let best = -1, bd = reach
+    for (let i = 0; i < plots.length; i++) { const d = Math.hypot(plots[i].centre[0] - p[0], plots[i].centre[1] - p[1]); if (d < bd) { bd = d; best = i } }
+    return best
+  }
+  return { cellAt, nearest }
+}
+
+/** Models differ in whether a pair is (x, y) or (y, x). Both readings are tried against the real cells; the one that lands
+ *  more numbers INSIDE a cell wins. `rate` is the share of numbers that landed inside a cell with the winning reading. */
+export function chooseOrder(result: CellResult, raw: RawRead[]): { swap: boolean; rate: number; read: number } {
+  const loc = locator(result)
+  const score = (swap: boolean) => { let hit = 0, all = 0; for (const r of raw) for (const l of mapRead(r, swap).labels) { all++; if (loc.cellAt(l.at) >= 0) hit++ } return { hit, all } }
+  const a = score(false), b = score(true)
+  const win = b.hit > a.hit ? { swap: true, ...b } : { swap: false, ...a }
+  return { swap: win.swap, rate: win.all ? win.hit / win.all : 0, read: win.all }
 }
 
 export interface VisionReport {
@@ -95,15 +218,8 @@ export interface VisionReport {
   dropped: { parks: number; roads: number; oversize: number; invalid: number; overLimit: number }
   overlaps: [string, string][]
   tiles: { n: number; failed: number }
-}
-
-const inside = (pt: Pt, poly: Pt[]): boolean => {
-  let c = false
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, yi] = poly[i], [xj, yj] = poly[j]
-    if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < ((xj - xi) * (pt[1] - yi)) / (yj - yi) + xi) c = !c
-  }
-  return c
+  read: number            // numbers the AI read (a number seen in two overlapping tiles counts twice)
+  placed: number          // of those, how many landed in (or right beside) a plot cell
 }
 
 /** Put the numbers the AI read onto the exact cells the picture shows. Corners are never changed. */
@@ -111,30 +227,18 @@ export function assignLabels(result: CellResult, reads: { labels: TileLabel[]; s
   const plots = result.plots
   const report: VisionReport = {
     cells: result.cells.length, plots: 0, numbered: 0, unnumbered: [], duplicates: [], conflicts: [], unplaced: 0, skippedByAi: 0,
-    dropped: { parks: result.counts.park, roads: result.counts.road + result.counts.outside, oversize: result.counts.oversize, invalid: 0, overLimit: 0 }, overlaps: [], tiles,
+    dropped: { parks: result.counts.park, roads: result.counts.road + result.counts.outside, oversize: result.counts.oversize, invalid: 0, overLimit: 0 }, overlaps: [], tiles, read: 0, placed: 0,
   }
-  // Spatial lookup: a coarse grid over the picture.
-  const G = 32
-  const grid = new Map<number, number[]>()
-  plots.forEach((c, i) => {
-    const x0 = Math.floor(c.bbox[0] * G), x1 = Math.min(G - 1, Math.floor(c.bbox[2] * G)), y0 = Math.floor(c.bbox[1] * G), y1 = Math.min(G - 1, Math.floor(c.bbox[3] * G))
-    for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) { const k = gy * G + gx; (grid.get(k) ?? grid.set(k, []).get(k)!).push(i) }
-  })
-  const near = (p: Pt): number[] => grid.get(Math.min(G - 1, Math.floor(p[1] * G)) * G + Math.min(G - 1, Math.floor(p[0] * G))) ?? []
-  const cellAt = (p: Pt): number => { for (const i of near(p)) if (inside(p, plots[i].points)) return i; return -1 }
-  const reach = Math.sqrt(Math.max(result.medianArea, 1e-9)) * 0.7
-  const nearest = (p: Pt): number => {
-    let best = -1, bd = reach
-    for (let i = 0; i < plots.length; i++) { const d = Math.hypot(plots[i].centre[0] - p[0], plots[i].centre[1] - p[1]); if (d < bd) { bd = d; best = i } }
-    return best
-  }
+  const { cellAt, nearest } = locator(result)
   const votes: Map<string, number>[] = plots.map(() => new Map())
   const skipped = new Set<number>()
   for (const t of reads) {
     for (const l of t.labels) {
       let i = cellAt(l.at)
       if (i < 0) i = nearest(l.at)
+      report.read += 1
       if (i < 0) { report.unplaced += 1; continue }
+      report.placed += 1
       votes[i].set(l.text, (votes[i].get(l.text) ?? 0) + 1)
     }
     for (const k of t.skips) { const i = cellAt(k.at); if (i >= 0) skipped.add(i) }
