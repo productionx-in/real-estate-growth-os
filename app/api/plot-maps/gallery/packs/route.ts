@@ -1,6 +1,6 @@
 // POST /api/plot-maps/gallery/packs — Virtual Sales Gallery typology packs for one project (owners, admins, managers;
 // Inventory on; the project's Interactive Plot Map add-on active). Actions: create / delete a unit type, add / remove a
-// floor tab, startPlan → a one-time URL for a plan picture (≤16 MB), finishPlan → the server checks and stores WebP
+// floor tab, startPlan → a one-time URL for a plan picture (≤16 MB), finishTurntable / clearTurntable (24-36 pictures → a drag-to-spin turn-around), finishPlan → the server checks and stores WebP
 // desktop + mobile derivatives, setRooms (Room Specifications), assign units to a type. Never stores images in the
 // database. Strict input, rate-limited, audited.
 import { NextResponse, type NextRequest } from 'next/server'
@@ -9,7 +9,7 @@ import { gatePlotMapWrite } from '@/lib/plots/gate'
 import { createServiceClient } from '@/lib/supabase/server'
 import { checkDistributedRateLimit } from '@/lib/integrations/webhooks/rate-limiter'
 import { startAerialUpload } from '@/lib/plots/gallery-server'
-import { addFloor, assignUnits, createPack, deletePack, finishPlanUpload, removeFloor, setRooms } from '@/lib/plots/typology-server'
+import { addFloor, assignUnits, clearTurntable, createPack, deletePack, finishPlanUpload, finishTurntable, removeFloor, setRooms } from '@/lib/plots/typology-server'
 
 export const maxDuration = 60
 
@@ -30,6 +30,8 @@ const Body = z.discriminatedUnion('action', [
   z.object({ action: z.literal('startPlan'), ...ids }).strict(),
   z.object({ action: z.literal('finishPlan'), ...ids, visualId: uuid, floorId: uuid, path: z.string().max(200) }).strict(),
   z.object({ action: z.literal('setRooms'), ...ids, visualId: uuid, floorId: uuid, rooms: z.array(Room).max(60) }).strict(),
+  z.object({ action: z.literal('finishTurntable'), ...ids, visualId: uuid, items: z.array(z.object({ path: z.string().max(200), name: z.string().max(200) }).strict()).min(1).max(40) }).strict(),
+  z.object({ action: z.literal('clearTurntable'), ...ids, visualId: uuid }).strict(),
   z.object({ action: z.literal('assign'), ...ids, visualId: uuid.nullable(), unitIds: z.array(uuid).min(1).max(500) }).strict(),
 ])
 
@@ -43,7 +45,7 @@ export async function POST(request: NextRequest) {
     return data?.id ?? null
   })
   if ('response' in g) return g.response
-  const limit = await checkDistributedRateLimit({ key: `gallery-packs:${g.context.profile.id}`, limit: 40, windowMs: 60_000 })
+  const limit = await checkDistributedRateLimit({ key: `gallery-packs:${g.context.profile.id}`, limit: 120, windowMs: 60_000 })
   if (!limit.allowed) return NextResponse.json({ error: 'Too many attempts. Please wait a moment.' }, { status: 429 })
   const base = { orgId: b.orgId, projectId: g.projectId }
   const profileId = g.context.profile.id
@@ -61,6 +63,8 @@ export async function POST(request: NextRequest) {
     }
     case 'finishPlan': return out(await finishPlanUpload(db, { ...base, profileId, visualId: b.visualId, floorId: b.floorId, path: b.path }))
     case 'setRooms': return out(await setRooms(db, { ...base, visualId: b.visualId, floorId: b.floorId, rooms: b.rooms }))
+    case 'finishTurntable': return out(await finishTurntable(db, { ...base, profileId, visualId: b.visualId, items: b.items }))
+    case 'clearTurntable': return out(await clearTurntable(db, { ...base, profileId, visualId: b.visualId }))
     case 'assign': return out(await assignUnits(db, { ...base, profileId, visualId: b.visualId, unitIds: b.unitIds }))
   }
 }

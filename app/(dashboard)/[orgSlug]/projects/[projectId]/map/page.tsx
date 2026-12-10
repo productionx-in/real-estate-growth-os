@@ -35,11 +35,12 @@ import { GalleryViewer } from '@/components/gallery/GalleryViewer'
 import { aerialUrls, galleryVisible, getGallerySettings } from '@/lib/plots/gallery-server'
 import { TypologyAdmin } from '@/components/gallery/TypologyAdmin'
 import { FloorViewer, type ViewerFloor } from '@/components/gallery/FloorViewer'
+import { TurntableViewer } from '@/components/gallery/TurntableViewer'
 import { TourViewer } from '@/components/gallery/TourViewer'
 import { TourAdmin } from '@/components/gallery/TourAdmin'
 import { getTour, sceneUrls } from '@/lib/plots/tour-server'
 import { getMicrositeByProject } from '@/lib/automation/microsite'
-import { listPacks, planUrls } from '@/lib/plots/typology-server'
+import { listPacks, planUrls, turntableUrls } from '@/lib/plots/typology-server'
 
 export const metadata: Metadata = { title: 'Plot map' }
 export const dynamic = 'force-dynamic'
@@ -115,6 +116,7 @@ export default async function ProjectMapPage({ params, searchParams }: {
   const tourScenes = tour ? await sceneUrls(db, org.id, projectId, tour.scenes) : []
   const tourSlug = showGallery && tour?.isPublic ? (await getMicrositeByProject(projectId))?.slug ?? null : null
   const packFloors = new Map<string, ViewerFloor[]>()
+  const packTurns = new Map<string, string[]>()
   let adminUnits: { id: string; unitNumber: string; visualTypeId: string | null }[] = []
   if (showGallery) {
     let signed = 0 // sign at most 30 floor plans per page view (10-minute links)
@@ -126,6 +128,11 @@ export default async function ProjectMapPage({ params, searchParams }: {
         floors.push({ id: f.id, label: f.label, plan, rooms: f.rooms })
       }
       packFloors.set(p.id, floors)
+    }
+    for (const p of packs) {
+      if (p.viewMode !== 'turntable') continue
+      const urls = await turntableUrls(db, org.id, projectId, p.framesPrefix, p.frameCount)
+      if (urls) packTurns.set(p.id, urls)
     }
     if (isManager) {
       const { data: us } = await db.from('inventory_items').select('id, unit_number, visual_type_id').eq('org_id', org.id).eq('project_id', projectId).order('unit_number').limit(2000)
@@ -205,8 +212,9 @@ export default async function ProjectMapPage({ params, searchParams }: {
               <GalleryViewer mode="team" viewBox={live.viewBox} geometry={live.geometry} plots={live.plots} showPrices unitHref={back.href} actions={canAct} northDeg={live.northDeg}
                 image={aerial ? { href: aerial.desktop, mobileHref: aerial.mobile, width: live.image?.width ?? aerial.width, height: live.image?.height ?? aerial.height } : { href: live.image!.href, width: live.image!.width, height: live.image!.height }} />
             )}
+            {packs.filter((p) => packTurns.has(p.id)).map((p) => <TurntableViewer key={`t-${p.id}`} name={p.name} frames={packTurns.get(p.id)!} />)}
             {packs.filter((p) => p.floors.length).map((p) => <FloorViewer key={p.id} name={p.name} floors={packFloors.get(p.id) ?? []} />)}
-            {isManager && <TypologyAdmin orgId={org.id} projectId={projectId} packs={packs} units={adminUnits} />}
+            {isManager && <TypologyAdmin orgId={org.id} projectId={projectId} packs={packs} units={adminUnits} plans={Object.fromEntries([...packFloors.values()].flat().filter((f) => f.plan).map((f) => [f.id, { url: f.plan!.mobile, width: f.plan!.width, height: f.plan!.height }]))} />}
             {tourScenes.length > 0 && <TourViewer scenes={tourScenes} />}
             {isManager && tour && <TourAdmin orgId={org.id} projectId={projectId} scenes={tour.scenes.map((t) => ({ id: t.id, name: t.name }))} isPublic={tour.isPublic} publicUrl={tourSlug ? `/p/${tourSlug}/tour` : null} />}
           </>

@@ -66,3 +66,23 @@ export const validFrameCount = (n: number) => Number.isInteger(n) && n >= TYPOLO
 
 /** Next/previous frame with wrap-around (drag to spin). */
 export const wrapFrame = (i: number, count: number) => ((i % count) + count) % count
+
+/** Natural filename order (frame2 before frame10), so a folder of numbered renders spins in the right order. */
+export const naturalCompare = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' })
+
+/** Storage prefix of a unit type's turntable: <org>/<project>/turn-<visual8>-<stamp> (frames are <prefix>-NN.webp). */
+export const turntablePrefix = (orgId: string, projectId: string, visualId: string, stamp: string) => `${orgId}/${projectId}/turn-${visualId.slice(0, 8)}-${stamp}`
+
+/** Turntable frames are stored at most this wide (a turn-around needs no more; 36 of them stay light). */
+export const TURNTABLE_MAX_PX = 1280
+
+/** Frame shown after dragging dx pixels from startFrame across a viewer of the given width (one full width = one full turn). */
+export const frameAfterDrag = (startFrame: number, dx: number, width: number, count: number) =>
+  wrapFrame(startFrame - Math.round((dx / Math.max(1, width)) * count), count)
+
+/** A pin placed by tapping a plan: fractions of the image, clamped to the plan and rounded as stored. */
+export function pinFromPoint(clientX: number, clientY: number, rect: { left: number; top: number; width: number; height: number }): { x: number; y: number } | null {
+  if (!(rect.width > 0 && rect.height > 0)) return null
+  const c = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 1e4) / 1e4
+  return { x: c((clientX - rect.left) / rect.width), y: c((clientY - rect.top) / rect.height) }
+}
