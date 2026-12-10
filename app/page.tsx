@@ -18,6 +18,8 @@ import { SourcesFlow } from '@/components/marketing/motion/SourcesFlow'
 import { BeforeAfterCard } from '@/components/marketing/motion/BeforeAfterCard'
 import { RioShowcase } from '@/components/marketing/motion/RioShowcase'
 import { InventoryCostBento } from '@/components/marketing/motion/InventoryCostBento'
+import { StepsRail } from '@/components/marketing/motion/StepsRail'
+import { ImportFlow } from '@/components/marketing/motion/ImportFlow'
 import { PartnerReceipt } from '@/components/marketing/motion/PartnerReceipt'
 import { JsonLd, faqJsonLd, howToJsonLd, serviceJsonLd } from '@/components/marketing/JsonLd'
 
@@ -140,7 +142,8 @@ export default async function HomePage() {
           <div className="mx-auto max-w-6xl px-4 sm:px-6 py-20">
             {howItWorks.eyebrow && <p className="text-[13px] font-semibold uppercase tracking-wider text-[#a5b4fc]">{howItWorks.eyebrow}</p>}
             <h2 id="how-heading" className="mt-2 text-[30px] sm:text-[36px] font-bold tracking-tight">{howItWorks.headline}</h2>
-            <ol className="mt-12 grid gap-6 md:grid-cols-4">
+            <StepsRail />
+            <ol className="mt-8 grid gap-6 md:grid-cols-4">
               {howItWorks.items.map((s, i) => {
                 const Icon = icon(STEP_ICONS, i)
                 return (
@@ -268,6 +271,8 @@ export default async function HomePage() {
                 </SiteLink>
               )}
             </div>
+            <div>
+            <ImportFlow />
             <ul className="space-y-4">
               {migration.items.map((m) => (
                 <li key={m.title} className="ceramic flex gap-3 p-5">
@@ -279,6 +284,7 @@ export default async function HomePage() {
                 </li>
               ))}
             </ul>
+            </div>
           </div>
         </section>
       )}
