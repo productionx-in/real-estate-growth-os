@@ -7,6 +7,7 @@ import { createServiceClient } from '@/lib/supabase/server'
 import { PageShell } from '@/components/layout/PageShell'
 import { ProjectDetailTabs } from '@/components/projects/ProjectDetailTabs'
 import { getVerifiedWorkspace } from '@/lib/dal/workspace'
+import { WalkInPanel } from '@/components/walk-in/WalkInPanel'
 import { DeleteProjectDialog } from '@/components/projects/DeleteProjectDialog'
 import { PROJECT_CATEGORY_LABELS, type ProjectCategory } from '@/types/inventory'
 
@@ -148,6 +149,8 @@ export default async function ProjectDetailPage({ params }: PageProps) {
           Back to projects
         </Link>
       </div>
+
+      {isManager ? <div className="mb-4"><WalkInPanel projectId={projectId} projectName={project.name} canManage={isManager} /></div> : null}
 
       <ProjectDetailTabs
         project={{

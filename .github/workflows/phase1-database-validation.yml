@@ -248,6 +248,7 @@ jobs:
           node tests/db-integration/p86-unit-type-visuals.test.mjs 2>&1 | tee diagnostics/p86-unit-type-visuals.log
           node tests/db-integration/p87-gallery-tour.test.mjs 2>&1 | tee diagnostics/p87-gallery-tour.log
           node tests/db-integration/p88-plot-map-measurements.test.mjs 2>&1 | tee diagnostics/p88-plot-map-measurements.log
+          node tests/db-integration/p89-walk-in.test.mjs 2>&1 | tee diagnostics/p89-walk-in.log
           node tests/db-integration/p89-migrate-on-deploy.test.mjs 2>&1 | tee diagnostics/p89-migrate-on-deploy.log
           node tests/db-integration/p67-partner-registration.test.mjs 2>&1 | tee diagnostics/p67-partner-registration.log
           node tests/db-integration/p68-rls-audit.test.mjs 2>&1 | tee diagnostics/p68-rls-audit.log
