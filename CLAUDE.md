@@ -22,6 +22,9 @@ Invoke by name when the task is known (`/ui-ux-pro-max`, `/postgres-patterns`). 
 - **Merging to `main` deploys to production and applies migrations to the production database.**
   No merge, deploy or production migration without the owner's explicit approval. Check production
   read-only before and after every migration.
+  Production builds apply pending migrations themselves (`scripts/migrate-production.mjs`, one transaction per
+  file, needs `MIGRATIONS_DATABASE_URL` in Vercel Production); a failed migration fails the build. Migrations using
+  `CONCURRENTLY` are refused there and must be applied by hand.
 - Every protected operation is authorised on the server (`lib/auth/tenant.ts`, `lib/auth/permissions.ts`,
   `lib/auth/platform.ts`). The UI only hides what the server already refuses.
 - Every query is scoped by organisation. New tables: RLS on, explicit grants, cross-tenant negative tests.
