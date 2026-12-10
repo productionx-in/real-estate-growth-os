@@ -56,6 +56,8 @@ export interface EngineReport extends Partial<TraceReport> {
   /** Vision Extract: outlines come from the drawn lines; the model only read numbers. `cropped`: who set the layout area. */
   vision?: { model: string; cells: number; tiles: number; tilesFailed: number; skippedByAi: number; unplaced: number; conflicts: string[]; cropped: 'staff' | 'auto' | 'none'; read?: number; placed?: number; swapped?: boolean; numbering?: string | null; style?: string; zones?: string[] }
   /** Vision Extract: cells set aside (green parks, roads/outside, boundary-sized or tiny shapes), unusable shapes, over the limit. */
+  phase?: 'layout' | 'numbers'
+  layout?: { textRemoved: number; rectified: number; snapped: number; overlapDropped: number; blocks: number; blockSizes: number[] }
   visionDropped?: { parks: number; roads: number; oversize: number; invalid: number; overLimit: number }
   /** PDF: the page the engine used, and how many closed outlines each page had. */
   page?: number
