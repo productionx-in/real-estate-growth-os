@@ -20,6 +20,7 @@ or chat. `NEXT_PUBLIC_*` values are public by design (they are built into the br
 | `REGROW_MODEL_OPENAI` | | with OpenAI | The OpenAI model name to use (no default). |
 | `GEMINI_API_KEY` | secret | optional | Rio's AI on Google Gemini. Needs `REGROW_MODEL_GEMINI`. Mark Sensitive. |
 | `REGROW_MODEL_GEMINI` | | with Gemini | The Gemini model name to use (no default). |
+| `REGROW_MODEL_GEMINI_VISION` | | optional | A different Gemini model for Console → Map requests → Rio Vision Extract (AI); falls back to `REGROW_MODEL_GEMINI`. Vision Extract is off until a key and a model are set. |
 | `REGROW_ASSISTANT_PROVIDER` | | optional | `anthropic`, `openai` or `gemini`: tried first; other configured providers are fallbacks. Without any key Rio uses its offline answers. |
 | `ENCRYPTION_KEY` | secret | yes | Encrypts stored integration credentials |
 | `JOB_WORKER_SECRET` | secret | yes | ≥ 32 chars; must equal Vault secret `regrow_job_worker_secret` (`JOB_WORKER_SETUP.md`) |

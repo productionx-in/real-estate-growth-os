@@ -51,7 +51,11 @@ const COLUMNS = 'id, org_id, project_id, layout_id, file_kind, file_name, file_b
 
 export interface EngineReport extends Partial<TraceReport> {
   source: MapFileKind
-  mode: 'traced' | 'image'
+  mode: 'traced' | 'image' | 'vision'
+  /** Vision Extract (AI) only: the model that read the picture, and how many outlines it proposed before checks. */
+  vision?: { model: string; found: number }
+  /** Vision Extract: outlines the checks dropped (corners off the page, boundary-sized, tiny, over the limit). */
+  visionDropped?: { invalid: number; tooLarge: number; tooSmall: number; overLimit: number }
   /** PDF: the page the engine used, and how many closed outlines each page had. */
   page?: number
   pages?: { page: number; closed: number }[]
@@ -346,7 +350,7 @@ export async function runMapEngine(db: Db, args: { id: string; staffUserId: stri
         report.pages = pages.map((p) => ({ page: p.page, closed: p.closed }))
         const chosen = args.page ? pages.find((p) => p.page === args.page) : [...pages].sort((a, b) => b.closed - a.closed || a.page - b.page)[0]
         if (!chosen) return fail(400, 'That page is not in the PDF.')
-        if (chosen.closed < 3) return fail(422, 'This PDF has no vector outlines on that page (it looks scanned or flattened). Ask the client for the DXF, or for a PNG/JPG to draw on by hand.')
+        if (chosen.closed < 3) return fail(422, 'This PDF has no vector outlines on that page (it looks scanned or flattened). Use Rio Vision Extract (AI), ask the client for the DXF, or draw the plots by hand.')
         report.page = chosen.page
         drawing = chosen.drawing
       }
@@ -363,6 +367,14 @@ export async function runMapEngine(db: Db, args: { id: string; staffUserId: stri
     return fail(422, 'The file could not be read. Ask the client to export it again.')
   }
 
+  return persistDraft(db, { r, staffUserId: args.staffUserId, rendered, shapes, report })
+}
+
+/** Saves the engine's (or Vision Extract's) result as a new DRAFT version of the project's map: the page image, its
+ *  document, the outlines, and the request moved to "processing". Nothing is linked, approved or published. */
+export async function persistDraft(db: Db, args: { r: MapRequest; staffUserId: string; rendered: RenderedPage; shapes: { label: string; points: Pt[] }[]; report: EngineReport }):
+  Promise<{ ok: true; versionId: string; report: EngineReport } | Fail> {
+  const { r, rendered, shapes, report } = args
   const layoutId = await layoutFor(db, r)
   if (!layoutId) return fail(500, 'Could not prepare the project’s map.')
   const docId = crypto.randomUUID(), versionId = crypto.randomUUID()
@@ -385,7 +397,7 @@ export async function runMapEngine(db: Db, args: { id: string; staffUserId: stri
   const { error: vErr } = await db.from('plot_map_versions').insert({
     id: versionId, org_id: r.org_id, project_id: r.project_id, layout_id: layoutId, document_id: docId, version_no: Number(no ?? 1), page: 1, rotation: 0,
     status: 'draft', render_status: 'ready', image_path: pagePath, thumb_path: thumbPath, image_width: rendered.width, image_height: rendered.height,
-    render: { renderer: report.mode === 'traced' ? 'rio-trace' : 'rio-image', rendererVersion: '1', source: r.file_kind, sourcePage: report.page ?? 1, longEdge: Math.max(rendered.width, rendered.height) },
+    render: { renderer: report.mode === 'traced' ? 'rio-trace' : report.mode === 'vision' ? 'rio-vision' : 'rio-image', rendererVersion: '1', source: r.file_kind, sourcePage: report.page ?? 1, longEdge: Math.max(rendered.width, rendered.height) },
   })
   if (vErr) { await cleanup(); return fail(500, 'Could not save the map version.') }
   for (let i = 0; i < shapes.length; i += 500) {

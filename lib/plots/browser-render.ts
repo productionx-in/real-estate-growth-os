@@ -99,3 +99,11 @@ export function plannedSize(page: { width: number; height: number }, rotation: R
   const { width, height } = expectedRender(page, rotation, kind)
   return { width, height }
 }
+
+/** One PDF page as a JPEG for Rio Vision Extract (AI): long edge at most `longEdge`, white background, no rotation change. */
+export async function renderPageJpeg(doc: PdfDoc, pageNo: number, longEdge = 2560, quality = 0.85): Promise<Blob> {
+  const { c } = await draw({ kind: 'pdf', doc }, pageNo, 0, null, longEdge)
+  const blob = await new Promise<Blob>((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not encode the image.'))), 'image/jpeg', quality))
+  c.width = 0; c.height = 0
+  return blob
+}
