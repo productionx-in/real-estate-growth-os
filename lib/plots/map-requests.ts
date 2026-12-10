@@ -17,6 +17,7 @@ import { svgDrawing } from '@/lib/plots/trace/svg-geom'
 import { traceDrawing, type TraceReport } from '@/lib/plots/trace/trace'
 import { renderRaster, renderTrace, type RenderedPage } from '@/lib/plots/trace/render'
 import type { Pt } from '@/lib/plots/geometry'
+import { cleanAttrs, cleanMeasure, reconcile, type RecIssue, type SheetUnit, type ShapeAttrs, type VersionMeasure } from '@/lib/plots/measure'
 
 type Db = SupabaseClient
 
@@ -57,6 +58,8 @@ export interface EngineReport extends Partial<TraceReport> {
   vision?: { model: string; cells: number; tiles: number; tilesFailed: number; skippedByAi: number; unplaced: number; conflicts: string[]; cropped: 'staff' | 'auto' | 'none'; read?: number; placed?: number; swapped?: boolean; numbering?: string | null; style?: string; zones?: string[] }
   /** Vision Extract: cells set aside (green parks, roads/outside, boundary-sized or tiny shapes), unusable shapes, over the limit. */
   phase?: 'layout' | 'numbers'
+  /** What the AI read printed with the plots (Rio universal P2). */
+  measure?: { withDims: number; withArea: number; withFacing: number; roads: number; scale: { source: 'dimensions'; samples: number; spread: number } | null }
   layout?: { readBy?: 'grid' | 'blocks'; /** How the picture was prepared: light handling, gap closing (px), straightening. */ prep?: { binarize: 'global' | 'adaptive'; close: number; skewDeg: number; perspective: boolean }; textRemoved: number; rectified: number; snapped: number; overlapDropped: number; blocks: number; blockSizes: number[] }
   visionDropped?: { parks: number; roads: number; oversize: number; invalid: number; overLimit: number }
   /** PDF: the page the engine used, and how many closed outlines each page had. */
@@ -208,19 +211,26 @@ export interface MapPreview {
   unmatchedPlots: string[]
   unitsWithoutPlot: string[]
   flagged: string[]
+  /** Plot sizes against the workspace's own inventory (20260145): every plot that disagrees, plus counts. Square feet. */
+  sizes: SizeCheck
+}
+export interface SizeCheck {
+  checked: number; ok: number; scaled: boolean
+  rows: { label: string; unitNumber: string | null; mapSqft: number | null; measuredSqft: number | null; sheetSqft: number | null; mapFacing: string | null; sheetFacing: string | null; issues: RecIssue[] }[]
 }
 
 /** What the workspace sees for a preview waiting for it: the page, the outlines and the suggested links. */
 export async function mapPreview(db: Db, orgId: string, r: MapRequest): Promise<MapPreview | null> {
   if (r.status !== 'preview_sent' || !r.version_id) return null
-  const { data: v } = await db.from('plot_map_versions').select('id, image_path, image_width, image_height, render_status, backdrop_path').eq('org_id', orgId).eq('id', r.version_id).maybeSingle()
+  const { data: v } = await db.from('plot_map_versions').select('id, image_path, image_width, image_height, render_status, backdrop_path, measure').eq('org_id', orgId).eq('id', r.version_id).maybeSingle()
   if (!v || v.render_status !== 'ready') return null
   const [{ data: shapes }, { data: units }, signed] = await Promise.all([
-    db.from('plot_map_shapes').select('id, label, points, unit_id').eq('org_id', orgId).eq('version_id', v.id).order('label').limit(2000),
-    db.from('inventory_items').select('id, unit_number').eq('org_id', orgId).eq('project_id', r.project_id).limit(10_000),
+    db.from('plot_map_shapes').select('id, label, points, unit_id, attrs').eq('org_id', orgId).eq('version_id', v.id).order('label').limit(2000),
+    db.from('inventory_items').select('id, unit_number, area_value, area_unit, plot_area, plot_dimensions, facing, road_width_ft').eq('org_id', orgId).eq('project_id', r.project_id).limit(10_000),
     db.storage.from(PLOT_MAP_BUCKET).createSignedUrl(v.backdrop_path ?? v.image_path, 600),
   ])
-  const list = (shapes ?? []) as { id: string; label: string; points: Pt[]; unit_id: string | null }[]
+  const list = (shapes ?? []) as { id: string; label: string; points: Pt[]; unit_id: string | null; attrs?: unknown }[]
+  const sizes = sizeCheck(list, (units ?? []) as SheetUnit[], v.measure, { width: v.image_width!, height: v.image_height! })
   const linkedUnits = new Set(list.map((s) => s.unit_id).filter(Boolean))
   const open = list.filter((s) => !s.unit_id)
   const free = ((units ?? []) as { id: string; unit_number: string }[]).filter((u) => !linkedUnits.has(u.id))
@@ -233,6 +243,19 @@ export async function mapPreview(db: Db, orgId: string, r: MapRequest): Promise<
     suggestions: m.links.map((l) => ({ shapeId: byLabel.get(l.shapeKey)!, label: l.shapeKey, unitId: l.unitId, unitNumber: l.unitNumber })),
     unmatchedPlots: m.unmatchedShapes, unitsWithoutPlot: m.unitsWithoutShape,
     flagged: [...(report?.unnumbered ?? []), ...(report?.duplicates ?? [])].filter((l) => list.some((s) => s.label.startsWith(l))),
+    sizes,
+  }
+}
+
+/** Each plot's printed (and, with a scale, measured) size, facing and road against the unit of the same number in the
+ *  workspace's own sheet. Workspace-side only: staff see counts (lib/plots/studio-server.ts). */
+export function sizeCheck(list: { label: string; points: Pt[]; unit_id: string | null; attrs?: unknown }[], units: SheetUnit[], measure: unknown, page: { width: number; height: number }): SizeCheck {
+  const scale = cleanMeasure(measure, page).scale ?? null
+  const rec = reconcile(list.map((s) => ({ label: s.label, points: s.points, attrs: cleanAttrs(s.attrs), unitId: s.unit_id })), units, scale)
+  const num = new Map(units.map((u) => [u.id, String(u.unit_number)]))
+  return {
+    checked: rec.rows.length, ok: rec.ok, scaled: !!scale,
+    rows: rec.rows.filter((x) => x.issues.length).slice(0, 300).map((x) => ({ label: x.label, unitNumber: x.unitId ? num.get(x.unitId) ?? null : null, mapSqft: x.mapSqft, measuredSqft: x.measuredSqft, sheetSqft: x.sheetSqft, mapFacing: x.mapFacing, sheetFacing: x.sheetFacing, issues: x.issues })),
   }
 }
 
@@ -382,7 +405,7 @@ export async function runMapEngine(db: Db, args: { id: string; staffUserId: stri
 
 /** Saves the engine's (or Vision Extract's) result as a new DRAFT version of the project's map: the page image, its
  *  document, the outlines, and the request moved to "processing". Nothing is linked, approved or published. */
-export async function persistDraft(db: Db, args: { r: MapRequest; staffUserId: string; rendered: RenderedPage; shapes: { label: string; points: Pt[] }[]; report: EngineReport }):
+export async function persistDraft(db: Db, args: { r: MapRequest; staffUserId: string; rendered: RenderedPage; shapes: { label: string; points: Pt[]; attrs?: ShapeAttrs }[]; report: EngineReport; /** Scale and road widths read from the page (migration 20260145). */ measure?: VersionMeasure }):
   Promise<{ ok: true; versionId: string; report: EngineReport } | Fail> {
   const { r, rendered, shapes, report } = args
   const layoutId = await layoutFor(db, r)
@@ -407,12 +430,13 @@ export async function persistDraft(db: Db, args: { r: MapRequest; staffUserId: s
   const { error: vErr } = await db.from('plot_map_versions').insert({
     id: versionId, org_id: r.org_id, project_id: r.project_id, layout_id: layoutId, document_id: docId, version_no: Number(no ?? 1), page: 1, rotation: 0,
     status: 'draft', render_status: 'ready', image_path: pagePath, thumb_path: thumbPath, image_width: rendered.width, image_height: rendered.height,
+    ...(args.measure ? { measure: args.measure } : {}),
     render: { renderer: report.mode === 'traced' ? 'rio-trace' : report.mode === 'vision' ? 'rio-vision' : 'rio-image', rendererVersion: '1', source: r.file_kind, sourcePage: report.page ?? 1, longEdge: Math.max(rendered.width, rendered.height) },
   })
   if (vErr) { await cleanup(); return fail(500, 'Could not save the map version.') }
   for (let i = 0; i < shapes.length; i += 500) {
     const { error } = await db.from('plot_map_shapes').insert(shapes.slice(i, i + 500).map((s) => ({
-      org_id: r.org_id, project_id: r.project_id, version_id: versionId, label: s.label, kind: 'polygon', points: s.points, source: 'auto_trace',
+      org_id: r.org_id, project_id: r.project_id, version_id: versionId, label: s.label, kind: 'polygon', points: s.points, source: 'auto_trace', attrs: cleanAttrs(s.attrs),
     })))
     if (error) return fail(500, 'The outlines could not be saved. Run the engine again.')
   }

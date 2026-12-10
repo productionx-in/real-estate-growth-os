@@ -6,6 +6,7 @@
 //   * setBackdrop       — a rendered 3D / 2D image shown 1:1 behind the outlines (PNG/JPG/WebP ≤ 15 MB → PNG).
 //   * createFixDraft / publishFix — correct a live map without taking it down.
 //   * layoutLifecycle   — pause, resume, archive (soft delete), restore.
+//   * versionMeasurements / setScale — printed and measured plot sizes; the 1-edge scale (20260145). Inventory: counts only.
 // The workspace hears about lifecycle changes and published fixes in-app and by e-mail (announce(): deduped, fail-safe).
 import crypto from 'node:crypto'
 import sharp from 'sharp'
@@ -15,6 +16,7 @@ import { matchShapes } from '@/lib/plots/match'
 import { announce } from '@/lib/notifications/announce'
 import { BACKDROP_LIMITS, ImportError, backdropFits, mergeImport, parseBlenderJson, parseSvgImport, studioQa, type DraftShape, type StudioQa } from '@/lib/plots/studio'
 import type { Pt } from '@/lib/plots/geometry'
+import { cleanAttrs, cleanMeasure, measuredSqft, reconcile, scaleFromEdge, type LengthUnit, type MapScale, type SheetUnit } from '@/lib/plots/measure'
 
 type Db = SupabaseClient
 type Fail = { ok: false; status: number; error: string }
@@ -237,4 +239,57 @@ export async function staffLayoutQueue(client: Db, statuses: ('published' | 'pau
   const count = new Map<string, number>()
   for (const s of (linked ?? []) as { version_id: string }[]) count.set(s.version_id, (count.get(s.version_id) ?? 0) + 1)
   return rows.map((r) => ({ ...r, orgName: on.get(r.org_id) ?? 'Workspace', projectName: pn.get(r.project_id) ?? 'Project', linkedUnits: r.published_version_id ? count.get(r.published_version_id) ?? 0 : 0 }))
+}
+
+// ── Measurements (20260145) ───────────────────────────────────────────────────────────────────────────────────
+
+export interface StudioMeasurements {
+  scale: MapScale | null
+  roads: number
+  plots: { label: string; dims: string | null; areaText: string | null; areaSqft: number | null; measuredSqft: number | null; facing: string | null; roadFt: number | null; off: boolean }[]
+  /** Against the workspace's inventory sheet: counts only. Staff never see unit details; the workspace sees each row. */
+  sheet: { ok: number; flagged: number; notInSheet: number; missingOnMap: number }
+}
+
+/** Each plot's printed and measured size, and how many plots disagree with the inventory sheet (counts only). */
+export async function versionMeasurements(db: Db, orgId: string, versionId: string): Promise<StudioMeasurements | null> {
+  const v = await version(db, orgId, versionId)
+  if (!v || !v.image_width || !v.image_height) return null
+  const page = { width: v.image_width, height: v.image_height }
+  const [{ data: m }, { data: shapes }, { data: units }] = await Promise.all([
+    db.from('plot_map_versions').select('measure').eq('id', v.id).maybeSingle(),
+    db.from('plot_map_shapes').select('label, points, attrs, unit_id').eq('version_id', v.id).order('label').limit(2000),
+    db.from('inventory_items').select('id, unit_number, area_value, area_unit, plot_area, plot_dimensions, facing, road_width_ft').eq('org_id', orgId).eq('project_id', v.project_id).limit(10_000),
+  ])
+  const measure = cleanMeasure((m as { measure?: unknown } | null)?.measure, page)
+  const scale = measure.scale ?? null
+  const list = ((shapes ?? []) as { label: string; points: Pt[]; attrs: unknown; unit_id: string | null }[]).map((s) => ({ label: s.label, points: s.points, attrs: cleanAttrs(s.attrs), unitId: s.unit_id }))
+  const rec = reconcile(list, (units ?? []) as SheetUnit[], scale)
+  return {
+    scale, roads: measure.roads?.length ?? 0,
+    plots: list.map((s) => {
+      const measured = scale ? measuredSqft(s.points, scale) : null
+      const a = s.attrs
+      return { label: s.label, dims: a.dims ?? null, areaText: a.areaText ?? null, areaSqft: a.areaSqft ?? null, measuredSqft: measured, facing: a.facing ?? null, roadFt: a.roadFt ?? null,
+        off: !!(measured && a.areaSqft && Math.abs(measured - a.areaSqft) / Math.max(measured, a.areaSqft) > 0.075) }
+    }),
+    sheet: { ok: rec.ok, flagged: rec.rows.filter((r) => r.issues.some((i) => i !== 'not_in_sheet')).length, notInSheet: rec.rows.filter((r) => r.issues.includes('not_in_sheet')).length, missingOnMap: rec.missingOnMap.length },
+  }
+}
+
+/** Set the map's scale from one line of known length (staff), or clear it. Kept with the road widths already read. */
+export async function setScale(db: Db, a: { orgId: string; versionId: string; edge: { a: Pt; b: Pt; length: number; unit: LengthUnit } | null }): Promise<{ ok: true; scale: MapScale | null } | Fail> {
+  const v = await version(db, a.orgId, a.versionId)
+  if (!v || !v.image_width || !v.image_height) return fail(404, 'Version not found.')
+  if (!editable(v)) return fail(409, 'Only a draft version can be edited.')
+  if (!(await mayDraw(db, v))) return fail(403, 'Staff may not draw on this version (no open request, fix ticket or workspace permission).')
+  const page = { width: v.image_width, height: v.image_height }
+  const scale = a.edge ? scaleFromEdge(a.edge.a, a.edge.b, a.edge.length, a.edge.unit, page) : null
+  if (a.edge && !scale) return fail(422, 'Draw a longer line and give its real length.')
+  const { data: m } = await db.from('plot_map_versions').select('measure').eq('id', v.id).maybeSingle()
+  const cur = cleanMeasure((m as { measure?: unknown } | null)?.measure, page)
+  const next = { ...(cur.roads ? { roads: cur.roads } : {}), ...(scale ? { scale } : {}) }
+  const { error } = await db.from('plot_map_versions').update({ measure: next }).eq('id', v.id).eq('org_id', a.orgId).in('status', ['draft', 'rejected'])
+  if (error) return /only on a draft/.test(error.message) ? fail(409, 'Only a draft version can be edited.') : fail(500, 'Could not save the scale.')
+  return { ok: true, scale }
 }

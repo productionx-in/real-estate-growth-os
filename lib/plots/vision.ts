@@ -6,6 +6,7 @@
 import { SHAPE_LIMITS, labelKey, normaliseLabel, overlaps, round6, shapeProblem, type Pt } from '@/lib/plots/geometry'
 import { plotNumberOf, simplify, type TraceFlag } from '@/lib/plots/trace/trace'
 import type { CellResult } from '@/lib/plots/cells'
+import { attrsFromText, nearestRoad, parseRoadWidth, type ShapeAttrs } from '@/lib/plots/measure'
 
 /** Where the key and model come from. No model is assumed: it must be named (same variables as Rio's Gemini setup). */
 export function visionConfig(env: Record<string, string | undefined> = process.env): { key: string; model: string } | null {
@@ -86,8 +87,10 @@ export function tilePrompt(style: DocStyle | null): string {
     'Task 1: list every PLOT NUMBER printed inside a plot in this tile, exactly as printed (digits and any letter prefix such as N-46).',
     style?.examples.length ? `This layout numbers its plots like: ${style.examples.join(', ')}.` : '',
     'For each, give box_2d, the tight box around the number\'s text, as [ymin, xmin, ymax, xmax] integers from 0 to 1000 relative to THIS tile (y down from the top, x from the left).',
-    'Ignore any number cut off by the tile edge. Never invent or correct numbers; skip any you cannot read clearly. Do not return road widths, dimensions, areas (sq.yds), coordinates or phase names.',
+    'Ignore any number cut off by the tile edge. Never invent or correct numbers; skip any you cannot read clearly. A road width, dimension or area is never a plot number.',
+    'For each plot number, also copy what is printed inside or right beside THAT plot, exactly as printed, or leave it empty: dims (its dimensions, e.g. 30\'x40\' or 9.14m x 12.19m), area (e.g. 133.33 Sq.Yds, 1200 Sft, 5 Guntas) and facing (e.g. East, NE). Never compute or guess them.',
     'Task 2: list the box_2d of every area in this tile that is NOT a sellable plot: parks, gardens, open space, amenity or utility areas, roundabouts, water bodies, the legend, the title block, north arrow and notes. Say which kind each is.',
+    'Task 3: list every road width printed on a road in this tile (e.g. 40\' WIDE ROAD, 30 FT RD, 12 M ROAD) as text, exactly as printed, with its box_2d.',
   ].filter(Boolean).join(' ')
 }
 /** Kept for callers that want the plain prompt. */
@@ -98,14 +101,16 @@ const BOX = { type: 'ARRAY', items: { type: 'INTEGER' } } as const
 export const TILE_SCHEMA = {
   type: 'OBJECT',
   properties: {
-    labels: { type: 'ARRAY', items: { type: 'OBJECT', properties: { text: { type: 'STRING' }, box_2d: BOX }, required: ['text', 'box_2d'] } },
+    labels: { type: 'ARRAY', items: { type: 'OBJECT', properties: { text: { type: 'STRING' }, box_2d: BOX, dims: { type: 'STRING' }, area: { type: 'STRING' }, facing: { type: 'STRING' } }, required: ['text', 'box_2d'] } },
     skips: { type: 'ARRAY', items: { type: 'OBJECT', properties: { kind: { type: 'STRING' }, box_2d: BOX }, required: ['kind', 'box_2d'] } },
+    roads: { type: 'ARRAY', items: { type: 'OBJECT', properties: { text: { type: 'STRING' }, box_2d: BOX }, required: ['text', 'box_2d'] } },
   },
   required: ['labels', 'skips'],
 } as const
 
 export interface Tile { x: number; y: number; w: number; h: number }
-export interface TileLabel { text: string; at: Pt }
+export interface TileLabel { text: string; at: Pt; /** Dimensions, area, facing printed with the plot (parsed). */ attrs?: ShapeAttrs }
+export interface TileRoad { widthFt: number; at: Pt }
 export interface TileSkip { kind: string; at: Pt }
 
 /** n×n tiles over the picture (fractions), overlapping, each clamped to the picture. */
@@ -122,7 +127,7 @@ export const tilesFor = (plotCells: number): number => (plotCells > 90 ? 3 : plo
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 
 /** What one tile said, still in the tile's own 0–1 space (u across, v down) so the reading order can be checked before it is mapped. */
-export interface RawRead { tile: Tile; labels: { text: string; at: Pt }[]; skips: { kind: string; at: Pt }[] }
+export interface RawRead { tile: Tile; labels: { text: string; at: Pt; attrs?: ShapeAttrs }[]; skips: { kind: string; at: Pt }[]; roads?: TileRoad[] }
 
 /** A box_2d [ymin, xmin, ymax, xmax] (0–1000) or an older {x, y} point → the centre as 0–1 of the tile, or null. */
 function centreOf(o: { box_2d?: unknown; x?: unknown; y?: unknown } | null | undefined): Pt | null {
@@ -144,27 +149,40 @@ export function parseTileAnswer(text: string, tile: Tile): RawRead | null {
   const o = json as { labels?: unknown; skips?: unknown }
   if (!Array.isArray(o?.labels)) return null
   const labels: RawRead['labels'] = []
-  for (const l of o.labels as { text?: unknown; box_2d?: unknown; x?: unknown; y?: unknown }[]) {
+  const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.slice(0, 60) : null)
+  for (const l of o.labels as { text?: unknown; box_2d?: unknown; x?: unknown; y?: unknown; dims?: unknown; area?: unknown; facing?: unknown }[]) {
     if (typeof l?.text !== 'string') continue
     const p = centreOf(l)
     const n = plotNumberOf(normaliseLabel(l.text).slice(0, SHAPE_LIMITS.labelMax))
-    if (p && n) labels.push({ text: n, at: p })
+    if (!p || !n) continue
+    const attrs = attrsFromText({ dims: str(l.dims), area: str(l.area), facing: str(l.facing) })
+    labels.push(Object.keys(attrs).length ? { text: n, at: p, attrs } : { text: n, at: p })
   }
   const skips: RawRead['skips'] = []
   if (Array.isArray(o.skips)) for (const k of o.skips as { kind?: unknown; box_2d?: unknown; x?: unknown; y?: unknown }[]) {
     const p = centreOf(k)
     if (p) skips.push({ kind: typeof k.kind === 'string' ? k.kind.slice(0, 30) : 'other', at: p })
   }
-  return { tile, labels, skips }
+  const roads: TileRoad[] = []
+  const ro = (json as { roads?: unknown }).roads
+  if (Array.isArray(ro)) for (const k of ro as { text?: unknown; box_2d?: unknown }[]) {
+    const p = centreOf(k), w = typeof k?.text === 'string' ? parseRoadWidth(k.text.slice(0, 60)) : null
+    if (p && w) roads.push({ widthFt: w, at: p })
+  }
+  return { tile, labels, skips, roads }
 }
 
 /** Tile space → the whole picture (0–1 of the cropped parcel). `swap` reads the pair as (v, u) instead. */
-export function mapRead(r: RawRead, swap = false): { labels: TileLabel[]; skips: TileSkip[] } {
+export function mapRead(r: RawRead, swap = false): { labels: TileLabel[]; skips: TileSkip[]; roads: TileRoad[] } {
   const at = (p: Pt): Pt => {
     const [u, v] = swap ? [p[1], p[0]] : p
     return [round6(r.tile.x + u * r.tile.w), round6(r.tile.y + v * r.tile.h)]
   }
-  return { labels: r.labels.map((l) => ({ text: l.text, at: at(l.at) })), skips: r.skips.map((k) => ({ kind: k.kind, at: at(k.at) })) }
+  return {
+    labels: r.labels.map((l) => (l.attrs ? { text: l.text, at: at(l.at), attrs: l.attrs } : { text: l.text, at: at(l.at) })),
+    skips: r.skips.map((k) => ({ kind: k.kind, at: at(k.at) })),
+    roads: (r.roads ?? []).map((k) => ({ widthFt: k.widthFt, at: at(k.at) })),
+  }
 }
 
 const inside = (pt: Pt, poly: Pt[]): boolean => {
@@ -223,7 +241,7 @@ export interface VisionReport {
 }
 
 /** Put the numbers the AI read onto the exact cells the picture shows. Corners are never changed. */
-export function assignLabels(result: CellResult, reads: { labels: TileLabel[]; skips: TileSkip[] }[], tiles: { n: number; failed: number }): { shapes: VisionShape[]; report: VisionReport } {
+export function assignLabels(result: CellResult, reads: { labels: TileLabel[]; skips: TileSkip[]; roads?: TileRoad[] }[], tiles: { n: number; failed: number }): { shapes: VisionShape[]; report: VisionReport; roads: TileRoad[] } {
   const plots = result.plots
   const report: VisionReport = {
     cells: result.cells.length, plots: 0, numbered: 0, unnumbered: [], duplicates: [], conflicts: [], unplaced: 0, skippedByAi: 0,
@@ -231,6 +249,9 @@ export function assignLabels(result: CellResult, reads: { labels: TileLabel[]; s
   }
   const { cellAt, nearest } = locator(result)
   const votes: Map<string, number>[] = plots.map(() => new Map())
+  // What was printed with each number in each cell (dimensions, area, facing): kept per number so the winning one's are used.
+  const printed: Map<string, ShapeAttrs>[] = plots.map(() => new Map())
+  const roads: TileRoad[] = []
   const skipped = new Set<number>()
   for (const t of reads) {
     for (const l of t.labels) {
@@ -240,7 +261,9 @@ export function assignLabels(result: CellResult, reads: { labels: TileLabel[]; s
       if (i < 0) { report.unplaced += 1; continue }
       report.placed += 1
       votes[i].set(l.text, (votes[i].get(l.text) ?? 0) + 1)
+      if (l.attrs) printed[i].set(l.text, { ...l.attrs, ...(printed[i].get(l.text) ?? {}) })
     }
+    for (const rd of t.roads ?? []) if (!roads.some((x) => Math.hypot(x.at[0] - rd.at[0], x.at[1] - rd.at[1]) < 0.01 && x.widthFt === rd.widthFt)) roads.push(rd)
     for (const k of t.skips) { const i = cellAt(k.at); if (i >= 0) skipped.add(i) }
   }
   // A cell the AI marked as a non-plot is dropped only when no tile read a plot number inside it.
@@ -265,7 +288,9 @@ export function assignLabels(result: CellResult, reads: { labels: TileLabel[]; s
       else label = number
     }
     if (shapeProblem({ label, kind: 'polygon', points, unitId: null })) { report.dropped.invalid += 1; if (flags.includes('unnumbered')) unnumbered -= 1; return }
-    shapes.push({ label, kind: 'polygon', points, flags })
+    const attrs: ShapeAttrs = { ...(number ? printed[i].get(number) ?? {} : {}) }
+    if (attrs.roadFt === undefined) { const w = nearestRoad(c.centre, roads, Math.sqrt(Math.max(result.medianArea, 1e-9)) * 1.6); if (w) attrs.roadFt = w }
+    shapes.push({ label, kind: 'polygon', points, flags, ...(Object.keys(attrs).length ? { attrs } : {}) })
     if (flags.includes('unnumbered')) report.unnumbered.push(label)
   })
   report.plots = shapes.length
@@ -276,9 +301,9 @@ export function assignLabels(result: CellResult, reads: { labels: TileLabel[]; s
       if (a.points.length && b.points.length && overlaps(a.points, b.points)) report.overlaps.push([a.label, b.label])
     }
   }
-  return { shapes, report }
+  return { shapes, report, roads }
 }
 
-export interface VisionShape { label: string; kind: 'polygon'; points: Pt[]; flags: TraceFlag[] }
+export interface VisionShape { label: string; kind: 'polygon'; points: Pt[]; flags: TraceFlag[]; attrs?: ShapeAttrs }
 /** More plots than this in one answer is a sign something is wrong. */
 export const VISION_MAX_PLOTS = 600
