@@ -18,7 +18,7 @@ import { getVerifiedWorkspace } from '@/lib/dal/workspace'
 import { getModules } from '@/lib/auth/entitlements'
 import { ADDONS, STATE_INFO, getProjectAddon } from '@/lib/plots/addons'
 import { RequestActivationButton } from '@/components/plots/RequestActivationButton'
-import { Alert, Badge } from '@/components/ui'
+import { Alert, Badge, EmptyState } from '@/components/ui'
 import { getLiveLayout, listLayouts } from '@/lib/dal/plot-layouts'
 import { createServiceClient } from '@/lib/supabase/server'
 import { PlotMap } from '@/components/plots/PlotMap'
@@ -227,9 +227,9 @@ export default async function ProjectMapPage({ params, searchParams }: {
               </details>
             )}</>
         ) : !isManager && towerSet.towers.length === 0 && (
-          <div className="rounded-xl border border-dashed border-default p-8 text-center text-[13px] text-muted">
-            <Link href={back.href} className="inline-flex items-center gap-1 font-medium text-brand"><ArrowLeft aria-hidden className="size-3.5" /> Back to the project</Link>
-            <p className="mt-2">No plot map has been published for this project yet.</p>
+          <div className="rounded-xl border border-dashed border-default">
+            <EmptyState icon={MapPinned} title="No plot map published yet" description="When the layout is approved and published, the live map for this project appears here."
+              action={<Link href={back.href} className="inline-flex items-center gap-1 text-[13px] font-medium text-brand"><ArrowLeft aria-hidden className="size-3.5" /> Back to the project</Link>} />
           </div>
         )}
       </div>

@@ -6,7 +6,8 @@ import { notFound } from 'next/navigation'
 import { getConsoleAccess } from '@/lib/auth/platform'
 import { createServiceClient } from '@/lib/supabase/server'
 import { getSupportOverview, isGrantLive, listGrantsForOrg, SUPPORT_REQUEST_ROLES } from '@/lib/dal/support-access'
-import { Alert, Badge, Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui'
+import { ShieldCheck } from 'lucide-react'
+import { Alert, Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, EmptyState } from '@/components/ui'
 import { LifecycleControl } from '@/components/platform/LifecycleControl'
 import { SupportRequestForm } from '@/components/platform/SupportRequestForm'
 import { GrantActions } from '@/components/platform/GrantActions'
@@ -197,7 +198,7 @@ export default async function PlatformOrgPage({ params }: { params: Promise<{ or
       <Card>
         <CardHeader><CardTitle>Support access history</CardTitle></CardHeader>
         <CardContent className="p-0">
-          {grants.length === 0 ? <p className="px-4 pb-4 text-[13px] text-muted">No requests yet.</p> : (
+          {grants.length === 0 ? <EmptyState compact icon={ShieldCheck} title="No support access requests" description="Requests and grants for this workspace appear here, with who asked and when." /> : (
             <ul className="divide-y divide-[var(--border)]">
               {grants.map((g) => (
                 <li key={g.id} className="space-y-1.5 px-4 py-3 text-[13px]">

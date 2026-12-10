@@ -8,6 +8,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Clock, ExternalLink, MapPin, MessageCircle, Phone, StickyNote } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
+import { StatusPill } from '@/components/ui/badge'
 import { OUTCOME_RULES, type Outcome } from '@/lib/follow-ups/outcomes'
 import type { MyDayLead } from '@/lib/dal/follow-ups'
 
@@ -103,7 +104,7 @@ export function CallingDesk({ orgSlug, waiting, overdue, today }: { orgSlug: str
             <button type="button" onClick={() => setSelectedId(l.id)} disabled={!!done[l.id]} aria-current={sel?.id === l.id ? 'true' : undefined}
               className={cn('flex min-h-12 w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left', sel?.id === l.id ? 'bg-brand-light' : 'hover:bg-surface-hover', done[l.id] && 'opacity-50')}>
               <span className="min-w-0"><span className="block truncate text-[14px] font-medium">{l.name}</span><span className="block truncate text-[12px] text-muted">{done[l.id] ? `✓ ${done[l.id]}` : `${BUCKET[l.bucket]}${l.project ? ` · ${l.project.name}` : ''}`}</span></span>
-              <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium', l.bucket === 'waiting' ? 'bg-danger-bg text-danger' : l.bucket === 'overdue' ? 'bg-warning-bg text-warning' : 'bg-surface-sunken text-muted')}>{BUCKET[l.bucket]}</span>
+              <StatusPill className="shrink-0" tone={l.bucket === 'waiting' ? 'danger' : l.bucket === 'overdue' ? 'warning' : 'neutral'}>{BUCKET[l.bucket]}</StatusPill>
             </button>
           </li>
         ))}

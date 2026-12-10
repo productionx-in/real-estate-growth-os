@@ -4,7 +4,7 @@
 // reason; the server checks the role again and audits it (lib/platform/people.ts).
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Alert, Button, Field, Input, Textarea } from '@/components/ui'
+import { Alert, Badge, Button, Field, Input, Textarea } from '@/components/ui'
 import { Dialog, DialogContent, DialogFooter, DialogTrigger } from '@/components/ui/dialog'
 
 interface ActionProps {
@@ -132,7 +132,7 @@ export function ChoiceCard({ name, value, checked, onSelect, title, tag, body, d
       <span className="min-w-0">
         <span className="flex flex-wrap items-center gap-2">
           <span className={`text-[14px] font-semibold ${danger ? 'text-danger' : ''}`}>{title}</span>
-          <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${danger ? 'bg-danger text-danger-foreground' : 'bg-surface-hover text-muted'}`}>{tag}</span>
+          <Badge tone={danger ? 'danger' : 'neutral'}>{tag}</Badge>
         </span>
         <span className="mt-1 block text-[13px] text-muted">{body}</span>
         {note && <span className="mt-1 block text-[12px] font-medium text-danger">{note}</span>}

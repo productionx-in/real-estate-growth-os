@@ -81,9 +81,10 @@ export function TeamsClient({ orgId, orgSlug, canManage, teams, sellers, leaders
                 <p className="mb-1.5 flex items-center gap-1 text-[12px] font-medium text-foreground"><Trophy aria-hidden className="size-3.5 text-warning" /> Team achievements · {t.achievements.filter((a) => a.unlocked).length} of {t.achievements.length}</p>
                 <ul className="flex flex-wrap gap-1">
                   {t.achievements.map((a) => (
-                    <li key={a.key} title={a.unlocked ? `${a.title} — reached` : `${a.title} — ${Math.round(a.progress * 100)}% there`}
-                      className={cn('inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px]', a.unlocked ? 'border-transparent bg-warning-bg font-medium text-warning' : 'border-default text-subtle')}>
-                      <Medal aria-hidden className="size-3" /> {a.title}
+                    <li key={a.key} title={a.unlocked ? `${a.title} — reached` : `${a.title} — ${Math.round(a.progress * 100)}% there`}>
+                      <Badge tone={a.unlocked ? 'warning' : 'neutral'} className={a.unlocked ? undefined : 'text-subtle'}>
+                        <Medal aria-hidden className="size-3" /> {a.title}
+                      </Badge>
                     </li>
                   ))}
                 </ul>

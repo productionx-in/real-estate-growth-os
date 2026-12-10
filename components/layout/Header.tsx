@@ -12,6 +12,7 @@ import { NAV_TOGGLE_EVENT } from '@/components/layout/Sidebar'
 import { PALETTE_OPEN_EVENT } from '@/components/layout/CommandPalette'
 import { NotificationBell } from '@/components/notifications/NotificationBell'
 import { UserAvatar } from '@/components/ui/user-avatar'
+import { Badge } from '@/components/ui/badge'
 import { DutyToggle } from '@/components/routing/DutyToggle'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -137,9 +138,9 @@ export function Header({ orgId, orgName, orgSlug = '', orgType = 'developer', ro
             <div className="px-2.5 py-2">
               <p className="truncate text-[13px] font-semibold text-foreground">{name}</p>
               {user?.email && <p className="truncate text-[12px] text-muted">{user.email}</p>}
-              <p className="mt-1.5 inline-flex rounded-full bg-surface-hover px-2 py-0.5 text-[11px] font-medium text-muted">
+              <Badge className="mt-1.5">
                 {ROLE_LABELS[role]} · {orgName || 'Workspace'}
-              </p>
+              </Badge>
             </div>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild><Link href={`/${orgSlug}/settings`}><Settings aria-hidden /> Settings</Link></DropdownMenuItem>
