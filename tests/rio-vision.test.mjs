@@ -90,8 +90,8 @@ await test('the button: PDF pages are drawn in the browser; shown for pictures a
   assert.match(ui, /kind === 'png' \|\| kind === 'jpeg' \|\| \(kind === 'pdf' && pageClosed < 3\)/)
   assert.match(read('app/platform/plot-maps/requests/[requestId]/page.tsx'), /visionOn=\{visionConfigured\(\)\}/)
 })
-await test('documented, and the provider is not shown to customers until it is switched on', () => {
+await test('documented, and Google (Gemini) is disclosed as a sub-processor', () => {
   assert.match(read('docs/operations/ENVIRONMENT.md'), /REGROW_MODEL_GEMINI_VISION/)
-  assert.match(read('lib/legal.ts'), /name: 'Google \(Gemini\)'[^}]*active: false/)
+  assert.match(read('lib/legal.ts'), /name: 'Google \(Gemini\)'[^}]*active: true/)
 })
 console.log(`Rio Vision Extract: ${n} checks passed.`)

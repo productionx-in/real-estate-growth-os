@@ -62,7 +62,7 @@ export const SUBPROCESSORS = [
  * `active` is true — switch it on in the same change that enables the provider for customers.
  */
 export const PENDING_SUBPROCESSORS = [
-  { name: 'Google (Gemini)', purpose: 'Reading a map layout picture to propose plot outlines, only when Production X staff run Vision Extract on a map set-up request (the picture is sent; no buyer, lead or contact data is)', active: false },
+  { name: 'Google (Gemini)', purpose: 'Reading a map layout picture to propose plot outlines, only when Production X staff run Vision Extract on a map set-up request (the picture is sent; no buyer, lead or contact data is)', active: true },
   { name: 'Cashfree Payments', purpose: 'Payment processing for subscriptions, including UPI AutoPay mandates (payment details are handled by Cashfree, not stored by RE)', active: false },
 ]
 
