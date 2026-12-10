@@ -9,6 +9,7 @@
 //                unrecognised facing / status words. Nothing is saved until Confirm.
 //   3. Done    — everything was saved in one transaction; Undo is available for 7 days (until a unit is held,
 //                booked or linked to a lead).
+import { HintLine } from '@/components/ui'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -235,7 +236,7 @@ export function ProjectImporter({ orgSlug, orgId, projects, initialProjectId, li
               <FileText className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden />
               <div className="min-w-0">
                 <h2 className="text-[15px] font-semibold">Send {fileName} for setup</h2>
-                <p className="text-[13px] text-muted">Production X turns brochures, rate cards and layout pictures into a project and its units. You review and confirm the draft here before anything is saved — usually within one working day.</p>
+                <HintLine className="text-[13px] text-muted">Production X turns brochures, rate cards and layout pictures into a project and its units. You review and confirm the draft here before anything is saved — usually within one working day.</HintLine>
               </div>
             </div>
             <Field label="Which project is it for?">

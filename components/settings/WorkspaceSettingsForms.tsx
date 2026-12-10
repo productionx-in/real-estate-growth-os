@@ -1,6 +1,7 @@
 'use client'
 // components/settings/WorkspaceSettingsForms.tsx — Settings → Lead settings (reasons for Lost and Junk), Inventory
 // settings (hold time, area units) and Report settings (financial year, week start). Owners and admins; the server validates and authorises (app/api/settings/workspace).
+import { HintLine } from '@/components/ui'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react'
@@ -108,7 +109,7 @@ export function InventorySettingsForm({ orgId, initial }: { orgId: string; initi
       </div>
       <fieldset className="space-y-3">
         <legend className="text-[13px] font-semibold text-foreground">Status names</legend>
-        <p className="text-[12px] text-muted">Call each status what your team calls it, for example “Landowner share” instead of “Blocked”. Only the name changes: what each status does, and which changes are allowed between them, stay the same. Leave a box empty to use the standard name.</p>
+        <HintLine className="text-[12px] text-muted">Call each status what your team calls it, for example “Landowner share” instead of “Blocked”. Only the name changes: what each status does, and which changes are allowed between them, stay the same. Leave a box empty to use the standard name.</HintLine>
         <div className="grid gap-3 sm:grid-cols-2">
           {UNIT_STATUSES.map((k) => (
             <Field key={k} label={DEFAULT_STATUS_LABELS[k]} hint={STATUS_MEANING[k]}>
@@ -120,7 +121,7 @@ export function InventorySettingsForm({ orgId, initial }: { orgId: string; initi
       </fieldset>
       <fieldset className="space-y-3">
         <legend className="text-[13px] font-semibold text-foreground">What buyers see on shared plot maps</legend>
-        <p className="text-[12px] text-muted">Tick the unit details a buyer sees when they tap a plot on a shared map link. Unticked details are removed before the page is sent. Prices are switched on or off on each map.</p>
+        <HintLine className="text-[12px] text-muted">Tick the unit details a buyer sees when they tap a plot on a shared map link. Unticked details are removed before the page is sent. Prices are switched on or off on each map.</HintLine>
         <div className="grid gap-2 sm:grid-cols-2">
           {(Object.keys(BUYER_DETAILS) as BuyerDetail[]).map((k) => (
             <label key={k} className="flex min-h-11 items-center gap-2 rounded-lg border border-default px-3 text-[13px]">

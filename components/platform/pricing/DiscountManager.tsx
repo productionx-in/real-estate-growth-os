@@ -4,6 +4,7 @@
 // the plan runs; for chosen plans and billing cycles; with dates and a use limit. Each discount is one card with a
 // plain-language summary (e.g. "HYDFOUNDER20 · 20% off first annual invoice · 0/10 used"); creating and editing
 // happen in a slide-over panel. Pause, resume or archive any time. Saves through the existing pricing API.
+import { HintLine } from '@/components/ui'
 import { useState } from 'react'
 import { Pause, Pencil, Play, Plus, Archive } from 'lucide-react'
 import { Alert, Badge, Button, Field, Input, Select } from '@/components/ui'
@@ -40,7 +41,7 @@ export function DiscountManager({ initial, planCodes, canEdit }: { initial: Disc
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 id="disc-h" className="text-[15px] font-semibold">Discounts & codes</h2>
-          <p className="text-[13px] text-muted">A promo code is typed by the customer when they buy a plan in the app. An automatic offer needs no code: the best one that fits is applied. Each workspace can use a discount once.</p>
+          <HintLine className="text-[13px] text-muted">A promo code is typed by the customer when they buy a plan in the app. An automatic offer needs no code: the best one that fits is applied. Each workspace can use a discount once.</HintLine>
         </div>
         {canEdit && <Button size="sm" onClick={() => open(null, EMPTY)}><Plus aria-hidden /> New discount</Button>}
       </div>

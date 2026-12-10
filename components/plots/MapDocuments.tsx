@@ -3,6 +3,7 @@
 // map version from it. The file goes straight to private storage through a one-time URL; the server checks the real
 // bytes before it is accepted, and checks the rendered page image too. Failures stay visible with their reason and
 // can be retried. Owners, admins and managers (the routes re-check everything).
+import { HintLine } from '@/components/ui'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { FileUp, PencilRuler, RotateCcw, RotateCw, RefreshCw } from 'lucide-react'
@@ -116,7 +117,7 @@ export function MapDocuments({ orgId, orgSlug, projectId, layouts, documents, ve
       <details className="group rounded-lg border border-default" open={versions.length === 0}>
         <summary className="flex cursor-pointer items-center gap-2 px-3 py-2.5 text-[13px] font-medium text-foreground"><FileUp aria-hidden className="size-4 text-muted" /> Upload a layout file{documents.length > 0 && <span className="font-normal text-muted">· {documents.length} uploaded</span>}</summary>
         <div className="space-y-4 border-t border-default p-3">
-          <p className="text-[13px] text-muted">Upload the approved layout as a PDF (including scanned PDFs), PNG or JPG. The original is kept unchanged and private; each page you prepare becomes a new draft version. Uploading again never changes a version you already have.</p>
+          <HintLine className="text-[13px] text-muted">Upload the approved layout as a PDF (including scanned PDFs), PNG or JPG. The original is kept unchanged and private; each page you prepare becomes a new draft version. Uploading again never changes a version you already have.</HintLine>
           <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
             <Field label="Map (phase)">
               <Select value={target} onChange={(e) => setTarget(e.target.value)}>

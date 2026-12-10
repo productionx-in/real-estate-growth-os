@@ -1,3 +1,4 @@
+import { HintLine } from '@/components/ui'
 // app/platform/imports/[requestId]/page.tsx — one import request in the console: the sent file (a 10-minute link,
 // only while the request is open), the workspace's note, and the draft Rio's reader prepared — project facts and the
 // unit rows, read-only. Staff run the reader, then send the draft or return the request; the workspace edits and
@@ -57,7 +58,7 @@ export default async function ImportRequestPage({ params }: { params: Promise<{ 
         <Card className="space-y-3 p-4 lg:col-span-2">
           <h2 className="text-[14px] font-semibold">Actions</h2>
           {open ? <ImportRequestActions requestId={r.id} status={r.status} hasDraft={!!draft} /> : <p className="text-[13px] text-muted">This request is closed.</p>}
-          <p className="text-[12px] text-muted">Running the reader counts towards the workspace’s 20 AI reads a day (the same file within 24 hours is free). Text PDFs fall back to the built-in reader if AI is unavailable.</p>
+          <HintLine className="text-[12px] text-muted">Running the reader counts towards the workspace’s 20 AI reads a day (the same file within 24 hours is free). Text PDFs fall back to the built-in reader if AI is unavailable.</HintLine>
         </Card>
       </div>
       {draft && (
