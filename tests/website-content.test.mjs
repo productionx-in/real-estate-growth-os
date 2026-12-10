@@ -9,7 +9,7 @@ import { createJiti } from 'jiti'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const jiti = createJiti(import.meta.url, { alias: { '@': root } })
-const read = (f) => fs.readFileSync(path.join(root, f), 'utf8')
+const read = (f) => f.includes('#') ? entry(f.split('#')[1]) : fs.readFileSync(path.join(root, f), 'utf8')
 const { SITE_PAGES } = await jiti.import(path.join(root, 'lib/marketing/site-pages.ts'))
 const { CAPABILITIES } = await jiti.import(path.join(root, 'lib/marketing/capabilities.ts'))
 const { DEFAULTS: SITE_DEFAULTS } = await jiti.import(path.join(root, 'lib/site-content/defaults.ts'))
@@ -17,7 +17,13 @@ let passed = 0
 function test(name, fn) { fn(); passed++; console.log(`  ✓ ${name}`) }
 
 const fileFor = (p) => (p === '/' ? 'app/page.tsx' : `app${p}/page.tsx`)
-const pages = ['/', ...SITE_PAGES.map((p) => p.path)].map((p) => ({ path: p, file: fileFor(p), src: read(fileFor(p)) }))
+// /solutions/<slug> and /crm/<slug> share one route template; each page's words are its entry in solution-pages.ts.
+const DATA = 'lib/marketing/solution-pages.ts'
+const entry = (slug) => { const d = read(DATA); const at = d.search(new RegExp(`\\n  '?${slug}'?: \\{`)); return at < 0 ? '' : d.slice(at + 1, d.indexOf('\n  },\n', at) + 6) }
+const isDynamic = (p) => /^\/(solutions|crm)\/[a-z-]+$/.test(p) && !fs.existsSync(path.join(root, fileFor(p)))
+const pages = ['/', ...SITE_PAGES.map((p) => p.path)].map((p) => isDynamic(p)
+  ? { path: p, file: `${DATA}#${p.split('/')[2]}`, src: entry(p.split('/')[2]) }
+  : { path: p, file: fileFor(p), src: read(fileFor(p)) })
 
 console.log('WEBSITE CONTENT')
 
