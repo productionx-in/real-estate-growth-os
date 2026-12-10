@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Crop, Eye, Loader2, Play, RotateCcw, Send, Undo2 } from 'lucide-react'
 import { Alert, Button, Field, Select, Textarea } from '@/components/ui'
-import { CropBox, type CropValue } from '@/components/platform/CropBox'
+import { CornerBox, CropBox, type CornerValue, type CropValue } from '@/components/platform/CropBox'
 
 type Action = 'run' | 'vision' | 'resume' | 'send' | 'recall' | 'reject'
 
@@ -23,9 +23,15 @@ export function MapRequestActions({ requestId, status, kind, hasDraft, pages, fi
   const [done, setDone] = useState<string | null>(null)
   const [message, setMessage] = useState('')
   const [page, setPage] = useState('')
-  const [crop, setCrop] = useState<CropValue | null>(null)
+  const [boxValue, setBoxValue] = useState<CropValue | null>(null)
   const [cropSrc, setCropSrc] = useState<string | null>(null)
   const [cropOpen, setCropOpen] = useState(false)
+  /** 'box' = a layout rectangle; 'corners' = four parcel corners to straighten a photo taken at an angle. */
+  const [cropMode, setCropMode] = useState<'box' | 'corners'>('box')
+  const [corners, setCorners] = useState<CornerValue | null>(null)
+  const quad = cropMode === 'corners' ? corners : null
+  /** The layout box the browser crops to (none when corners are set: the server straightens the whole page). */
+  const crop = cropMode === 'box' ? boxValue : null
 
   async function act(action: Action) {
     setBusy(action); setError(null); setDone(null)
@@ -74,7 +80,8 @@ export function MapRequestActions({ requestId, status, kind, hasDraft, pages, fi
         try { form.append('image', await renderPageJpeg(doc, visionPage, crop), 'page.jpg') } finally { await doc.destroy() }
         form.append('page', String(visionPage))
       }
-      if (crop) form.append('crop', JSON.stringify(crop))
+      if (quad) form.append('quad', JSON.stringify(quad))
+      else if (crop) form.append('crop', JSON.stringify(crop))
       form.append('phase', phase)
       const res = await fetch(`/api/admin/plot-map-requests/${requestId}/vision`, { method: 'POST', body: form })
       const out = await res.json().catch(() => ({}))
@@ -103,11 +110,19 @@ export function MapRequestActions({ requestId, status, kind, hasDraft, pages, fi
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-[13px] font-medium">Layout area (optional)</p>
-              <p className="text-[12px] text-muted">{crop ? `Reading only the box you drew (${Math.round(crop.w * 100)}% × ${Math.round(crop.h * 100)}% of the page).` : 'Without a box Rio finds the block of plots itself and leaves out the title block and margins.'}</p>
+              <p className="text-[12px] text-muted">{quad ? 'Straightening the picture to the four corners you set, then reading only inside them.' : crop ? `Reading only the box you drew (${Math.round(crop.w * 100)}% × ${Math.round(crop.h * 100)}% of the page).` : 'Without a box Rio finds the block of plots itself and leaves out the title block and margins.'}</p>
             </div>
-            <Button variant="secondary" onClick={openCrop} disabled={!!busy}>{busy === 'crop' ? <Loader2 className="animate-spin" aria-hidden /> : <Crop aria-hidden />} {cropOpen ? 'Hide the plan' : crop ? 'Change the box' : 'Set the layout box'}</Button>
+            <Button variant="secondary" onClick={openCrop} disabled={!!busy}>{busy === 'crop' ? <Loader2 className="animate-spin" aria-hidden /> : <Crop aria-hidden />} {cropOpen ? 'Hide the plan' : quad || crop ? 'Change the area' : 'Set the layout area'}</Button>
           </div>
-          {cropOpen && cropSrc && <CropBox src={cropSrc} value={crop} onChange={setCrop} />}
+          {cropOpen && cropSrc && (
+            <>
+              <div role="radiogroup" aria-label="How to mark the layout" className="flex flex-wrap gap-2">
+                <Button size="sm" variant={cropMode === 'box' ? 'primary' : 'secondary'} role="radio" aria-checked={cropMode === 'box'} onClick={() => setCropMode('box')}>Box (flat scan or PDF)</Button>
+                <Button size="sm" variant={cropMode === 'corners' ? 'primary' : 'secondary'} role="radio" aria-checked={cropMode === 'corners'} onClick={() => setCropMode('corners')}>4 corners (straighten a photo)</Button>
+              </div>
+              {cropMode === 'box' ? <CropBox src={cropSrc} value={boxValue} onChange={setBoxValue} /> : <CornerBox src={cropSrc} value={corners} onChange={setCorners} />}
+            </>
+          )}
         </div>
       )}
       <Field label="Message to the workspace" hint="Shown with the preview, or as the reason when you return the request.">

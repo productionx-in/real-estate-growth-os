@@ -10,7 +10,8 @@ import { LIMITS } from '@/lib/plots/files'
 import { DrawingError } from '@/lib/plots/trace/drawing'
 import { renderRaster, type RenderedPage } from '@/lib/plots/trace/render'
 import { blockTiles, cleanLayout, groupBlocks } from '@/lib/plots/layout'
-import { detectCells, plotBlockBox, recropCells, type CellResult } from '@/lib/plots/cells'
+import { detectCells, estimateSkew, plotBlockBox, recropCells, type CellResult } from '@/lib/plots/cells'
+import { warpQuad, warpSize, type Quad } from '@/lib/plots/warp'
 import { MAP_REQUEST_BUCKET, getMapRequest, persistDraft, type EngineReport } from '@/lib/plots/map-requests'
 import { PRE_PROMPT, PRE_SCHEMA, TILE_SCHEMA, VISION_TILE_EDGE, assignLabels, chooseOrder, mapRead, parsePreAnswer, parseTileAnswer, tileGrid, tilePrompt, tilesFor, visionConfig, type DocStyle, type RawRead, type Tile } from '@/lib/plots/vision'
 
@@ -39,6 +40,26 @@ async function cropPixels(png: Uint8Array, W: number, H: number, box: CropBox): 
   const width = Math.max(1, Math.min(W - left, Math.round(box.w * W))), height = Math.max(1, Math.min(H - top, Math.round(box.h * H)))
   const out = await sharp(png).extract({ left, top, width, height }).png({ compressionLevel: 9 }).toBuffer()
   return { png: new Uint8Array(out), box: { x: left / W, y: top / H, w: width / W, h: height / H }, width, height }
+}
+
+/** Straighten a picture so the staff's four parcel corners become an upright rectangle (perspective / keystone correction). */
+async function warpPicture(png: Uint8Array, q: Quad): Promise<{ png: Uint8Array; width: number; height: number }> {
+  const { data, info } = await sharp(png, { limitInputPixels: 20_000 * 20_000 }).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+  const size = warpSize(q, info.width, info.height)
+  const out = warpQuad({ data, width: info.width, height: info.height, channels: 3 }, q, size)
+  const buf = await sharp(Buffer.from(out.data), { raw: { width: out.width, height: out.height, channels: 3 } }).png({ compressionLevel: 9 }).toBuffer()
+  return { png: new Uint8Array(buf), width: out.width, height: out.height }
+}
+
+/** Turn a picture whose lines run at a slight angle (a tilted scan or photo) square again. Returns the angle it was turned by
+ *  (0 when it was already straight or the angle is too small or too large to trust). */
+async function deskew(rendered: RenderedPage): Promise<{ rendered: RenderedPage; deg: number }> {
+  const small = await sharp(rendered.page).resize({ width: 1200, height: 1200, fit: 'inside', withoutEnlargement: true }).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+  const deg = estimateSkew({ data: small.data, width: small.info.width, height: small.info.height, channels: 3 })
+  if (Math.abs(deg) < 0.4 || Math.abs(deg) > 7.9) return { rendered, deg: 0 }
+  const turned = await sharp(rendered.page).rotate(-deg, { background: '#ffffff' }).png({ compressionLevel: 9 }).toBuffer({ resolveWithObject: true })
+  const thumb = await sharp(turned.data).resize({ width: LIMITS.thumbLongEdge, height: LIMITS.thumbLongEdge, fit: 'inside' }).png().toBuffer()
+  return { rendered: { page: new Uint8Array(turned.data), thumb: new Uint8Array(thumb), width: turned.info.width, height: turned.info.height }, deg }
 }
 
 /** One tile read: the picture's tile in, plot numbers (and non-plot spots) out. `fetchImpl` is injectable for tests. */
@@ -100,7 +121,7 @@ async function readTiles(cfg: { key: string; model: string }, page: Uint8Array, 
 }
 
 /** `image` is the page the browser rendered, already cropped (a PDF page); for a PNG/JPG request it is omitted and the stored file is used (cropped here to `crop`). */
-export async function runVisionExtract(db: Db, args: { id: string; staffUserId: string; image?: Uint8Array | null; page?: number | null; crop?: CropBox | null; /** 'layout' stops after the clean outline layout (no AI, no key needed); default reads the numbers too. */ phase?: 'layout' | 'numbers'; env?: Record<string, string | undefined>; fetchImpl?: typeof fetch }):
+export async function runVisionExtract(db: Db, args: { id: string; staffUserId: string; image?: Uint8Array | null; page?: number | null; crop?: CropBox | null; /** Staff's four parcel corners (TL, TR, BR, BL fractions): the picture is straightened to them first. Takes the place of `crop`. */ quad?: Quad | null; /** 'layout' stops after the clean outline layout (no AI, no key needed); default reads the numbers too. */ phase?: 'layout' | 'numbers'; env?: Record<string, string | undefined>; fetchImpl?: typeof fetch }):
   Promise<{ ok: true; versionId: string; report: EngineReport } | Fail> {
   const layoutOnly = args.phase === 'layout'
   const cfg = visionConfig(args.env)
@@ -115,7 +136,12 @@ export async function runVisionExtract(db: Db, args: { id: string; staffUserId: 
     const { data: blob } = await db.storage.from(MAP_REQUEST_BUCKET).download(r.storage_path)
     if (!blob) return fail(500, 'The file could not be opened.')
     source = new Uint8Array(await blob.arrayBuffer())
-    if (args.crop) {
+    if (args.quad) {
+      try {
+        const base = await sharp(source, { limitInputPixels: 20_000 * 20_000 }).rotate().png().toBuffer()
+        source = (await warpPicture(new Uint8Array(base), args.quad)).png; staffCropped = true
+      } catch { return fail(422, 'The picture could not be straightened. Check the four corners and try again.') }
+    } else if (args.crop) {
       try {
         const base = await sharp(source, { limitInputPixels: 20_000 * 20_000 }).rotate().png().toBuffer({ resolveWithObject: true })
         const c = await cropPixels(new Uint8Array(base.data), base.info.width, base.info.height, args.crop)
@@ -125,18 +151,24 @@ export async function runVisionExtract(db: Db, args: { id: string; staffUserId: 
   } else if (r.file_kind === 'pdf') {
     if (!args.image?.length) return fail(400, 'A PDF page must be rendered in the browser and sent with the request.')
     if (args.image.length > 4 * 1024 * 1024) return fail(413, 'The rendered page is too large. Try again.')
-    source = args.image // the browser already applied the crop
+    source = args.image // the browser already applied the crop (or sent the whole page when corners are set)
     staffCropped = !!args.crop
+    if (args.quad) {
+      try { source = (await warpPicture(source, args.quad)).png; staffCropped = true } catch { return fail(422, 'The page could not be straightened. Check the four corners and try again.') }
+    }
   } else return fail(422, 'Vision Extract reads pictures and scanned PDFs. Vector files (DXF, SVG, a vector PDF) use Rio Auto-Extract Plots.')
 
   // 1. The picture the outlines will sit on, and the cells drawn on it.
   let rendered: RenderedPage, found: CellResult
   let style: DocStyle | null = null
+  let skewDeg = 0
   try {
     rendered = await renderRaster(source)
+    // A tilted scan or photo (when no corners were set): turn it square so plot edges run straight, before anything is traced.
+    if (!args.quad) { const d = await deskew(rendered); rendered = d.rendered; skewDeg = d.deg }
     const raw = await sharp(rendered.page).resize({ width: 3600, height: 3600, fit: 'inside', withoutEnlargement: true }).removeAlpha().raw().toBuffer({ resolveWithObject: true })
     style = cfg ? await readStyle(cfg, rendered.page, args.fetchImpl) : null
-    found = detectCells({ data: raw.data, width: raw.info.width, height: raw.info.height, channels: 3 }, { ...(style?.borderRgb ? { lineRgb: style.borderRgb } : {}), ...(style?.nonPlot.length ? { nonPlot: style.nonPlot } : {}) })
+    found = detectCells({ data: raw.data, width: raw.info.width, height: raw.info.height, channels: 3 }, { pad: 8, ...(style?.borderRgb ? { lineRgb: style.borderRgb } : {}), ...(style?.nonPlot.length ? { nonPlot: style.nonPlot } : {}) })
   } catch (e) {
     return fail(422, e instanceof DrawingError ? e.message : 'The picture could not be read. Ask the client for a PNG or JPG export.')
   }
@@ -163,7 +195,7 @@ export async function runVisionExtract(db: Db, args: { id: string; staffUserId: 
   const cleaned = cleanLayout(found.plots)
   found = { ...found, plots: cleaned.plots, cells: found.cells.filter((c) => c.kind !== 'plot').concat(cleaned.plots) }
   const blocks = groupBlocks(cleaned.plots)
-  const layout = { readBy: 'grid' as 'grid' | 'blocks', textRemoved: found.textRemoved ?? 0, rectified: cleaned.report.rectified, snapped: cleaned.report.snapped, overlapDropped: cleaned.report.overlapDropped, blocks: blocks.sizes.length, blockSizes: blocks.sizes.slice(0, 60) }
+  const layout = { readBy: 'grid' as 'grid' | 'blocks', prep: { binarize: found.prep?.binarize ?? 'global', close: found.prep?.close ?? 0, skewDeg, perspective: !!args.quad }, textRemoved: found.textRemoved ?? 0, rectified: cleaned.report.rectified, snapped: cleaned.report.snapped, overlapDropped: cleaned.report.overlapDropped, blocks: blocks.sizes.length, blockSizes: blocks.sizes.slice(0, 60) }
   if (layoutOnly || !cfg) {
     const shapes = cleaned.plots.map((c, i) => ({ label: `Unnumbered ${i + 1}`, points: c.points }))
     const report: EngineReport = { source: r.file_kind, mode: 'vision', phase: 'layout', ranAt: new Date().toISOString(), ...(args.page ? { page: args.page } : {}), plots: shapes.length, numbered: 0, unnumbered: shapes.map((s) => s.label).slice(0, 100), duplicates: [], overlaps: [], closedOutlines: found.counts.plot, layout }

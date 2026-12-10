@@ -57,7 +57,7 @@ export interface EngineReport extends Partial<TraceReport> {
   vision?: { model: string; cells: number; tiles: number; tilesFailed: number; skippedByAi: number; unplaced: number; conflicts: string[]; cropped: 'staff' | 'auto' | 'none'; read?: number; placed?: number; swapped?: boolean; numbering?: string | null; style?: string; zones?: string[] }
   /** Vision Extract: cells set aside (green parks, roads/outside, boundary-sized or tiny shapes), unusable shapes, over the limit. */
   phase?: 'layout' | 'numbers'
-  layout?: { readBy?: 'grid' | 'blocks'; textRemoved: number; rectified: number; snapped: number; overlapDropped: number; blocks: number; blockSizes: number[] }
+  layout?: { readBy?: 'grid' | 'blocks'; /** How the picture was prepared: light handling, gap closing (px), straightening. */ prep?: { binarize: 'global' | 'adaptive'; close: number; skewDeg: number; perspective: boolean }; textRemoved: number; rectified: number; snapped: number; overlapDropped: number; blocks: number; blockSizes: number[] }
   visionDropped?: { parks: number; roads: number; oversize: number; invalid: number; overLimit: number }
   /** PDF: the page the engine used, and how many closed outlines each page had. */
   page?: number

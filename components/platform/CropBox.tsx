@@ -62,3 +62,54 @@ export function CropBox({ src, value, onChange }: { src: string; value: CropValu
     </div>
   )
 }
+
+/** Four parcel corners (top-left, top-right, bottom-right, bottom-left) as fractions of the picture. */
+export type CornerValue = [[number, number], [number, number], [number, number], [number, number]]
+const CORNER_NAMES = ['Top-left', 'Top-right', 'Bottom-right', 'Bottom-left'] as const
+export const DEFAULT_CORNERS: CornerValue = [[0.05, 0.05], [0.95, 0.05], [0.95, 0.95], [0.05, 0.95]]
+
+/** Staff drag the four corners of the parcel on a photo taken at an angle; Rio straightens the picture to them before it
+ *  traces anything. Each corner is a button: drag it, or focus it and nudge with the arrow keys (Shift for bigger steps). */
+export function CornerBox({ src, value, onChange }: { src: string; value: CornerValue | null; onChange: (v: CornerValue | null) => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [active, setActive] = useState<number | null>(null)
+  const q = value ?? DEFAULT_CORNERS
+  const move = (i: number, x: number, y: number) => {
+    const next = q.map((p) => [...p]) as CornerValue
+    next[i] = [round(clamp(x)), round(clamp(y))]
+    onChange(next)
+  }
+  const at = (e: React.PointerEvent) => {
+    const r = ref.current!.getBoundingClientRect()
+    return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }
+  }
+  return (
+    <div className="space-y-2">
+      <div ref={ref} className="relative inline-block max-w-full touch-none select-none overflow-hidden rounded-md border border-default"
+        onPointerMove={(e) => { if (active !== null) { const p = at(e); move(active, p.x, p.y) } }}
+        onPointerUp={() => setActive(null)} onPointerCancel={() => setActive(null)}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={src} alt="The plan: drag the four corners onto the corners of the layout" draggable={false} className="block max-h-[60vh] w-auto max-w-full" />
+        <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+          <polygon points={q.map(([x, y]) => `${x * 100},${y * 100}`).join(' ')} className="fill-brand/10 stroke-brand" strokeWidth={0.6} vectorEffect="non-scaling-stroke" />
+        </svg>
+        {q.map(([x, y], i) => (
+          <button key={i} type="button" aria-label={`${CORNER_NAMES[i]} corner, ${Math.round(x * 100)}% across, ${Math.round(y * 100)}% down`}
+            className="absolute -ml-3 -mt-3 h-6 w-6 cursor-grab rounded-full border-2 border-brand bg-surface shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand active:cursor-grabbing"
+            style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
+            onPointerDown={(e) => { e.stopPropagation(); ref.current?.setPointerCapture(e.pointerId); setActive(i); if (!value) onChange(q) }}
+            onKeyDown={(e) => {
+              const step = e.shiftKey ? 0.02 : 0.002
+              const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key]
+              if (!d) return
+              e.preventDefault(); move(i, x + d[0], y + d[1])
+            }} />
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="text-[12px] text-muted">Put each dot on a corner of the layout (the outer road or boundary). Rio straightens the picture so that shape becomes a rectangle.</p>
+        <Button variant="ghost" onClick={() => onChange(null)} disabled={!value}>Clear corners</Button>
+      </div>
+    </div>
+  )
+}
