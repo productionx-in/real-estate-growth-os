@@ -7,7 +7,7 @@ import { getSalesStructure } from '@/lib/dal/sales-structure'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
-import { ArrowRight, Lightbulb, Sparkles } from 'lucide-react'
+import { Sparkles } from 'lucide-react'
 import { getVerifiedWorkspace } from '@/lib/dal/workspace'
 import { fmtAmount, getMyPerformance } from '@/lib/dal/performance'
 import { isManagement } from '@/lib/auth/permissions'
@@ -16,6 +16,8 @@ import { createServiceClient } from '@/lib/supabase/server'
 import { PageShell } from '@/components/layout/PageShell'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, EmptyState, Tilt } from '@/components/ui'
 import { PerformanceTabs } from '@/components/performance/PerformanceTabs'
+import { CoachCard } from '@/components/performance/CoachCard'
+import { coach } from '@/lib/performance/coach'
 import { Bar, CountUp, LevelRing, Medal, XpHistory } from '@/components/performance/visuals'
 
 export const metadata: Metadata = { title: 'My performance' }
@@ -39,6 +41,11 @@ export default async function MyPerformancePage({ params, searchParams }: { para
   }
   const p = await getMyPerformance(org.id, personId)
   const own = personId === profile.id
+  const plays = coach({
+    now: new Date(), pendingContacts: p.pendingContacts, upcomingFollowUps: p.upcomingFollowUps, contactedThisWeek: p.week.contacted,
+    targets: p.targets, missions: p.missions, history: p.history,
+    xpToNextLevel: p.level.next ? p.level.toNext : null, nextLevelName: p.level.next?.name ?? null,
+  })
   const tiles: { label: string; value: number; metric?: keyof typeof METRICS; hint: string; href?: string }[] = [
     { label: 'Waiting for a first call', value: p.pendingContacts, hint: 'assigned, not contacted yet', href: own ? `/${orgSlug}/leads?focus=waiting` : undefined },
     { label: 'Contacted this week', value: p.week.contacted, hint: `${p.today.contacted} today` },
@@ -69,19 +76,7 @@ export default async function MyPerformancePage({ params, searchParams }: { para
           </div>
         </Tilt>
 
-        <Card className="lg:col-span-2">
-          <CardContent className="flex h-full flex-col gap-4 p-5 sm:flex-row sm:items-center">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-light text-brand" aria-hidden><Lightbulb className="size-5" /></span>
-            <div className="min-w-0 flex-1">
-              <p className="text-[12px] font-semibold uppercase tracking-wide text-muted">Focus next</p>
-              <p className="mt-0.5 text-[15px] font-semibold text-foreground">{p.next}</p>
-              {p.overallTargetPct !== null && <p className="mt-1 text-[13px] text-muted">Your targets are {p.overallTargetPct}% complete overall.</p>}
-            </div>
-            {own && p.pendingContacts > 0 && (
-              <Link href={`/${orgSlug}/leads?focus=waiting`} className="btn-primary inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-brand px-3.5 py-2 text-[13px] font-medium text-brand-foreground hover:bg-brand-hover">Open waiting leads <ArrowRight className="size-4" aria-hidden /></Link>
-            )}
-          </CardContent>
-        </Card>
+        <CoachCard plays={plays} orgSlug={orgSlug} own={own} />
       </div>
 
       <section aria-label="Numbers" className="stagger mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
