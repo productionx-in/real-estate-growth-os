@@ -10,7 +10,7 @@
 // or press Enter; Backspace removes the last corner, Esc cancels. Mouse wheel zooms.
 import { useStatusLabels } from '@/components/settings/WorkspacePrefs'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, Hand, Hexagon, Link2, Link2Off, Minus, MousePointer2, Plus, Redo2, Save, Search, Square, Trash2, Undo2, Maximize } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, Eye, EyeOff, Hand, Hexagon, Link2, Link2Off, Minus, MousePointer2, Plus, Redo2, Save, Search, Square, Trash2, Undo2, Maximize } from 'lucide-react'
 import { Alert, Badge, Button, Field, Input } from '@/components/ui'
 import { centroid, isSubmittable, labelKey, validateShapes, type Pt } from '@/lib/plots/geometry'
 import { normaliseKey } from '@/lib/plots/svg'
@@ -68,6 +68,8 @@ export function ShapeEditor({ orgId, versionId, width, height, imageUrl, initial
   const [saveError, setSaveError] = useState<string | null>(null)
   const [savedAt, setSavedAt] = useState<Date | null>(null)
   const [query, setQuery] = useState('')
+  const [clean, setClean] = useState(false) // Clean vector map: the plots alone, without the drawing underneath
+  const [onlyUnmatched, setOnlyUnmatched] = useState(false)
   const [unitQuery, setUnitQuery] = useState('')
   const [space, setSpace] = useState(false)
   const [clientW, setClientW] = useState(1000)
@@ -96,6 +98,8 @@ export function ShapeEditor({ orgId, versionId, width, height, imageUrl, initial
     return found.length === 1 && !usedUnits.has(found[0].id) ? found[0] : null
   }, [unitByKey, usedUnits])
   const suggestions = useMemo(() => shapes.map((s) => [s, suggestion(s)] as const).filter(([, u]) => u), [shapes, suggestion])
+  // Reconciliation with the workspace's unit list (never in draw-only mode: staff do not see units).
+  const unmatched = useMemo(() => new Set(drawOnly || !units.length ? [] : shapes.filter((s) => !s.unitId && !unitByKey.has(normaliseKey(s.label))).map((s) => s.key)), [shapes, unitByKey, drawOnly, units.length])
   const sel = shapes.find((s) => s.key === selected) ?? null
 
   // ── history ──
@@ -334,7 +338,7 @@ export function ShapeEditor({ orgId, versionId, width, height, imageUrl, initial
     return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onUp) }
   })
 
-  const filteredShapes = shapes.filter((s) => !query || labelKey(s.label).includes(query.trim().toLowerCase()))
+  const filteredShapes = shapes.filter((s) => (!query || labelKey(s.label).includes(query.trim().toLowerCase())) && (!onlyUnmatched || unmatched.has(s.key)))
   const unitChoices = units.filter((u) => !usedUnits.has(u.id) && (!unitQuery || u.unitNumber.toLowerCase().includes(unitQuery.trim().toLowerCase()))).slice(0, 50)
   const r = handleR()
   const blocking = validation.errors.length + validation.overlaps.length + validation.duplicateLabels.length + validation.duplicateUnits.length
@@ -352,6 +356,9 @@ export function ShapeEditor({ orgId, versionId, width, height, imageUrl, initial
         <Button size="sm" variant="secondary" onClick={() => zoom(1 / 1.4)} aria-label="Zoom in"><Plus aria-hidden /></Button>
         <Button size="sm" variant="secondary" onClick={() => zoom(1.4)} aria-label="Zoom out"><Minus aria-hidden /></Button>
         <Button size="sm" variant="secondary" onClick={fit} aria-label="Fit page"><Maximize aria-hidden /></Button>
+        <Button size="sm" variant={clean ? 'primary' : 'secondary'} aria-pressed={clean} onClick={() => setClean((v) => !v)} title="Show the plots alone, without the drawing underneath">
+          {clean ? <EyeOff aria-hidden /> : <Eye aria-hidden />} <span className="hidden lg:inline">Clean vector map</span>
+        </Button>
         <div className="ml-auto flex items-center gap-2">
           <span className="text-[12px] text-muted" aria-live="polite">{saving ? 'Saving…' : dirty ? 'Unsaved changes' : savedAt ? `Saved ${savedAt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}` : 'All changes saved'}</span>
           <Button size="sm" onClick={() => save()} loading={saving} disabled={!dirty}><Save aria-hidden /> Save draft</Button>
@@ -367,7 +374,7 @@ export function ShapeEditor({ orgId, versionId, width, height, imageUrl, initial
             viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`} preserveAspectRatio="xMidYMid meet"
             onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp} onWheel={onWheel}
             onDoubleClick={() => { if (tool === 'polygon') finishPolygon(drawing) }}>
-            <image href={imageUrl} x={0} y={0} width={width} height={height} preserveAspectRatio="none" />
+            {clean ? <rect x={0} y={0} width={width} height={height} fill="var(--surface)" /> : <image href={imageUrl} x={0} y={0} width={width} height={height} preserveAspectRatio="none" />}
             {shapes.map((s) => {
               const pts = s.points.map(([x, y]) => `${x * width},${y * height}`).join(' ')
               const bad = overlapLabels.has(labelKey(s.label)) || dupLabels.has(labelKey(s.label))
@@ -463,7 +470,8 @@ export function ShapeEditor({ orgId, versionId, width, height, imageUrl, initial
               {validation.duplicateUnits.length > 0 && <li className="text-danger">Unit linked twice: {validation.duplicateUnits.slice(0, 8).join(', ')}</li>}
               {validation.overlaps.length > 0 && <li className="text-danger">Overlapping plots: {validation.overlaps.slice(0, 6).map(([a, b]) => `${a} & ${b}`).join(', ')}{validation.overlaps.length > 6 ? '…' : ''}</li>}
               <li className={validation.unlinked.length ? 'text-warning' : 'text-muted'}>{validation.unlinked.length} plot{validation.unlinked.length === 1 ? '' : 's'} not linked to a unit</li>
-              {!drawOnly && <li className={validation.unmappedUnits.length ? 'text-warning' : 'text-muted'} title={validation.unmappedUnits.slice(0, 40).join(', ')}>{validation.unmappedUnits.length} unit{validation.unmappedUnits.length === 1 ? '' : 's'} of this project not on the map</li>}
+              {!drawOnly && <li className={validation.unmappedUnits.length ? 'text-warning' : 'text-muted'} title={validation.unmappedUnits.slice(0, 40).join(', ')}>{validation.unmappedUnits.length} unit{validation.unmappedUnits.length === 1 ? '' : 's'} of this project not on the map{validation.unmappedUnits.length > 0 ? `: ${validation.unmappedUnits.slice(0, 12).join(', ')}${validation.unmappedUnits.length > 12 ? '…' : ''}` : ''}</li>}
+              {!drawOnly && units.length > 0 && <li className={unmatched.size ? 'text-warning' : 'text-muted'}>{unmatched.size} plot{unmatched.size === 1 ? '' : 's'} with a number that is not in your unit list</li>}
             </ul>
             {!drawOnly && suggestions.length > 0 && (
               <div className="space-y-1 border-t border-default pt-2">
@@ -507,12 +515,15 @@ export function ShapeEditor({ orgId, versionId, width, height, imageUrl, initial
               <Search aria-hidden className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
               <Input className="pl-7" placeholder="Find a plot" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Find a plot" />
             </div>
+            {unmatched.size > 0 && (
+              <label className="flex items-center gap-2 text-[12px] text-muted"><input type="checkbox" checked={onlyUnmatched} onChange={(e) => setOnlyUnmatched(e.target.checked)} /> Only plots not in my unit list ({unmatched.size})</label>
+            )}
             <ul className="max-h-64 overflow-y-auto text-[13px]">
               {filteredShapes.slice(0, 300).map((s) => (
                 <li key={s.key}>
                   <button type="button" onClick={() => focus(s)} className={cn('flex w-full items-center justify-between px-2 py-1 text-left hover:bg-surface-hover', s.key === selected && 'bg-brand-light')}>
                     <span>{s.label || '(no number)'}</span>
-                    <span className={s.unitId ? 'text-success' : 'text-warning'}>{s.unitId ? (drawOnly ? 'linked' : unitById.get(s.unitId)?.unitNumber) : 'not linked'}</span>
+                    <span className={s.unitId ? 'text-success' : 'text-warning'}>{s.unitId ? (drawOnly ? 'linked' : unitById.get(s.unitId)?.unitNumber) : unmatched.has(s.key) ? 'no matching unit' : 'not linked'}</span>
                   </button>
                 </li>
               ))}

@@ -77,13 +77,56 @@ await test('tiles: overlap, cover the whole picture, and finer for bigger layout
     if (k > 1) assert.ok(t[0].x + t[0].w > t[1].x, 'neighbouring tiles overlap')
   }
 })
-await test('a tile answer maps to the whole picture, and bad answers are refused', () => {
+await test('a tile answer (Gemini box_2d, [ymin, xmin, ymax, xmax]) maps to the whole picture; bad answers are refused', () => {
   const tile = { x: 0.5, y: 0.25, w: 0.5, h: 0.5 }
-  const a = v.parseTileAnswer(JSON.stringify({ labels: [{ text: ' 12 ', x: 500, y: 500 }, { text: 'Road 40 ft', x: 10, y: 10 }, { text: '7', x: 2000, y: 5 }, { text: 'N-46', x: 0, y: 1000 }], skips: [{ kind: 'park', x: 100, y: 100 }] }), tile)
-  assert.deepEqual(a.labels.map((l) => l.text), ['12', 'N-46'], 'road widths and out-of-range points are dropped')
-  assert.deepEqual(a.labels[0].at, [0.75, 0.5]); assert.deepEqual(a.skips[0].at, [0.55, 0.3])
+  const a = v.parseTileAnswer(JSON.stringify({ labels: [{ text: ' 12 ', box_2d: [480, 480, 520, 520] }, { text: 'Road 40 ft', box_2d: [0, 0, 20, 20] }, { text: '7', box_2d: [0, 0, 5000, 20] }, { text: 'N-46', box_2d: [1000, 0, 1000, 0] }, { text: '8', x: 500, y: 500 }], skips: [{ kind: 'park', box_2d: [100, 100, 100, 100] }] }), tile)
+  assert.deepEqual(a.labels.map((l) => l.text), ['12', 'N-46', '8'], 'road widths and out-of-range boxes are dropped; the older x,y form still reads')
+  const m = v.mapRead(a)
+  assert.deepEqual(m.labels[0].at, [0.75, 0.5]); assert.deepEqual(m.skips[0].at, [0.55, 0.3])
+  assert.deepEqual(v.mapRead(a, true).labels[0].at, [0.75, 0.5], 'a square pair is the same either way')
   assert.equal(v.parseTileAnswer('not json', tile), null); assert.equal(v.parseTileAnswer('{"labels":"x"}', tile), null)
 })
+await test('the reading order is checked against the real cells: a model that swaps (y, x) is detected, never silently misplaced', () => {
+  const o = { W: 900, H: 250, cols: 8, rows: 1 }
+  const r = c.detectCells(layout(o))
+  const cells = [[5, 0, '6'], [6, 0, '7'], [7, 0, '8'], [4, 0, '5'], [6, 0, '9']]
+  const mk = (swap) => ({ tile: { x: 0, y: 0, w: 1, h: 1 }, labels: cells.map(([col, row, t]) => { const b = cellOf(col, row, o); const x = b.x + b.w / 2, y = b.y + b.h / 2; return { text: t, at: swap ? [y, x] : [x, y] } }), skips: [] })
+  assert.equal(v.chooseOrder(r, [mk(false)]).swap, false)
+  const sw = v.chooseOrder(r, [mk(true)])
+  assert.equal(sw.swap, true); assert.ok(sw.rate > 0.5)
+  const none = v.chooseOrder(r, [{ tile: { x: 0, y: 0, w: 1, h: 1 }, labels: [{ text: '1', at: [0.99, 0.99] }], skips: [] }])
+  assert.equal(none.rate, 0, 'numbers that land nowhere give a zero rate, which the run refuses')
+})
+await test('pre-pass: border colour, non-plot fills and numbering style are read defensively and shape the tile prompt', () => {
+  const p = v.parsePreAnswer(JSON.stringify({ border_color: '#CC2222', non_plot: [{ kind: 'park', color: '#66AA66' }, { kind: 'plot fill', color: '#EEDDAA' }, { kind: 'road', color: '#FFFFFF' }, { kind: 'x', color: 'nope' }], numbering: 'alphanumeric', examples: ['A-12', 'Road 40', 'N-46'], notes: 'illustrated brochure' }))
+  assert.deepEqual(p.borderRgb, [204, 34, 34]); assert.deepEqual(p.nonPlot.map((n) => n.kind), ['park'], 'white, the plot fill itself and bad colours never become non-plot masks')
+  assert.equal(p.numbering, 'alphanumeric'); assert.deepEqual(p.examples, ['A-12', 'N-46'])
+  assert.equal(v.parsePreAnswer(JSON.stringify({ border_color: '#101010', non_plot: [], numbering: 'numeric', examples: [] })).borderRgb, null, 'plain black linework needs no special colour')
+  assert.equal(v.parsePreAnswer('nope'), null)
+  assert.match(v.tilePrompt(p), /A-12, N-46/); assert.match(v.tilePrompt(null), /box_2d/)
+})
+await test('coloured brochure layouts: red borders and a painted park are handled from the pre-pass, not hard-coded colours', () => {
+  const l = layout({ green: [[2, 1]] })
+  // repaint the black lines red and the green park a tan that is NOT green
+  for (let i = 0; i < l.data.length; i += 3) {
+    if (l.data[i] === 20) { l.data[i] = 200; l.data[i + 1] = 30; l.data[i + 2] = 30 } else if (l.data[i] === 70 && l.data[i + 1] === 160) { l.data[i] = 200; l.data[i + 1] = 170; l.data[i + 2] = 110 }
+  }
+  const blind = c.detectCells(l)
+  assert.ok(blind.counts.plot < 5, 'default dark-line detection cannot read red borders')
+  const style = v.parsePreAnswer(JSON.stringify({ border_color: '#C81E1E', non_plot: [{ kind: 'park', color: '#C8AA6E' }], numbering: 'numeric', examples: ['1'] }))
+  const r = c.detectCells(l, { lineRgb: style.borderRgb, nonPlot: style.nonPlot })
+  assert.equal(r.counts.plot, 17); assert.equal(r.counts.park, 1)
+})
+await test('cells: specks from big printed digits do not shrink the "typical plot" and turn real plots into oversize blocks', () => {
+  const l = layout()
+  // 54 closed boxes (like the counters inside big printed digits): 9 inside each plot of the first row, far smaller than a plot
+  const { data, width: W } = l
+  const box = (x, y) => { for (let j = 0; j < 28; j++) for (let i = 0; i < 28; i++) { if (i < 4 || j < 4 || i > 23 || j > 23) { const p = ((y + j) * W + x + i) * 3; data[p] = data[p + 1] = data[p + 2] = 20 } } }
+  for (let k = 0; k < 6; k++) for (let m = 0; m < 9; m++) box(30 + k * 100 + (m % 3) * 30, 28 + Math.floor(m / 3) * 30)
+  const r = c.detectCells(l)
+  assert.equal(r.counts.plot, 18, 'all real plots survive; the specks are set aside')
+})
+
 await test('numbers land on the cell they sit in; unread cells are flagged, never guessed; AI skips only drop empty cells', () => {
   const r = c.detectCells(layout({ green: [[2, 1]] }))
   const at = (col, row) => { const b = cellOf(col, row); return [b.x + b.w / 2, b.y + b.h / 2] }
@@ -153,7 +196,7 @@ await test('the crop box is parsed defensively', () => {
 await test('pipeline: crop → cells → auto-crop → tiles → numbers; a failed run never falls back to AI-drawn shapes', () => {
   const code = server.replace(/\/\/.*$/gm, '')
   for (const part of ['detectCells', 'plotBlockBox', 'recropCells', 'tileGrid', 'assignLabels', 'persistDraft']) assert.match(code, new RegExp(part))
-  assert.match(code, /found\.plots\.length < 5/); assert.match(code, /failed > tiles\.length \/ 2/)
+  assert.match(code, /chooseOrder\(found, reads\)/); assert.match(code, /order\.rate < 0\.25/); assert.match(code, /readStyle/); assert.match(code, /found\.plots\.length < 5/); assert.match(code, /failed > tiles\.length \/ 2/)
   assert.doesNotMatch(code, /visionShapes|parseVisionAnswer/)
 })
 await test('route: staff with MFA, rate-limited, logged, takes the crop, and saves a draft only (no approve/publish/link)', () => {
@@ -176,6 +219,8 @@ await test('Studio: Move and scale all plots is undoable (goes through commit) a
   const ed = read('components/plots/ShapeEditor.tsx')
   assert.match(ed, /commit\(nudgeShapes\(shapes, \{ dx: ux \* d, dy: uy \* d \}\)\)/); assert.match(ed, /commit\(nudgeShapes\(shapes, \{ sx, sy \}\)\)/)
   assert.match(ed, /Move and scale all plots/)
+  assert.match(ed, /Clean vector map/); assert.match(ed, /clean \? <rect/, 'the toggle swaps the drawing underlay for a blank page')
+  assert.match(ed, /drawOnly \|\| !units\.length \? \[\]/, 'unit reconciliation never runs in staff draw-only mode')
 })
 await test('documented, and Google (Gemini) is disclosed as a sub-processor', () => {
   assert.match(read('docs/operations/ENVIRONMENT.md'), /REGROW_MODEL_GEMINI_VISION/)
