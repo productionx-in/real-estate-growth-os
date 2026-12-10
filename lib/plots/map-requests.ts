@@ -72,13 +72,18 @@ async function audit(db: Db, row: { org_id: string; actor_kind: 'member' | 'plat
 async function dropFile(db: Db, p: string | null) {
   if (p) await db.storage.from(MAP_REQUEST_BUCKET).remove([p]).then(() => undefined, () => undefined)
 }
-/** Tell the workspace's owners and admins about a map request: in-app (bell, banner, push) AND by e-mail, deduped and fail-safe (announce()). */
+/** Tell the workspace's owners and admins about a map request: an in-app notification, and an e-mail (deduped, fail-safe). */
 async function notify(db: Db, orgId: string, projectId: string, dedupe: string, title: string, body: string) {
+  const { data: members } = await db.from('org_members').select('profile_id').eq('org_id', orgId).eq('status', 'active').in('role', ['owner', 'admin'])
+  const rows = (members ?? []).map((m: { profile_id: string }) => ({
+    org_id: orgId, recipient_profile_id: m.profile_id, type: 'plot_map', title: title.slice(0, 120), body: body.slice(0, 500),
+    data: { project_id: projectId }, dedupe_key: dedupe,
+  }))
+  if (rows.length) await db.from('notifications').upsert(rows, { onConflict: 'recipient_profile_id,dedupe_key', ignoreDuplicates: true }).then(() => undefined, () => undefined)
   const { data: p } = await db.from('projects').select('name').eq('id', projectId).maybeSingle()
   const projectName = (p as { name?: string } | null)?.name ?? 'your project'
   await announce({
     orgId, to: 'admins', key: dedupe,
-    notification: { type: 'account', title: title.slice(0, 120), body: body.slice(0, 500), path: (slug) => `/${slug}/projects/${projectId}/map` },
     email: { kind: 'plot_map_action_needed', args: (orgName, slug) => ({ orgName, projectName, what: `${title}. ${body}`.slice(0, 500), urlPath: `/${slug}/projects/${projectId}/map` }) },
   }, db as never)
 }

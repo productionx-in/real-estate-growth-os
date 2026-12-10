@@ -18,7 +18,8 @@ export interface Announcement {
   to: 'admins' | { profileId: string }
   /** Unique per event, e.g. "trial_extended:<subscription>:<new end>". */
   key: string
-  notification: { type: 'account' | 'support' | 'team' | 'daily_brief'; title: string; body: string; path?: (slug: string) => string }
+  /** Omit when the caller records its own in-app notification and only wants the e-mail. */
+  notification?: { type: 'account' | 'support' | 'team' | 'daily_brief'; title: string; body: string; path?: (slug: string) => string }
   email?: { kind: CustomerEmailKind; args: (orgName: string, slug: string) => Record<string, unknown> }
 }
 
@@ -32,11 +33,12 @@ export async function announce(a: Announcement, db: Db = createServiceClient() a
       profiles = (data ?? []).map((m: { profile_id: string }) => m.profile_id)
     } else profiles = [a.to.profileId]
 
-    const path = a.notification.path?.(org.slug)
-    if (profiles.length) {
+    const note = a.notification
+    const path = note?.path?.(org.slug)
+    if (note && profiles.length) {
       const { data: rows } = await db.from('notifications').upsert(profiles.map((p) => ({
-        org_id: a.orgId, recipient_profile_id: p, type: a.notification.type,
-        title: a.notification.title.slice(0, 200), body: a.notification.body.slice(0, 500),
+        org_id: a.orgId, recipient_profile_id: p, type: note.type,
+        title: note.title.slice(0, 200), body: note.body.slice(0, 500),
         data: path ? { path } : {}, dedupe_key: a.key,
       })), { onConflict: 'recipient_profile_id,dedupe_key', ignoreDuplicates: true }).select('id')
       // Phone and desktop push, through the same dispatcher as lead alerts.
