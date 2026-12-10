@@ -31,7 +31,7 @@ test('motion uses transform / opacity / stroke-dashoffset only and stops for red
   const block = css.slice(css.indexOf('Marketing motion (PR 5)'))
   for (const frames of block.match(/@keyframes mk-[\s\S]*?\n(?=@keyframes|\.mk-flow-line)/g) ?? []) assert.doesNotMatch(frames, /\b(width|height|top|left|margin)\s*:/, 'no layout properties animated')
   assert.match(block, /prefers-reduced-motion: reduce[\s\S]*animation: none !important/)
-  for (const k of ['mk-flow-line', 'mk-float', 'mk-pop', 'mk-slide', 'mk-pulse', 'mk-mark', 'mk-fill']) assert.match(block, new RegExp(`\\.${k}[^}]*animation: none`), `${k} is stopped`)
+  for (const k of ['mk-flow-line', 'mk-float', 'mk-pop', 'mk-slide', 'mk-pulse', 'mk-mark', 'mk-fill', 'mk-travel']) assert.match(block, new RegExp(`\\.${k}[^}]*animation: none`), `${k} is stopped`)
 })
 
 test('no unbuilt features: no store badges, no native apps, no invented metrics or logos', () => {
