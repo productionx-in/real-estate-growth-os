@@ -4,8 +4,8 @@
 // hidden, not for sale, legacy — folded into "Hidden / legacy plans", where the switch brings a plan back. Codes
 // appear only as a small caption. Saves through the existing updatePlan action.
 import Link from 'next/link'
-import { ArrowDown, ArrowUp, ChevronDown, Pencil } from 'lucide-react'
-import { Badge, Button } from '@/components/ui'
+import { ArrowDown, ArrowUp, ChevronDown, Pencil, LayoutGrid} from 'lucide-react'
+import { Badge, Button, EmptyState } from '@/components/ui'
 import { Switch } from '@/components/ui/switch'
 import { MODEL_LABEL, describePrice } from '@/lib/pricing/model'
 import { displayDraft, reorderPlans, updatePlanBody } from '@/lib/pricing/studio'
@@ -56,7 +56,7 @@ export function PlansList({ plans, canEdit }: { plans: CataloguePlan[]; canEdit:
 
   return (
     <div className="space-y-4">
-      {active.length === 0 ? <p className="rounded-2xl border border-dashed border-default p-6 text-center text-[13px] text-muted">No plans are on the website yet. Switch one on below.</p> : (
+      {active.length === 0 ? <EmptyState compact icon={LayoutGrid} title="No plans on the website" description="Switch one on below." /> : (
         <ul aria-label="Plans on the website, in website order" className="surface-raised divide-y divide-default overflow-hidden rounded-2xl border border-default bg-surface">
           {active.map((p, i) => row(p, i, active, true))}
         </ul>

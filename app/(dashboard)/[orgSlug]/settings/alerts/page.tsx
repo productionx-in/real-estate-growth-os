@@ -2,6 +2,8 @@
 //   * Lead alerts — new-lead alerts, "not contacted yet" reminders, follow-up reminders and their sounds (20260093).
 //   * Alerts on devices — which alerts reach people's phones and computers unless they choose otherwise (20260076).
 //   * Recent lead alerts — who was alerted about what, and whether the phone or desktop alert went out.
+import { EmptyState } from '@/components/ui'
+import { Bell } from 'lucide-react'
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { getVerifiedWorkspace } from '@/lib/dal/workspace'
@@ -34,7 +36,7 @@ export default async function AlertDefaultsPage({ params }: { params: Promise<{ 
       </SettingsCard>
       <SettingsCard title="Recent lead alerts" description="The latest 40, newest first. “In app only” means the person has not turned on alerts on any device yet.">
         {log.length === 0 ? (
-          <p className="text-[13px] text-muted">No lead alerts yet. They appear here as leads arrive.</p>
+          <EmptyState compact icon={Bell} title="No lead alerts yet" description="They appear here as leads arrive." />
         ) : (
           <div className="-mx-1 overflow-x-auto">
             <table className="data-table w-full min-w-[560px] text-left text-[13px]">

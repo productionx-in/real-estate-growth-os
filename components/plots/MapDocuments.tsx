@@ -3,7 +3,7 @@
 // map version from it. The file goes straight to private storage through a one-time URL; the server checks the real
 // bytes before it is accepted, and checks the rendered page image too. Failures stay visible with their reason and
 // can be retried. Owners, admins and managers (the routes re-check everything).
-import { HintLine } from '@/components/ui'
+import { HintLine, EmptyState } from '@/components/ui'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { FileUp, PencilRuler, RotateCcw, RotateCw, RefreshCw } from 'lucide-react'
@@ -88,7 +88,7 @@ export function MapDocuments({ orgId, orgSlug, projectId, layouts, documents, ve
         <p className="text-[13px] text-muted">The live version is what your team and buyers see. A new version goes live only when the owner or an admin publishes it.</p>
       </div>
 
-      {groups.length === 0 && <p className="rounded-lg border border-dashed border-default p-4 text-[13px] text-muted">No versions yet. Upload the approved layout below and prepare its page.</p>}
+      {groups.length === 0 && <EmptyState compact icon={FileUp} title="No versions yet" description="Upload the approved layout below and prepare its page." />}
 
       {groups.map((g) => (
         <div key={g.layoutId} className="space-y-3">

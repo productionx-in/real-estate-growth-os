@@ -1,6 +1,7 @@
 // app/(dashboard)/[orgSlug]/performance/achievements/page.tsx — the Achievement Centre: every badge the workspace offers,
 // unlocked ones lit with their date, locked ones dimmed with how close the person is. Unlocking is the database's job,
 // from real events (20260094); nothing here can award anything.
+import { EmptyState } from '@/components/ui'
 import { listTeamStructure, teamPerformance } from '@/lib/dal/teams'
 import { teamProfileIdsOf } from '@/lib/dal/viewer'
 import { getTeamUnlocks } from '@/lib/dal/team-overview'
@@ -8,7 +9,7 @@ import { sellsPersonally, watchesTeam } from '@/lib/sales/structure'
 import { getSalesStructure } from '@/lib/dal/sales-structure'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { Gift, Trophy as TrophyIcon } from 'lucide-react'
+import { Gift, Trophy as TrophyIcon, Award} from 'lucide-react'
 import { latestWinners, periodLabel, trophiesFor, type Trophy } from '@/lib/dal/trophies'
 import { fmtDeals } from '@/lib/sales/deal-credit'
 import { cn } from '@/lib/utils/cn'
@@ -57,7 +58,7 @@ export default async function AchievementsPage({ params }: { params: Promise<{ o
       {team && (
         <section aria-labelledby="team-unlocks" className="surface-raised mb-8 rounded-2xl border border-default bg-surface p-5">
           <h2 id="team-unlocks" className="text-[14px] font-semibold text-foreground">{role === 'team_lead' ? 'Your team’s latest' : 'Team’s latest'}</h2>
-          {team.recent.length === 0 ? <p className="mt-1 text-[13px] text-muted">No badges yet. They arrive with the first calls, visits and bookings.</p> : (
+          {team.recent.length === 0 ? <EmptyState compact icon={Award} title="No badges yet" description="They arrive with the first calls, visits and bookings." /> : (
             <ul className="mt-2 divide-y divide-[var(--border)]">
               {team.recent.map((r, i) => (
                 <li key={i} className="flex items-center justify-between gap-3 py-2 text-[13px]">

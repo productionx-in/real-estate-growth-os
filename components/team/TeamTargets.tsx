@@ -5,7 +5,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Target } from 'lucide-react'
-import { Alert, Button, Input } from '@/components/ui'
+import { Alert, Button, Input, EmptyState } from '@/components/ui'
 import { cn } from '@/lib/utils/cn'
 import { expectedByNow, percent, type Progress, type Targets } from '@/lib/team/targets'
 
@@ -59,7 +59,7 @@ export function TeamTargets({ orgId, month, people }: { orgId: string; month: st
       </div>
       {error && <div className="px-5 pt-3"><Alert tone="danger">{error}</Alert></div>}
       {people.length === 0 ? (
-        <p className="p-6 text-center text-[13px] text-muted">No salespeople yet. Targets are for managers, team leads and sales executives.</p>
+        <EmptyState compact icon={Target} title="No salespeople yet" description="Targets are for managers, team leads and sales executives." />
       ) : (
         <div className="overflow-x-auto">
           <table className="data-table w-full min-w-[720px] text-[13px]">

@@ -5,8 +5,8 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Activity, AlertTriangle, CheckCircle2, RefreshCw, ShieldCheck } from 'lucide-react'
-import { Alert, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Field, Input, Select, Textarea } from '@/components/ui'
+import { Activity, AlertTriangle, CheckCircle2, RefreshCw, ShieldCheck, Receipt} from 'lucide-react'
+import { Alert, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Field, Input, Select, Textarea, EmptyState } from '@/components/ui'
 import type { PaymentsOverview } from '@/lib/payments/admin'
 
 const rupees = (paise: number | string | null) => (paise == null ? '—' : new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(Number(paise) / 100))
@@ -113,7 +113,7 @@ export function PaymentsConsole({ overview, role, userId, tab }: { overview: Pay
           <CardDescription>Every refund needs approval by someone other than the requester; above {rupees(overview.settings?.refund_second_approval_above_cents ?? 0)}, two independent approvers. Refunds always go through the provider that took the payment.</CardDescription>
         </CardHeader>
         <CardContent className="overflow-x-auto">
-          {overview.refunds.length === 0 ? <p className="text-[13px] text-muted">No refunds yet.</p> : (
+          {overview.refunds.length === 0 ? <EmptyState compact icon={Receipt} title="No refunds yet" /> : (
             <table className="data-table w-full min-w-[720px] text-[13px]">
               <thead><tr className="text-left text-muted border-b border-default"><th className="py-2 font-medium">Requested</th><th className="font-medium">Amount</th><th className="font-medium">Reason</th><th className="font-medium">Approvals</th><th className="font-medium">Status</th><th /></tr></thead>
               <tbody>
