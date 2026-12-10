@@ -5,6 +5,7 @@ import Link from 'next/link'
 import React, { useState } from 'react'
 import type { Booking, Deal, ActiveHold } from '@/lib/sales/types'
 import { isLiveBooking } from '@/lib/sales/booking-status'
+import { StatusPill } from '@/components/ui/badge'
 
 interface SalesOperationsViewProps {
   initialBookings: Booking[]
@@ -169,7 +170,7 @@ export function SalesOperationsView({
                     </div>
                     <div className="text-xs text-subtle mt-0.5">
                       Plan: {b.payment_plan} | Date: {b.booking_date}
-                      {!isLiveBooking(b.status) && <span className="ml-2 font-medium text-muted">· {b.status}</span>}
+                      {!isLiveBooking(b.status) && <StatusPill tone="neutral" className="ml-2 capitalize">{b.status}</StatusPill>}
                       {b.source === 'reconciled' && <span className="ml-2 text-warning">· Reconciled from inventory — add the buyer and token</span>}
                     </div>
                   </div>

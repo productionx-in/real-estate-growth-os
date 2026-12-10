@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Plus } from 'lucide-react'
 import { Alert, Button, Field, Input } from '@/components/ui'
+import { StatusPill } from '@/components/ui/badge'
 import { PartnerLinkButton } from '@/components/partners/PartnerLinkButton'
 import type { ChannelPartner } from '@/lib/sales/types'
 
@@ -74,7 +75,7 @@ export function PartnerDirectory({ orgId, partners, canManage, linksOnly = false
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {!linksOnly && <span className="rounded bg-surface-hover px-2 py-0.5 text-[12px] font-medium text-muted">{cp.default_commission_rate}% brokerage</span>}
-                  {!linksOnly && cp.status !== 'active' && <span className="rounded bg-warning-bg px-2 py-0.5 text-[12px] font-medium text-warning">{cp.status}</span>}
+                  {!linksOnly && cp.status !== 'active' && <StatusPill tone="warning" className="capitalize">{cp.status}</StatusPill>}
                   {cp.status === 'active' && <PartnerLinkButton orgId={orgId} partnerId={cp.id} />}
                 </div>
               </li>
