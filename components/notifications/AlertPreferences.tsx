@@ -1,6 +1,7 @@
 'use client'
 // components/notifications/AlertPreferences.tsx — Settings → My notifications: which alerts reach your phone or
 // computer, quiet hours, and the weekly digest. Your own choices only (app/api/account/notifications).
+import { HintLine } from '@/components/ui'
 import { useState } from 'react'
 import { Alert, Button, Field, Input } from '@/components/ui'
 import { ALERTS, ALERT_TYPES, type AlertType, type PersonPrefs, type TeamDefaults } from '@/lib/notifications/prefs'
@@ -87,7 +88,7 @@ export function WeeklyDigestToggle({ initial }: { initial: boolean }) {
       <div className="flex items-start justify-between gap-4 rounded-lg border border-default p-3">
         <div>
           <p className="text-[14px] font-medium">Weekly digest</p>
-          <p className="text-[12px] text-muted">Each Monday at 8 AM: last week’s leads and sources compared with the week before, response times, site visits, bookings, why leads were lost, and each person’s numbers.</p>
+          <HintLine className="text-[12px] text-muted">Each Monday at 8 AM: last week’s leads and sources compared with the week before, response times, site visits, bookings, why leads were lost, and each person’s numbers.</HintLine>
         </div>
         <Switch on={on} label="Weekly digest e-mail" disabled={busy} onChange={async (next) => {
           setBusy(true); setErr(null)

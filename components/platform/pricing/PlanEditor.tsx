@@ -7,6 +7,7 @@
 // One save bar appears when something changed. It sends only what is needed through the existing API: website
 // details → updatePlan (no new version); prices, limits or in-app features → savePrices (a new version, so
 // customers keep the price they bought). The change note goes into the audit log with the new version.
+import { HintLine } from '@/components/ui'
 import { useId, useMemo, useState } from 'react'
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
 import { Alert, Badge, Button, Field, Input, Label, Select } from '@/components/ui'
@@ -214,7 +215,7 @@ export function PlanStudio({ plan, pricesPublished, canEdit }: { plan: Catalogue
             <div className="space-y-2">
               <div>
                 <p className="text-[13px] font-semibold">Feature checklist</p>
-                <p className="text-[12px] text-muted">One list. “App + website” is an in-app entitlement shown on the card; “Coming soon” shows on the card with a tag and is never an entitlement. List only what customers can use today as live.</p>
+                <HintLine className="text-[12px] text-muted">One list. “App + website” is an in-app entitlement shown on the card; “Coming soon” shows on the card with a tag and is never an entitlement. List only what customers can use today as live.</HintLine>
               </div>
               <ul className="space-y-2">
                 {d.features.map((ft, i) => (

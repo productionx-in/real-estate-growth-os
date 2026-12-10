@@ -3,6 +3,14 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // No browser source maps in production builds (the default, stated so it stays that way): less to build and ship.
   productionBrowserSourceMaps: false,
+  // Serverless bundles carry only what a route reads at runtime. Tests, docs, browser-test tooling and the 360° viewer
+  // (loaded in the browser by dynamic import, never on the server) stay out, so old deployments stay small.
+  outputFileTracingExcludes: {
+    '*': [
+      'tests/**', 'docs/**', '.github/**', 'node_modules/playwright*/**', 'node_modules/@playwright/**',
+      'node_modules/@photo-sphere-viewer/**',
+    ],
+  },
   experimental: {
     // Vercel's 8 GB build container ran out of memory compiling the app (OOM, SIGKILL) although a clean build of the
     // same commit, in a container with the same 2 CPUs and 8 GB, peaks at about 2.6 GB. These keep the peak down:

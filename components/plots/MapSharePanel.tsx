@@ -2,6 +2,7 @@
 // components/plots/MapSharePanel.tsx — more ways to share a live plot map: a QR code for the site office and
 // brochures, and each channel partner's own tagged link (buyers who enquire through it are credited to the partner
 // for the attribution window).
+import { HintLine } from '@/components/ui'
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import { Check, Copy, Download } from 'lucide-react'
@@ -45,7 +46,7 @@ export function MapSharePanel({ orgId, layoutId, link }: { orgId: string; layout
       </div>
       <div className="space-y-1.5">
         <p className="text-[13px] font-medium text-foreground">Channel partner links</p>
-        <p className="text-[12px] text-muted">Each partner gets their own link. Buyers who enquire through it are credited to that partner for your attribution window (45 days unless changed in Settings → Sales structure).</p>
+        <HintLine className="text-[12px] text-muted">Each partner gets their own link. Buyers who enquire through it are credited to that partner for your attribution window (45 days unless changed in Settings → Sales structure).</HintLine>
         {partners.length === 0 ? <p className="text-[12px] text-subtle">No active channel partners yet — add them under Sales &amp; partners.</p> : (
           <Select aria-label="Channel partner" value={partnerId} onChange={(e) => void makePartnerLink(e.target.value)}>
             <option value="">Choose a partner…</option>

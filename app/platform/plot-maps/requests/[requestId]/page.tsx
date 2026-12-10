@@ -1,3 +1,4 @@
+import { HintLine } from '@/components/ui'
 // app/platform/plot-maps/requests/[requestId]/page.tsx — one map set-up request in the console: the sent file (a
 // 10-minute link, only while the request is open), the workspace's note or requested changes, what Rio's background
 // engine found (counts and flagged plot numbers — never units, prices or buyers), the draft's page with its outlines,
@@ -66,7 +67,7 @@ export default async function MapRequestPage({ params }: { params: Promise<{ req
           <h2 className="text-[14px] font-semibold">Steps</h2>
           {open ? <MapRequestActions requestId={r.id} status={r.status} kind={r.file_kind} hasDraft={!!r.version_id} pages={rep?.pages ?? null} /> : <p className="text-[13px] text-muted">This request is closed.</p>}
           {editable && <Link className="inline-flex text-[13px] font-medium text-brand hover:underline" href={`/platform/plot-maps/${r.org_id}/${r.project_id}/${version!.id}`}>Open in Studio: editor, bulk import, QA, backdrop →</Link>}
-          <p className="text-[12px] text-muted">Rio’s background engine runs on our server at no cost (no AI): it reads closed outlines and plot numbers from DXF, vector PDF and SVG. Pictures and scanned PDFs are drawn by hand in the editor. It only ever makes a draft; the workspace approves it to go live.</p>
+          <HintLine className="text-[12px] text-muted">Rio’s background engine runs on our server at no cost (no AI): it reads closed outlines and plot numbers from DXF, vector PDF and SVG. Pictures and scanned PDFs are drawn by hand in the editor. It only ever makes a draft; the workspace approves it to go live.</HintLine>
         </Card>
       </div>
       {rep && open && (

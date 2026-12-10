@@ -2,6 +2,7 @@
 // components/calendar/CalendarSync.tsx — "Sync to phone or computer": a private link that puts your RE follow-ups and
 // site visits into Google Calendar, Apple Calendar (iPhone, iPad, Mac) or Outlook. Calendar apps check it for changes
 // on their own schedule (Apple about hourly; Google can take several hours).
+import { HintLine } from '@/components/ui'
 import { useState } from 'react'
 import { CalendarSync as SyncIcon, Copy, X } from 'lucide-react'
 import { Alert, Button } from '@/components/ui'
@@ -62,7 +63,7 @@ export function CalendarSync({ orgId, active }: { orgId: string; active: boolean
                   <input readOnly value={url} aria-label="Calendar link" onFocus={(e) => e.currentTarget.select()} className="min-w-0 flex-1 rounded-md border border-default bg-surface-sunken px-3 text-[12px]" />
                   <Button variant="secondary" size="sm" onClick={() => { navigator.clipboard.writeText(url).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800) }).catch(() => undefined) }}><Copy className="size-4" aria-hidden="true" /> {copied ? 'Copied' : 'Copy'}</Button>
                 </div>
-                <p className="text-[12px] text-muted">Android: add it in Google Calendar on a computer (Other calendars → From URL); it then appears on your phone. Keep this link private — anyone with it can see your follow-ups.</p>
+                <HintLine className="text-[12px] text-muted">Android: add it in Google Calendar on a computer (Other calendars → From URL); it then appears on your phone. Keep this link private — anyone with it can see your follow-ups.</HintLine>
               </div>
             )}
             {error && <div className="mt-3"><Alert tone="danger">{error}</Alert></div>}

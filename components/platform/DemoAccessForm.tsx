@@ -1,5 +1,6 @@
 'use client'
 // components/platform/DemoAccessForm.tsx — on/off, demo e-mail and password, reset sample data (PUT/POST /api/platform/demo).
+import { HintLine } from '@/components/ui'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Alert, Badge, Button, Card, CardContent, Field, Input } from '@/components/ui'
@@ -63,7 +64,7 @@ export function DemoAccessForm({ initial }: { initial: DemoStatus }) {
       <Card className="rounded-2xl"><CardContent className="grid gap-3 p-5 text-[13px]">
         <div className="flex items-center gap-2"><span className="font-semibold">Status</span>{status.enabled ? <Badge tone="success">On</Badge> : <Badge tone="neutral">Off</Badge>}</div>
         {status.counts && <p className="text-muted">{status.counts.projects} projects · {status.counts.units} units · {status.counts.leads} leads</p>}
-        <p className="text-muted">Prospects sign in on the client sign-in page (/login) with the e-mail and password above. They work as a Sales manager in the demo workspace: leads, inventory, plot maps, calendar, reports and workflows — no settings, team, billing or integrations.</p>
+        <HintLine className="text-muted">Prospects sign in on the client sign-in page (/login) with the e-mail and password above. They work as a Sales manager in the demo workspace: leads, inventory, plot maps, calendar, reports and workflows — no settings, team, billing or integrations.</HintLine>
         <p className="text-muted">Saving also removes any authenticator a visitor set up, so the demo can’t be locked.</p>
       </CardContent></Card>
     </div>
