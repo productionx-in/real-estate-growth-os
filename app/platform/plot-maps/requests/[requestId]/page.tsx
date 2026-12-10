@@ -76,12 +76,13 @@ export default async function MapRequestPage({ params }: { params: Promise<{ req
           <h2 className="text-[14px] font-semibold">What the engine found{rep.page ? ` (page ${rep.page})` : ''}</h2>
           {rep.mode === 'image' ? <p>A picture: draw the plots in the editor, or run Rio Vision Extract (AI).</p> : (
             <>
-              {rep.mode === 'vision' && <p className="font-medium text-warning">Read by AI from the picture{rep.vision ? ` (${rep.vision.found} proposed)` : ''}: outlines are approximate. Check and fix every plot before sending.</p>}
+              {rep.mode === 'vision' && <p className="font-medium text-warning">Outlines follow the drawn lines{rep.vision ? ` (${rep.vision.cells} closed cells${rep.vision.cropped === 'staff' ? ', your crop box' : rep.vision.cropped === 'auto' ? ', block of plots found automatically' : ''})` : ''}; the AI only read the numbers. Check every number before sending.</p>}
               <p><strong className="tabular-nums">{rep.plots ?? 0}</strong> plots · {rep.numbered ?? 0} numbered · {rep.closedOutlines ?? 0} closed outlines in the file</p>
               {(rep.unnumbered?.length ?? 0) > 0 && <p className="text-warning">Unnumbered: {rep.unnumbered!.join(', ')}</p>}
               {(rep.duplicates?.length ?? 0) > 0 && <p className="text-warning">Number used twice: {rep.duplicates!.join(', ')}</p>}
               {(rep.overlaps?.length ?? 0) > 0 && <p className="text-warning">Overlapping: {rep.overlaps!.map(([a, b]) => `${a} / ${b}`).join(', ')}</p>}
               {(rep.unusedNumbers?.length ?? 0) > 0 && <p className="text-muted">Numbers outside any outline: {rep.unusedNumbers!.join(', ')}</p>}
+              {rep.mode === 'vision' && rep.visionDropped && <p className="text-[12px] text-muted">Set aside: {rep.visionDropped.parks} green/park, {rep.visionDropped.roads} road or outside, {rep.visionDropped.oversize} boundary-sized or tiny{rep.vision?.skippedByAi ? `, ${rep.vision.skippedByAi} marked non-plot by the AI` : ''}.{rep.vision?.unplaced ? ` ${rep.vision.unplaced} numbers read outside any plot.` : ''}{(rep.vision?.tilesFailed ?? 0) > 0 ? ` ${rep.vision!.tilesFailed} of ${rep.vision!.tiles} tiles could not be read: some numbers may be missing.` : ''}</p>}
               {rep.dropped && <p className="text-[12px] text-muted">Left out: {rep.dropped.tooLarge} boundary/large, {rep.dropped.containers} blocks, {rep.dropped.tooSmall} tiny, {rep.dropped.sameOutline} repeated, {rep.dropped.notPlotSized} not plot-sized, {rep.dropped.invalid} unusable.</p>}
               {rep.pages && rep.pages.length > 1 && <p className="text-[12px] text-muted">Closed outlines per page: {rep.pages.map((p) => `p${p.page}: ${p.closed}`).join(' · ')}</p>}
             </>
