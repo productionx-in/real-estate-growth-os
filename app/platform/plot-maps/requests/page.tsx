@@ -104,7 +104,7 @@ export default async function MapRequestsPage({ searchParams }: { searchParams: 
                 <Td><Link className="font-medium text-brand hover:underline" href={`/platform/plot-maps/requests/${r.id}`}>{r.orgName}</Link><div className="text-[12px] text-muted">{r.projectName}</div></Td>
                 <Td><span className="break-all">{r.file_name}</span>{(r.phase_name || r.tower_name || r.floor_info) && <div className="text-[12px] text-muted">{[r.phase_name, r.tower_name, r.floor_info].filter(Boolean).join(' · ')}</div>}<div className="text-[12px] text-muted">{r.file_kind.toUpperCase()} · {Math.max(1, Math.round(r.file_bytes / 1024))} KB</div></Td>
                 <Td><Badge tone={MAP_TONE[r.status]}>{MAP_STATUS_STAFF[r.status]}</Badge></Td>
-                <Td className="tabular-nums">{r.engine_report ? (r.engine_report.mode === 'image' ? 'Picture · draw by hand' : r.engine_report.plots ?? 0) : '—'}</Td>
+                <Td className="tabular-nums">{r.engine_report ? (r.engine_report.mode === 'image' ? 'Picture · draw by hand' : r.engine_report.mode === 'vision' ? `${r.engine_report.plots ?? 0} · AI draft` : r.engine_report.plots ?? 0) : '—'}</Td>
                 <Td className="tabular-nums"><SlaAge iso={r.created_at} open={MAP_OPEN.includes(r.status)} /><div className="text-[12px] text-muted">{when(r.created_at)}</div></Td>
                 <Td className="max-w-xs text-[12px] text-muted">{r.client_message ? <><span className="font-medium text-warning">Changes asked:</span> {r.client_message}</> : r.note ?? '—'}</Td>
               </tr>

@@ -14,6 +14,7 @@ import { PLOT_MAP_BUCKET } from '@/lib/plots/files'
 import { Alert, Badge, Card } from '@/components/ui'
 import { PageHeader } from '@/components/platform/ConsoleUI'
 import { MapRequestActions } from '@/components/platform/MapRequestActions'
+import { visionConfigured } from '@/lib/plots/vision'
 import { TracePreview } from '@/components/plots/TracePreview'
 import type { Pt } from '@/lib/plots/geometry'
 
@@ -65,16 +66,17 @@ export default async function MapRequestPage({ params }: { params: Promise<{ req
         </Card>
         <Card className="space-y-3 p-4 lg:col-span-2">
           <h2 className="text-[14px] font-semibold">Steps</h2>
-          {open ? <MapRequestActions requestId={r.id} status={r.status} kind={r.file_kind} hasDraft={!!r.version_id} pages={rep?.pages ?? null} /> : <p className="text-[13px] text-muted">This request is closed.</p>}
+          {open ? <MapRequestActions requestId={r.id} status={r.status} kind={r.file_kind} hasDraft={!!r.version_id} pages={rep?.pages ?? null} fileUrl={fileUrl} visionOn={visionConfigured()} /> : <p className="text-[13px] text-muted">This request is closed.</p>}
           {editable && <Link className="inline-flex text-[13px] font-medium text-brand hover:underline" href={`/platform/plot-maps/${r.org_id}/${r.project_id}/${version!.id}`}>Open in Studio: editor, bulk import, QA, backdrop →</Link>}
-          <HintLine className="text-[12px] text-muted">Rio’s background engine runs on our server at no cost (no AI): it reads closed outlines and plot numbers from DXF, vector PDF and SVG. Pictures and scanned PDFs are drawn by hand in the editor. It only ever makes a draft; the workspace approves it to go live.</HintLine>
+          <HintLine className="text-[12px] text-muted">Rio’s background engine runs on our server at no cost (no AI): it reads closed outlines and plot numbers from DXF, vector PDF and SVG. For pictures and scanned PDFs, Rio Vision Extract (AI) can propose outlines to check, or draw them by hand. It only ever makes a draft; the workspace approves it to go live.</HintLine>
         </Card>
       </div>
       {rep && open && (
         <Card className="space-y-2 p-4 text-[13px]">
           <h2 className="text-[14px] font-semibold">What the engine found{rep.page ? ` (page ${rep.page})` : ''}</h2>
-          {rep.mode === 'image' ? <p>A picture: draw the plots in the editor.</p> : (
+          {rep.mode === 'image' ? <p>A picture: draw the plots in the editor, or run Rio Vision Extract (AI).</p> : (
             <>
+              {rep.mode === 'vision' && <p className="font-medium text-warning">Read by AI from the picture{rep.vision ? ` (${rep.vision.found} proposed)` : ''}: outlines are approximate. Check and fix every plot before sending.</p>}
               <p><strong className="tabular-nums">{rep.plots ?? 0}</strong> plots · {rep.numbered ?? 0} numbered · {rep.closedOutlines ?? 0} closed outlines in the file</p>
               {(rep.unnumbered?.length ?? 0) > 0 && <p className="text-warning">Unnumbered: {rep.unnumbered!.join(', ')}</p>}
               {(rep.duplicates?.length ?? 0) > 0 && <p className="text-warning">Number used twice: {rep.duplicates!.join(', ')}</p>}
