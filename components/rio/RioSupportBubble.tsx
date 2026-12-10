@@ -11,8 +11,8 @@ export const RioSupportBubble = React.forwardRef<HTMLButtonElement, { onOpen: ()
   return (
     <button ref={ref} type="button" onClick={onOpen} aria-expanded={false} aria-haspopup="dialog" aria-label="Ask Rio, the RE by PX assistant"
       className="group relative grid size-14 place-items-center rounded-full bg-surface shadow-lg ring-1 ring-[var(--border)] transition-transform duration-200 hover:-translate-y-0.5 hover:scale-105 md:size-16">
-      <RioExpression expression={rio.expression} paused={rio.paused} className="h-[46px] w-auto md:h-[54px]" />
-      <span className="absolute right-1 top-1 size-3.5 rounded-full border-2 border-[var(--surface)] bg-[var(--rio-cyan)]" aria-hidden="true" />
+      <RioExpression variant="head" expression={rio.expression} paused={rio.paused} className="size-[40px] object-contain md:size-[46px]" />
+      <span className="absolute bottom-0.5 right-0.5 size-3.5 rounded-full border-2 border-[var(--surface)] bg-[var(--rio-cyan)]" aria-hidden="true" />
     </button>
   )
 })

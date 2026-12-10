@@ -155,3 +155,13 @@ test('optional image overrides fall back to the SVG; none are required', () => {
   assert.deepEqual(Object.keys(jiti(path.join(root, 'lib/rio/assets.ts')).RIO_IMAGE_OVERRIDES), [])
   assert.match(read('components/rio/RioExpression.tsx'), /onError/)
 })
+
+test('small placements use the approved head render, with the SVG as fallback', async () => {
+  const { RIO_HEAD_IMAGE } = jiti(path.join(root, 'lib/rio/assets.ts'))
+  assert.equal(RIO_HEAD_IMAGE, '/rio/head.webp')
+  assert.ok(fs.existsSync(path.join(root, 'public/rio/head.webp')), 'the head render ships with the app')
+  assert.ok(fs.statSync(path.join(root, 'public/rio/head.webp')).size < 120_000, 'kept small')
+  assert.match(read('components/rio/RioExpression.tsx'), /variant === 'head'/)
+  assert.match(read('components/rio/RioSupportBubble.tsx'), /variant="head"/)
+  assert.match(read('components/support/SupportBubble.tsx'), /variant="head"/)
+})
