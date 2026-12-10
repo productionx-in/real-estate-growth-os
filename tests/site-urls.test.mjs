@@ -89,8 +89,14 @@ await test('every marketing page is public, light-only, indexable, in the sitema
       assert.equal(T.lightOnly(p), true, `${p} light-only`)
       assert.equal(u.isIndexablePath(p), true, `${p} indexable`)
       assert.ok(sitemap.includes(`https://www.example.test${p === '/' ? '/' : p}`), `${p} in sitemap`)
-      const file = p === '/' ? 'app/page.tsx' : `app${p}/page.tsx`
+      const dynamic = /^\/(solutions|crm)\/[a-z-]+$/.test(p) && !fs.existsSync(path.join(root, `app${p}/page.tsx`))
+      const file = p === '/' ? 'app/page.tsx' : dynamic ? `app/${p.split('/')[1]}/[slug]/page.tsx` : `app${p}/page.tsx`
       const src = read(file), esc = p.replace(/\//g, '\\/')
+      if (dynamic) { // one template renders the slug; it must build its canonical through productMetadata and list the slug statically
+        assert.ok(/productMetadata\(/.test(src) && /dynamicParams = false/.test(src) && src.includes(`path: \`/${p.split('/')[1]}/\${slug}\``), `${file} canonical`)
+        assert.ok(read('lib/marketing/solution-pages.ts').includes(`'${p.split('/')[2]}'`), `${p} has content`)
+        continue
+      }
       assert.ok(new RegExp(`canonical: '${esc}'`).test(src) || (new RegExp(`path: '${esc}'`).test(src) && /(product|article)Metadata\(/.test(src)), `${file} canonical`)
     }
   })

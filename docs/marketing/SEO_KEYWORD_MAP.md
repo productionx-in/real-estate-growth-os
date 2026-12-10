@@ -1,6 +1,6 @@
 # RE website — keyword clusters, page map and content roadmap (implemented 19 Nov 2026)
 
-One page per search intent. No duplicate landing pages, no location pages, no competitor names in navigation, titles or
+One page per search intent. No duplicate landing pages, no doorway pages, no competitor names in navigation, titles or
 copy. The page map in code is `lib/marketing/site-pages.ts`; capability claims come only from
 `lib/marketing/capabilities.ts`. Keyword choices are based on the Indian real estate SaaS search intent researched in
 `WEBSITE_SEO_AUDIT_2026-11.md`; search volumes were not measured (no keyword tool connected), so priorities reflect
@@ -74,3 +74,13 @@ relates to. One article per question; no location variants; written and reviewed
 - Legal company details for Privacy Policy and Terms (they stay `noindex` until confirmed).
 - Approved package prices before `NEXT_PUBLIC_PRICES_PUBLISHED` is turned on.
 - Customer evidence (case studies, testimonials) only with customer permission — none is published.
+
+
+## Persona and local pages (added with the comparison table)
+
+`/solutions/builders`, `/solutions/plotting-developers`, `/solutions/channel-partners` and `/crm/hyderabad`,
+`/crm/bengaluru`, `/crm/chennai`, `/crm/plot-and-land` render from `lib/marketing/solution-pages.ts`.
+Rules: each local page carries facts that are only true of that place (state RERA, approving authority, area unit) and
+no market statistics; do not add a city by swapping the place name; `/solutions/channel-partners` targets partners who
+sell several developers' projects and `/agencies` targets the agency's own workspace — keep them distinct and
+cross-linked. Watch Search Console for cannibalisation against `/developers` and `/agencies` after launch.

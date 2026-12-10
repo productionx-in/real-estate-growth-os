@@ -22,6 +22,7 @@ import { StepsRail } from '@/components/marketing/motion/StepsRail'
 import { ImportFlow } from '@/components/marketing/motion/ImportFlow'
 import { PartnerReceipt } from '@/components/marketing/motion/PartnerReceipt'
 import { FieldSalesPreview } from '@/components/marketing/FieldSalesPreview'
+import { ComparisonTable } from '@/components/marketing/ComparisonTable'
 import { JsonLd, faqJsonLd, howToJsonLd, serviceJsonLd } from '@/components/marketing/JsonLd'
 
 // Copy comes from Console → Website content (lib/site-content), with the approved built-in copy as the fallback;
@@ -199,6 +200,15 @@ export default async function HomePage() {
           <p className="mt-3 text-[15px] text-[var(--foreground-muted)]">From the first call of the morning to the plot link sent after a site visit.</p>
         </div>
         <div className="ceramic mt-8 p-5 sm:p-8"><FieldSalesPreview /></div>
+      </section>
+
+      <section aria-labelledby="compare-heading" className="mx-auto max-w-6xl px-4 sm:px-6 pb-20">
+        <div className="max-w-2xl">
+          <p className="text-[13px] font-semibold uppercase tracking-wider text-[var(--brand)]">RE and a general-purpose CRM</p>
+          <h2 id="compare-heading" className="mt-2 text-[30px] sm:text-[36px] font-bold tracking-tight leading-tight">Built for selling property, not adapted to it</h2>
+          <p className="mt-3 text-[15px] text-[var(--foreground-muted)]">A general-purpose CRM can be bent to fit. Here is where RE already does the job.</p>
+        </div>
+        <div className="mt-8"><ComparisonTable /></div>
       </section>
 
       {/* Product areas */}
