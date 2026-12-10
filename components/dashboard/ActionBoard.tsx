@@ -1,7 +1,7 @@
 // components/dashboard/ActionBoard.tsx
 // Home dashboard: what needs doing now, each number opening the exact leads behind it.
 import Link from 'next/link'
-import { AlarmClock, CalendarCheck, CircleSlash, Clock, MapPinned, UserX } from 'lucide-react'
+import { AlarmClock, CalendarCheck, CircleSlash, Clock, MapPinned, UserX, Users } from 'lucide-react'
 import type { ActionBoard as Board, Focus, Period } from '@/lib/dal/action-board'
 import { PERIODS } from '@/lib/dal/action-board'
 import { TodayList } from '@/components/today/TodayList'
@@ -120,7 +120,7 @@ export function ActionBoard({ board, orgSlug, showTeam, mine, keep = '' }: { boa
             </div>
           </CardHeader>
           <CardContent className="overflow-x-auto p-0">
-            {board.team.length === 0 ? <p className="px-4 pb-4 text-[13px] text-muted">No active salespeople yet.</p> : (
+            {board.team.length === 0 ? <EmptyState compact icon={Users} title="No active salespeople yet" description="Add teammates under Team to see their follow-ups here." /> : (
               <table className="data-table w-full min-w-[640px] text-[13px]">
                 <thead>
                   <tr className="border-b border-default text-left text-muted">

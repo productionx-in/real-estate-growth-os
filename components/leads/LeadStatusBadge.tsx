@@ -1,47 +1,19 @@
 // components/leads/LeadStatusBadge.tsx
-import { cn } from '@/lib/utils/cn'
+import { StatusPill } from '@/components/ui/badge'
 import type { LeadStatus } from '@/types/app'
 
-const STATUS_CONFIG: Record<
-  LeadStatus,
-  { label: string; className: string }
-> = {
-  new: {
-    label: 'New',
-    className: 'bg-brand-light text-brand border-brand/30',
-  },
-  contacted: {
-    label: 'Contacted',
-    className: 'bg-accent-bg text-accent border-accent-border',
-  },
-  qualified: {
-    label: 'Qualified',
-    className: 'bg-accent-bg text-accent border-accent-border',
-  },
-  site_visit_scheduled: {
-    label: 'Visit Scheduled',
-    className: 'bg-warning-bg text-warning border-warning/30',
-  },
-  site_visited: {
-    label: 'Site Visited',
-    className: 'bg-warning-bg text-warning border-warning/30',
-  },
-  negotiation: {
-    label: 'Negotiation',
-    className: 'bg-warning-bg text-warning border-warning/30',
-  },
-  booked: {
-    label: 'Booked',
-    className: 'bg-success-bg text-success border-success/30',
-  },
-  lost: {
-    label: 'Lost',
-    className: 'bg-danger-bg text-danger border-danger/30',
-  },
-  junk: {
-    label: 'Junk',
-    className: 'bg-surface-hover text-subtle border-default',
-  },
+type Tone = 'neutral' | 'brand' | 'success' | 'warning' | 'danger' | 'info'
+
+const STATUS_CONFIG: Record<LeadStatus, { label: string; tone: Tone }> = {
+  new: { label: 'New', tone: 'brand' },
+  contacted: { label: 'Contacted', tone: 'info' },
+  qualified: { label: 'Qualified', tone: 'info' },
+  site_visit_scheduled: { label: 'Visit Scheduled', tone: 'warning' },
+  site_visited: { label: 'Site Visited', tone: 'warning' },
+  negotiation: { label: 'Negotiation', tone: 'warning' },
+  booked: { label: 'Booked', tone: 'success' },
+  lost: { label: 'Lost', tone: 'danger' },
+  junk: { label: 'Junk', tone: 'neutral' },
 }
 
 interface LeadStatusBadgeProps {
@@ -52,14 +24,8 @@ interface LeadStatusBadgeProps {
 export function LeadStatusBadge({ status, className }: LeadStatusBadgeProps) {
   const config = STATUS_CONFIG[status] ?? STATUS_CONFIG.new
   return (
-    <span
-      className={cn(
-        'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border',
-        config.className,
-        className
-      )}
-    >
+    <StatusPill tone={config.tone} className={className}>
       {config.label}
-    </span>
+    </StatusPill>
   )
 }

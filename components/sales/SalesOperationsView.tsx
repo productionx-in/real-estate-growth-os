@@ -1,6 +1,8 @@
 // components/sales/SalesOperationsView.tsx
 'use client'
 
+import { EmptyState } from '@/components/ui/empty-state'
+import { BookmarkCheck } from 'lucide-react'
 import Link from 'next/link'
 import React, { useState } from 'react'
 import type { Booking, Deal, ActiveHold } from '@/lib/sales/types'
@@ -95,7 +97,7 @@ export function SalesOperationsView({
                       </Link>
                     )}
                     {stageDeals.length === 0 ? (
-                      <p className="text-xs text-subtle italic">No deal values yet</p>
+                      <p className="text-xs text-subtle">No deal values yet</p>
                     ) : (
                       stageDeals.map((deal) => (
                         <div
@@ -155,12 +157,13 @@ export function SalesOperationsView({
           )}
           <div className="divide-y divide-default">
             {bookings.length === 0 ? (
-              <div className="p-8 text-center text-sm text-subtle">
-                <p>No bookings recorded yet. Book a unit from inventory, or convert an active hold.</p>
-                {orgSlug && <div className="mt-3 flex justify-center">
-                  <Link href={`/${orgSlug}/inventory`} className="btn-primary inline-flex min-h-11 items-center rounded-full bg-brand px-4 text-[13px] font-semibold text-brand-foreground hover:bg-brand-hover">+ New booking from inventory</Link>
-                </div>}
-              </div>
+              <EmptyState
+                compact
+                icon={BookmarkCheck}
+                title="No bookings recorded yet"
+                description="Book a unit from inventory, or convert an active hold."
+                action={orgSlug ? <Link href={`/${orgSlug}/inventory`} className="btn-primary inline-flex min-h-11 items-center rounded-full bg-brand px-4 text-[13px] font-semibold text-brand-foreground hover:bg-brand-hover">+ New booking from inventory</Link> : undefined}
+              />
             ) : (
               bookings.map((b) => (
                 <div key={b.id} className="p-4 flex items-center justify-between hover:bg-surface-muted">

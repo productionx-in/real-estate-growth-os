@@ -3,6 +3,7 @@
 // Lead routing settings screen: teams and their members, routing rules, and recent routing decisions.
 // Every change goes through /api/routing/*, which re-checks the caller's role and the organisation server-side;
 // the database then enforces same-organisation integrity, so this screen holds no authorisation logic.
+import { EmptyState } from '@/components/ui/empty-state'
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -190,7 +191,7 @@ export function RoutingSettingsClient({ orgId, orgSlug, data, loadError }: {
         )}
 
         {data.rules.length === 0 ? (
-          <p className="text-[12px] text-[var(--foreground-muted)]">No rules yet.</p>
+          <EmptyState compact icon={Workflow} title="No rules yet" description="Without a rule, new leads go to the default assignee." />
         ) : (
           <ol className="divide-y divide-[var(--border)] border border-[var(--border)] rounded-lg">
             {data.rules.map((rule, i) => (
