@@ -1,5 +1,6 @@
 // app/page.tsx — Public front page, rendered statically and refreshed when its copy is published. It never reads the session: signed-in visitors see
 // "Open workspace" in the header instead of "Sign in" (components/marketing/OpenWorkspaceLink.tsx).
+import { PlatformLabel } from '@/components/brand/PlatformIcon'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import {
@@ -91,7 +92,7 @@ export default async function HomePage() {
             {sources.visible && (
               <ul className="mt-5 flex flex-wrap justify-center gap-2.5" aria-label="Ready to use">
                 {sources.items.map((s) => (
-                  <li key={s.title} className="px-3.5 py-1.5 text-[13px] font-medium bg-white border border-[var(--border)] rounded-full text-[var(--foreground)]">{s.title}</li>
+                  <li key={s.title} className="pl-2 pr-3.5 py-1.5 text-[13px] font-medium bg-white border border-[var(--border)] rounded-full text-[var(--foreground)]"><PlatformLabel text={s.title} size={22} /></li>
                 ))}
               </ul>
             )}
@@ -100,7 +101,7 @@ export default async function HomePage() {
                 {sourcesSetup.subheadline && <p className="mt-5 text-center text-[13px] text-[var(--foreground-muted)]">{sourcesSetup.subheadline}</p>}
                 <ul className="mt-3 flex flex-wrap justify-center gap-2.5" aria-label="Connect with your own account">
                   {sourcesSetup.items.map((s) => (
-                    <li key={s.title} className="px-3.5 py-1.5 text-[13px] font-medium bg-[var(--surface-muted)] border border-dashed border-[var(--border-strong)] rounded-full text-[var(--foreground)]">{s.title}</li>
+                    <li key={s.title} className="pl-2 pr-3.5 py-1.5 text-[13px] font-medium bg-[var(--surface-muted)] border border-dashed border-[var(--border-strong)] rounded-full text-[var(--foreground)]"><PlatformLabel text={s.title} size={22} /></li>
                   ))}
                 </ul>
                 {sourcesSetup.body && <p className="mt-3 text-center text-[12px] text-[var(--foreground-subtle)]">{sourcesSetup.body}</p>}

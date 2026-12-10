@@ -1,6 +1,7 @@
 'use client'
 // components/leads/LeadsTable.tsx
 // Renders the lead list with inline assign action for managers.
+import { PlatformLabel } from '@/components/brand/PlatformIcon'
 import { useState } from 'react'
 import Link from 'next/link'
 import { UserPlus } from 'lucide-react'
@@ -122,7 +123,7 @@ export function LeadsTable({ leads, orgSlug, orgId, viewerRole, assignableIds = 
 
                 {/* Source */}
                 <td className="px-4 py-3 text-[var(--foreground-muted)]">
-                  {SOURCE_LABELS[lead.source] ?? lead.source}
+                  <PlatformLabel text={SOURCE_LABELS[lead.source] ?? lead.source} size={20} />
                 </td>
 
                 {/* Assigned to */}

@@ -1,6 +1,7 @@
 // components/integrations/IntegrationReadinessPanel.tsx
 'use client'
 
+import { PlatformIcon } from '@/components/brand/PlatformIcon'
 import { useState } from 'react'
 import {
   Layers,
@@ -193,7 +194,8 @@ export function IntegrationReadinessPanel() {
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="text-[12px] font-medium text-[var(--foreground)] leading-snug">
+                  <div className="flex items-center gap-2 text-[12px] font-medium text-[var(--foreground)] leading-snug">
+                    <PlatformIcon platform={provider.name} size={28} />
                     {provider.name}
                   </div>
                 </div>
@@ -214,7 +216,8 @@ export function IntegrationReadinessPanel() {
         <div className="border border-[var(--border)] rounded-lg p-4 bg-[var(--surface-hover)] space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
             <div>
-              <h4 className="text-[13px] font-semibold text-[var(--foreground)]">
+              <h4 className="flex items-center gap-2 text-[13px] font-semibold text-[var(--foreground)]">
+                <PlatformIcon platform={activeProvider.name} size={28} />
                 {activeProvider.name}
               </h4>
               <p className="text-[12px] text-[var(--foreground-muted)] mt-0.5">
