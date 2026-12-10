@@ -32,11 +32,16 @@ function unitLabel(u: UnitRow): string {
 /** The best available units for a lead (empty if the buyer has told us nothing to match on). */
 export async function matchUnitsForLead(orgId: string, leadId: string, limit?: number): Promise<{ requirements: Requirements | null; matches: UnitMatch[] }> {
   const db = createServiceClient()
-  const rules = (await getWorkspaceSettings(orgId)).matching
-  const tolerance = rules.overBudgetPct / 100
   const { data: lead } = await db.from('leads').select(REQ_COLUMNS).eq('org_id', orgId).eq('id', leadId).maybeSingle()
   if (!lead) return { requirements: null, matches: [] }
-  const req = lead as unknown as Requirements
+  return matchUnitsForRequirements(orgId, lead as unknown as Requirements, limit)
+}
+
+/** The same matching for requirements that are not (yet) saved on a lead, e.g. what Rio read from a buyer's message. */
+export async function matchUnitsForRequirements(orgId: string, req: Requirements, limit?: number): Promise<{ requirements: Requirements | null; matches: UnitMatch[] }> {
+  const db = createServiceClient()
+  const rules = (await getWorkspaceSettings(orgId)).matching
+  const tolerance = rules.overBudgetPct / 100
   if (!hasRequirements(req)) return { requirements: req, matches: [] }
 
   // Narrow in the database (available, this organisation, not far over budget); score the rest here.

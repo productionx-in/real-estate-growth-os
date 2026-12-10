@@ -6,7 +6,7 @@ export interface CapabilityGroup { id: string; label: string; blurb: string; ids
 
 export const CAPABILITY_GROUPS: CapabilityGroup[] = [
   { id: 'leads', label: 'Leads and CRM', blurb: 'Capture every enquiry once, keep its history, and match it to what the buyer wants.',
-    ids: ['lead_inbox', 'website_forms', 'csv_import', 'api_webhooks', 'meta_leads', 'google_leads', 'portal_leads', 'whatsapp', 'lead_stages', 'lead_tags_merge', 'lead_requirements', 'documents'], page: { href: '/real-estate-crm', label: 'Real estate CRM' } },
+    ids: ['lead_inbox', 'website_forms', 'csv_import', 'api_webhooks', 'meta_leads', 'google_leads', 'portal_leads', 'whatsapp', 'rio_buyer_brief', 'lead_stages', 'lead_tags_merge', 'lead_requirements', 'documents'], page: { href: '/real-estate-crm', label: 'Real estate CRM' } },
   { id: 'sales', label: 'Sales operations', blurb: 'Send each lead to the right person fast, and make sure someone calls.',
     ids: ['routing_rules', 'rotation', 'returning_buyer', 'assignment_alerts', 'follow_ups', 'speed_to_lead', 'roles', 'teams', 'mobile_app'], page: { href: '/sales-operations', label: 'Sales operations' } },
   { id: 'inventory', label: 'Projects and inventory', blurb: 'Every project, tower, floor and unit with live availability and one price source.',

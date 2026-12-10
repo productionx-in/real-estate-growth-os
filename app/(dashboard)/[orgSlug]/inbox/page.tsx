@@ -7,7 +7,7 @@ import { ArrowLeft, Check, CheckCheck, MessageCircle, TriangleAlert } from 'luci
 import { PageShell } from '@/components/layout/PageShell'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { Badge, Button } from '@/components/ui'
-import { Composer } from '@/components/inbox/Composer'
+import { InboxReply } from '@/components/inbox/InboxReply'
 import { InboxLive } from '@/components/inbox/InboxLive'
 import { getVerifiedWorkspace } from '@/lib/dal/workspace'
 import { getResponseMinutes } from '@/lib/dal/action-board'
@@ -167,7 +167,7 @@ export default async function InboxPage({ params, searchParams }: PageProps) {
               ))}
             </ol>
             {thread.canReply ? (
-              <Composer orgId={org.id} conversationId={thread.conversation.id} reply={thread.reply} templates={thread.templates} />
+              <InboxReply orgId={org.id} conversationId={thread.conversation.id} reply={thread.reply} templates={thread.templates} />
             ) : (
               <p className="border-t border-default p-3 text-[12px] text-muted">Read-only members can view conversations but not reply.</p>
             )}
