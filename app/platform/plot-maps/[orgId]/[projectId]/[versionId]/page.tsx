@@ -13,6 +13,7 @@ import { staffEditorData } from '@/lib/dal/plot-map-staff'
 import { Alert } from '@/components/ui'
 import { ShapeEditor } from '@/components/plots/ShapeEditor'
 import { MapStudioPanel } from '@/components/platform/MapStudioPanel'
+import { MeasurePanel } from '@/components/platform/MeasurePanel'
 import { configuredProviders } from '@/lib/support/providers'
 
 export const metadata: Metadata = { title: 'Draw plot boundaries' }
@@ -34,6 +35,7 @@ export default async function StaffDrawPage({ params }: { params: Promise<{ orgI
       {back}
       <MapStudioPanel orgId={orgId} versionId={versionId} editable={data.editable} hasBackdrop={!!data.hasBackdrop} binding={data.binding} rioOnline={configuredProviders().length > 0}
         page={{ width: data.version.width, height: data.version.height }} />
+      <MeasurePanel orgId={orgId} versionId={versionId} editable={data.editable} imageUrl={data.imageUrl} page={{ width: data.version.width, height: data.version.height }} />
       <ShapeEditor drawOnly endpoint={`/api/admin/plot-maps/versions/${versionId}/shapes`}
         orgId={orgId} versionId={versionId} width={data.version.width} height={data.version.height} imageUrl={data.imageUrl}
         initialShapes={data.shapes} units={[]} title={`${data.version.layoutName} · v${data.version.versionNo}`} />

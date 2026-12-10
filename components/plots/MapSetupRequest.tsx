@@ -4,7 +4,7 @@
 //     covers, a note, "Submit to RE Team". Sending it lets the RE team work on this request's draft (and only that).
 //   2 RE team building — the status, and the file you sent to view or download.
 //   3 Review & approve — the preview over your drawing (outlines can be hidden to compare), the suggested plot ↔ unit
-//     links to confirm, "Approve & Publish Live" (owners and admins) or "Request Changes" with a note.
+//     links to confirm, plot sizes against your inventory, "Approve & Publish Live" (owners and admins) or "Request Changes" with a note.
 // Nothing goes live, and no unit is linked, until the approver says so. Inventory, prices and bookings never change.
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
@@ -12,6 +12,7 @@ import { CheckCircle2, Download, Eye, EyeOff, Loader2, Send, Upload, X } from 'l
 import { createClient } from '@/lib/supabase/client'
 import { Alert, Badge, Button, Field, Input, Textarea } from '@/components/ui'
 import { TracePreview } from '@/components/plots/TracePreview'
+import { PlotSizeCheck } from '@/components/plots/PlotSizeCheck'
 import type { MapPreview } from '@/lib/plots/map-requests'
 
 const ACCEPT = '.dwg,.dxf,.pdf,.svg,.png,.jpg,.jpeg'
@@ -147,6 +148,7 @@ export function MapSetupRequest({ orgId, projectId, canApprove, open, last, prev
               shapes={preview.shapes.map((s) => ({ label: s.label, points: s.points, linked: s.linked, flagged: preview.flagged.some((f) => s.label === f || s.label.startsWith(`${f} (`)) }))}
               caption={`${preview.shapes.length} plots · ${preview.suggestions.length} match a unit by number`} />
           ) : <Alert tone="info">The preview image could not be loaded. Reload the page.</Alert>}
+          {preview?.sizes && <PlotSizeCheck sizes={preview.sizes} />}
           {preview && preview.flagged.length > 0 && <Alert tone="warning">Check these plots: {preview.flagged.join(', ')}. Ask for changes if a number is wrong.</Alert>}
           {preview && preview.suggestions.length > 0 && (
             <details className="rounded-xl border border-default p-3 text-[13px]" open={preview.suggestions.length <= 30}>

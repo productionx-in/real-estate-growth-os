@@ -12,6 +12,7 @@ import { renderRaster, type RenderedPage } from '@/lib/plots/trace/render'
 import { blockTiles, cleanLayout, groupBlocks } from '@/lib/plots/layout'
 import { detectCells, estimateSkew, plotBlockBox, recropCells, type CellResult } from '@/lib/plots/cells'
 import { warpQuad, warpSize, type Quad } from '@/lib/plots/warp'
+import { cleanMeasure, scaleFromDimensions } from '@/lib/plots/measure'
 import { MAP_REQUEST_BUCKET, getMapRequest, persistDraft, type EngineReport } from '@/lib/plots/map-requests'
 import { PRE_PROMPT, PRE_SCHEMA, TILE_SCHEMA, VISION_TILE_EDGE, assignLabels, chooseOrder, mapRead, parsePreAnswer, parseTileAnswer, tileGrid, tilePrompt, tilesFor, visionConfig, type DocStyle, type RawRead, type Tile } from '@/lib/plots/vision'
 
@@ -213,7 +214,7 @@ export async function runVisionExtract(db: Db, args: { id: string; staffUserId: 
   // hardly any number lands inside a plot is refused rather than saved as a page of "Unnumbered" shapes.
   const order = chooseOrder(found, reads)
   if (order.read >= 8 && order.rate < 0.25) return fail(422, `Rio found the plots but could not match the numbers it read to them (${Math.round(order.rate * 100)}% matched). Set the layout box around the plots only and try again, or number them by hand.`)
-  const { shapes, report: vr } = assignLabels(found, reads.map((r) => mapRead(r, order.swap)), { n: tiles.length, failed })
+  const { shapes, report: vr, roads } = assignLabels(found, reads.map((r) => mapRead(r, order.swap)), { n: tiles.length, failed })
   if (!shapes.length) return fail(422, 'No usable plot outlines were found on this picture. Draw them by hand in the editor.')
 
   const report: EngineReport = {
@@ -223,5 +224,10 @@ export async function runVisionExtract(db: Db, args: { id: string; staffUserId: 
     vision: { model: cfg.model, cells: vr.cells, tiles: vr.tiles.n, tilesFailed: vr.tiles.failed, skippedByAi: vr.skippedByAi, unplaced: vr.unplaced, conflicts: vr.conflicts.slice(0, 50), cropped, read: vr.read, placed: vr.placed, swapped: order.swap, numbering: style?.numbering ?? null, style: style?.notes ?? '', zones: style ? style.nonPlot.map((n) => n.kind) : [] },
     visionDropped: vr.dropped, layout: { ...layout, readBy: byBlock ? 'blocks' as const : 'grid' as const },
   }
-  return persistDraft(db, { r, staffUserId: args.staffUserId, rendered, shapes: shapes.map((s) => ({ label: s.label, points: s.points })), report })
+  // 5. Measurements: the scale the printed dimensions imply (only when enough plots agree), and the road widths read.
+  const page = { width: rendered.width, height: rendered.height }
+  const scale = scaleFromDimensions(shapes, page)
+  const measure = cleanMeasure({ ...(scale && (scale.spread ?? 1) <= 0.08 ? { scale } : {}), roads }, page)
+  report.measure = { withDims: shapes.filter((s) => s.attrs?.sidesFt).length, withArea: shapes.filter((s) => s.attrs?.areaSqft).length, withFacing: shapes.filter((s) => s.attrs?.facing).length, roads: roads.length, scale: measure.scale ? { source: 'dimensions', samples: measure.scale.samples ?? 0, spread: measure.scale.spread ?? 0 } : null }
+  return persistDraft(db, { r, staffUserId: args.staffUserId, rendered, shapes: shapes.map((s) => ({ label: s.label, points: s.points, attrs: s.attrs })), report, measure })
 }
