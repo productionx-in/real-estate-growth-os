@@ -5,7 +5,7 @@
 //   Manual fallback, identical with Rio offline: 1-click bulk import of Blender projected JSON or named SVG outlines.
 //   3D / 2D backdrop: PNG/JPG/WebP up to 15 MB, shown 1:1 behind the outlines (same framing as the page image).
 import { useRef, useState } from 'react'
-import { ImagePlus, Link2, Loader2, ShieldCheck, Trash2, Upload } from 'lucide-react'
+import { ImagePlus, Link2, Loader2, Map as MapIcon, ShieldCheck, Trash2, Upload } from 'lucide-react'
 import { Alert, Badge, Button, Card, Field, Input, Select } from '@/components/ui'
 import { toast } from '@/components/ui/toast'
 import type { StudioQa } from '@/lib/plots/studio'
@@ -16,7 +16,7 @@ export function MapStudioPanel({ orgId, versionId, editable, hasBackdrop, bindin
   orgId: string; versionId: string; editable: boolean; hasBackdrop: boolean; binding: { viewType: 'masterplan' | 'tower_floor_plan'; towerName: string | null; floorFrom: number | null; floorTo: number | null }; rioOnline: boolean; page: { width: number; height: number }
 }) {
   const base = `/api/admin/plot-maps/versions/${versionId}/studio`
-  const [busy, setBusy] = useState<'qa' | 'link' | 'import' | 'backdrop' | 'remove' | 'binding' | null>(null)
+  const [busy, setBusy] = useState<'qa' | 'link' | 'import' | 'backdrop' | 'remove' | 'generate' | 'binding' | null>(null)
   const [viewType, setViewType] = useState(binding.viewType)
   const [tower, setTower] = useState(binding.towerName ?? '')
   const [from, setFrom] = useState(binding.floorFrom != null ? String(binding.floorFrom) : '')
@@ -68,6 +68,16 @@ export function MapStudioPanel({ orgId, versionId, editable, hasBackdrop, bindin
       toast.success('Backdrop added', { description: 'Shown 1:1 behind the outlines. Reloading…' })
       setTimeout(() => window.location.reload(), 900)
     } catch { setError('Network error. Please try again.') } finally { setBusy(null); if (backdropRef.current) backdropRef.current.value = '' }
+  }
+
+  async function generateBackdrop() {
+    setBusy('generate'); setError(null)
+    try {
+      const res = await fetch(base, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orgId, action: 'generate_backdrop' }) })
+      const out = await res.json().catch(() => ({}))
+      if (!res.ok) { setError(out.error ?? 'The clean masterplan could not be made.'); return }
+      window.location.reload()
+    } catch { setError('Network error. Please try again.') } finally { setBusy(null) }
   }
 
   async function removeBackdrop() {
@@ -167,12 +177,13 @@ export function MapStudioPanel({ orgId, versionId, editable, hasBackdrop, bindin
       </section>
 
       <section className="space-y-2" aria-labelledby="studio-backdrop">
-        <h3 id="studio-backdrop" className="text-[13px] font-semibold">3D / 2D backdrop</h3>
-        <p className="text-[12px] text-muted">PNG, JPG or WebP up to 15 MB, rendered from the same top view as the page ({page.width} × {page.height} px shape, within 2%). Buyers see it behind the plot colours.</p>
+        <h3 id="studio-backdrop" className="text-[13px] font-semibold">Base layer</h3>
+        <p className="text-[12px] text-muted">Buyers see the base layer behind the plot colours: the original drawing, a clean masterplan drawn from these outlines (roads, road widths, north arrow and a scale bar when the scale is set), or your own render. Upload: PNG, JPG or WebP up to 15 MB, rendered from the same top view as the page ({page.width} × {page.height} px shape, within 2%).</p>
         <div className="flex flex-wrap gap-2">
           <input ref={backdropRef} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => e.target.files?.[0] && uploadBackdrop(e.target.files[0])} disabled={!editable || !!busy} />
+          <Button size="sm" onClick={generateBackdrop} disabled={!editable || !!busy}>{spin('generate') ?? <MapIcon aria-hidden />} {hasBackdrop ? 'Redraw clean masterplan' : 'Make clean masterplan'}</Button>
           <Button size="sm" variant="secondary" onClick={() => backdropRef.current?.click()} disabled={!editable || !!busy}>{spin('backdrop') ?? <ImagePlus aria-hidden />} {hasBackdrop ? 'Replace backdrop' : 'Upload backdrop'}</Button>
-          {hasBackdrop && <Button size="sm" variant="ghost" onClick={removeBackdrop} disabled={!editable || !!busy}>{spin('remove') ?? <Trash2 aria-hidden />} Remove</Button>}
+          {hasBackdrop && <Button size="sm" variant="ghost" onClick={removeBackdrop} disabled={!editable || !!busy}>{spin('remove') ?? <Trash2 aria-hidden />} Use the original drawing</Button>}
         </div>
       </section>
     </Card>

@@ -4,6 +4,7 @@
 // GET  ?orgId=&view=measure → each plot's printed and measured size; inventory agreement as counts only (20260145).
 // POST { orgId, action: 'scale', edge: { a, b, length, unit } | null } → the map's scale from one line of known length.
 // POST { orgId, action: 'remove_backdrop' }            → drop the 3D backdrop.
+// POST { orgId, action: 'generate_backdrop' }          → the clean masterplan drawn from the outlines, as the backdrop.
 // POST { orgId, action: 'floor_binding', viewType, towerName, floorFrom, floorTo } → tower typical floor plan bound to a floor range (20260140).
 // PUT  multipart { orgId, file }                       → 3D / 2D backdrop (PNG/JPG/WebP ≤ 15 MB), shown 1:1 behind the outlines.
 // Staff with CAN.plotMapSetup, with MFA; the database re-checks that staff may draw on this version. Rate-limited, audited.
@@ -13,7 +14,7 @@ import { authenticatePlatformAdmin, logPlatformAction } from '@/lib/auth/platfor
 import { CAN } from '@/lib/platform/portal'
 import { createServiceClient } from '@/lib/supabase/server'
 import { staffProfileId } from '@/lib/dal/plot-map-staff'
-import { importToDraft, setBackdrop, setFloorBinding, setScale, versionMeasurements, versionQa } from '@/lib/plots/studio-server'
+import { generateMasterplan, importToDraft, setBackdrop, setFloorBinding, setScale, versionMeasurements, versionQa } from '@/lib/plots/studio-server'
 import { BACKDROP_LIMITS, STUDIO_LIMITS } from '@/lib/plots/studio'
 import { checkDistributedRateLimit } from '@/lib/integrations/webhooks/rate-limiter'
 
@@ -23,6 +24,7 @@ const Pt = z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)])
 const Body = z.discriminatedUnion('action', [
   z.object({ orgId: uuid, action: z.literal('import'), format: z.enum(['blender_json', 'svg']), mode: z.enum(['replace', 'merge']), text: z.string().min(2).max(STUDIO_LIMITS.jsonBytes) }).strict(),
   z.object({ orgId: uuid, action: z.literal('remove_backdrop') }).strict(),
+  z.object({ orgId: uuid, action: z.literal('generate_backdrop') }).strict(),
   z.object({ orgId: uuid, action: z.literal('scale'), edge: z.object({ a: Pt, b: Pt, length: z.number().positive().max(100_000), unit: z.enum(['ft', 'm']) }).strict().nullable() }).strict(),
   z.object({ orgId: uuid, action: z.literal('floor_binding'), viewType: z.enum(['masterplan', 'tower_floor_plan']), towerName: z.string().max(60).nullish(), floorFrom: z.number().int().min(-5).max(300).nullish(), floorTo: z.number().int().min(-5).max(300).nullish() }).strict(),
 ])
@@ -67,6 +69,13 @@ export async function POST(request: NextRequest, { params }: Ctx) {
     if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status })
     await logPlatformAction({ actorUserId: a.auth.user.id, actorRole: a.auth.platformUser.role, action: 'plot_map.studio_import', targetEntityType: 'plot_map_version', targetEntityId: versionId,
       metadata: { org_id: b.orgId, format: b.format, mode: b.mode, imported: r.imported, added: r.added, updated: r.updated, removed: r.removed, skipped: r.skipped.length } })
+    return NextResponse.json(r)
+  }
+  if (b.action === 'generate_backdrop') {
+    const r = await generateMasterplan(db(), { orgId: b.orgId, versionId })
+    if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status })
+    await logPlatformAction({ actorUserId: a.auth.user.id, actorRole: a.auth.platformUser.role, action: 'plot_map.backdrop_generated', targetEntityType: 'plot_map_version', targetEntityId: versionId,
+      metadata: { org_id: b.orgId, plots: r.plots } })
     return NextResponse.json(r)
   }
   if (b.action === 'scale') {

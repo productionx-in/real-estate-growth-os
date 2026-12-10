@@ -6,6 +6,7 @@
 //   * setBackdrop       — a rendered 3D / 2D image shown 1:1 behind the outlines (PNG/JPG/WebP ≤ 15 MB → PNG).
 //   * createFixDraft / publishFix — correct a live map without taking it down.
 //   * layoutLifecycle   — pause, resume, archive (soft delete), restore.
+//   * generateMasterplan — the clean masterplan base layer drawn from the outlines (Rio universal P3).
 //   * versionMeasurements / setScale — printed and measured plot sizes; the 1-edge scale (20260145). Inventory: counts only.
 // The workspace hears about lifecycle changes and published fixes in-app and by e-mail (announce(): deduped, fail-safe).
 import crypto from 'node:crypto'
@@ -16,6 +17,7 @@ import { matchShapes } from '@/lib/plots/match'
 import { announce } from '@/lib/notifications/announce'
 import { BACKDROP_LIMITS, ImportError, backdropFits, mergeImport, parseBlenderJson, parseSvgImport, studioQa, type DraftShape, type StudioQa } from '@/lib/plots/studio'
 import type { Pt } from '@/lib/plots/geometry'
+import { masterplanSvg, MASTERPLAN_MIN_PLOTS } from '@/lib/plots/masterplan'
 import { cleanAttrs, cleanMeasure, measuredSqft, reconcile, scaleFromEdge, type LengthUnit, type MapScale, type SheetUnit } from '@/lib/plots/measure'
 
 type Db = SupabaseClient
@@ -109,9 +111,8 @@ export async function setBackdrop(db: Db, a: { orgId: string; versionId: string;
   if (!v) return fail(404, 'Version not found.')
   if (!editable(v)) return fail(409, 'The backdrop changes only on a draft. Make a fix draft first.')
   if (!(await mayDraw(db, v))) return fail(403, 'Staff may not work on this version.')
-  const path = v.image_path.replace(/page\.png$/, 'backdrop.png')
-  const store = db.storage.from(PLOT_MAP_BUCKET)
   if (!a.bytes) {
+    const path = v.image_path.replace(/page\.png$/, 'backdrop.png'), store = db.storage.from(PLOT_MAP_BUCKET)
     const { error } = await db.from('plot_map_versions').update({ backdrop_path: null }).eq('id', v.id)
     if (error) return fail(409, 'Could not remove the backdrop.')
     await store.remove([path]).then(() => undefined, () => undefined)
@@ -130,11 +131,38 @@ export async function setBackdrop(db: Db, a: { orgId: string; versionId: string;
   } catch {
     return fail(415, 'The image could not be read. Use a PNG, JPG or WebP image.')
   }
-  const up = await store.upload(path, png, { contentType: 'image/png', upsert: true })
+  return storeBackdrop(db, v, png)
+}
+
+async function storeBackdrop(db: Db, v: VersionRow, png: Buffer): Promise<{ ok: true; backdrop: true } | Fail> {
+  const path = v.image_path.replace(/page\.png$/, 'backdrop.png')
+  const up = await db.storage.from(PLOT_MAP_BUCKET).upload(path, png, { contentType: 'image/png', upsert: true })
   if (up.error) return fail(500, 'The backdrop could not be stored. Try again.')
-  const { error } = await db.from('plot_map_versions').update({ backdrop_path: path }).eq('id', v.id)
+  const { error } = await db.from('plot_map_versions').update({ backdrop_path: path }).eq('id', v.id).eq('org_id', v.org_id).in('status', ['draft', 'rejected'])
   if (error) return fail(409, 'Could not attach the backdrop.')
   return { ok: true, backdrop: true }
+}
+
+/** The clean masterplan (Rio universal P3): drawn from this draft's outlines, road widths and scale, stored as its
+ *  backdrop. Same rules as an uploaded backdrop: staff, draft only, may-draw checked; buyers see it under the colours. */
+export async function generateMasterplan(db: Db, a: { orgId: string; versionId: string }): Promise<{ ok: true; backdrop: true; plots: number } | Fail> {
+  const v = await version(db, a.orgId, a.versionId)
+  if (!v || !v.image_width || !v.image_height) return fail(404, 'Version not found.')
+  if (!editable(v)) return fail(409, 'The backdrop changes only on a draft. Make a fix draft first.')
+  if (!(await mayDraw(db, v))) return fail(403, 'Staff may not work on this version.')
+  const page = { width: v.image_width, height: v.image_height }
+  const [{ data: shapes }, { data: m }] = await Promise.all([
+    db.from('plot_map_shapes').select('label, points').eq('org_id', a.orgId).eq('version_id', v.id).limit(2000),
+    db.from('plot_map_versions').select('measure').eq('id', v.id).maybeSingle(),
+  ])
+  const plots = ((shapes ?? []) as { label: string; points: Pt[] }[])
+  const measure = cleanMeasure((m as { measure?: unknown } | null)?.measure, page)
+  const svg = masterplanSvg({ ...page, plots, roads: measure.roads, scale: measure.scale ?? null })
+  if (!svg) return fail(422, `Draw or extract at least ${MASTERPLAN_MIN_PLOTS} plots first.`)
+  let png: Buffer
+  try { png = await sharp(Buffer.from(svg), { limitInputPixels: 20_000 * 20_000 }).png({ compressionLevel: 9 }).toBuffer() } catch { return fail(500, 'The masterplan could not be drawn.') }
+  const r = await storeBackdrop(db, v, png)
+  return r.ok ? { ...r, plots: plots.length } : r
 }
 
 // ── Fix drafts ────────────────────────────────────────────────────────────────────────────────────────────────
