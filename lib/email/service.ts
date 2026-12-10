@@ -10,6 +10,7 @@
 // Outcomes: sent · queued again with exponential backoff (transient) · failed (permanent, or retries exhausted) ·
 // held (sender/provider configuration invalid; re-checked every 5 minutes and released as soon as it is valid) ·
 // cancelled (nothing to send any more). Held and failed e-mails raise an hourly alert to the Platform Owners.
+import { alertRecipients } from '@/lib/email/alert-recipients'
 import crypto from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getEmailAdapter, type EmailErrorKind } from '@/lib/email/adapter'
@@ -183,11 +184,13 @@ async function alertIfNeeded(db: Db) {
   console.error(`[email] attention needed: ${held ?? 0} held, ${failed ?? 0} failed in the last 24 h`)
   const { data: owners } = await db.from('platform_users').select('user_id').eq('role', 'super_admin').eq('is_active', true)
   const hour = new Date().toISOString().slice(0, 13)
+  const ownerEmails: string[] = []
   for (const o of owners ?? []) {
     const { data } = await db.auth.admin.getUserById(o.user_id)
-    const email = data?.user?.email
-    if (!email) continue
-    await queueEmail(db, { orgId: null, category: 'staff', template: 'staff.email_health', to: email, payload: { held: held ?? 0, failed: failed ?? 0 }, idempotencyKey: `email-health:${hour}:${o.user_id}` })
+    if (data?.user?.email) ownerEmails.push(data.user.email)
+  }
+  for (const to of alertRecipients(ownerEmails)) {
+    await queueEmail(db, { orgId: null, category: 'staff', template: 'staff.email_health', to, payload: { held: held ?? 0, failed: failed ?? 0 }, idempotencyKey: `email-health:${hour}:${to.toLowerCase()}` })
   }
 }
 
