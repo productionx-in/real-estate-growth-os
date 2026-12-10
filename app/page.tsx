@@ -5,7 +5,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import {
   ArrowRight, BellRing, Building2, CalendarClock, Check, ClipboardList, Inbox, Lock, MessageCircleWarning,
-  Repeat, ShieldCheck, Shuffle, UserCheck, Users,
+  Handshake, Repeat, ShieldCheck, Shuffle, Smartphone, Sparkles, UserCheck, Users,
 } from 'lucide-react'
 import { pagesIn } from '@/lib/marketing/site-pages'
 import { MarketingShell } from '@/components/marketing/MarketingShell'
@@ -23,6 +23,8 @@ import { ImportFlow } from '@/components/marketing/motion/ImportFlow'
 import { PartnerReceipt } from '@/components/marketing/motion/PartnerReceipt'
 import { FieldSalesPreview } from '@/components/marketing/FieldSalesPreview'
 import { ComparisonTable } from '@/components/marketing/ComparisonTable'
+import { HomeTour } from '@/components/marketing/HomeTour'
+import { HomeDock } from '@/components/marketing/HomeDock'
 import { JsonLd, faqJsonLd, howToJsonLd, serviceJsonLd } from '@/components/marketing/JsonLd'
 
 // Copy comes from Console → Website content (lib/site-content), with the approved built-in copy as the fallback;
@@ -164,45 +166,24 @@ export default async function HomePage() {
         </section>
       )}
 
-      {/* Rio, inventory and partners — shown, not described. Illustrations use sample data. */}
-      <section aria-labelledby="rio-heading" className="mx-auto max-w-6xl px-4 sm:px-6 py-20">
+      {/* Product tour: Rio, inventory, partners and the phone as one app window. Illustrations use sample data. */}
+      <section id="tour" aria-labelledby="tour-heading" className="mx-auto max-w-6xl scroll-mt-20 px-4 sm:px-6 py-20">
         <div className="max-w-2xl">
-          <p className="text-[13px] font-semibold uppercase tracking-wider text-[var(--brand)]">Rio assistant</p>
-          <h2 id="rio-heading" className="mt-2 text-[30px] sm:text-[36px] font-bold tracking-tight leading-tight">Your team sells. Rio handles the typing.</h2>
+          <p className="text-[13px] font-semibold uppercase tracking-wider text-[var(--brand)]">Take the tour</p>
+          <h2 id="tour-heading" className="mt-2 text-[30px] sm:text-[36px] font-bold tracking-tight leading-tight">See RE working, without leaving this page</h2>
+          <p className="mt-3 text-[15px] text-[var(--foreground-muted)]">Pick an area. Everything inside is a sample you can click.</p>
         </div>
-        <div className="mt-8"><RioShowcase /></div>
-      </section>
-
-      <section aria-labelledby="inventory-heading" className="mx-auto max-w-6xl px-4 sm:px-6 pb-20">
-        <div className="max-w-2xl">
-          <p className="text-[13px] font-semibold uppercase tracking-wider text-[var(--brand)]">Inventory and cost sheets</p>
-          <h2 id="inventory-heading" className="mt-2 text-[30px] sm:text-[36px] font-bold tracking-tight leading-tight">Every unit and its price, at a glance</h2>
-          <p className="mt-3 text-[15px] text-[var(--foreground-muted)]">Apartments or villa plots: open, on hold or booked, with a cost sheet one tap away.</p>
-        </div>
-        <div className="mt-8"><InventoryCostBento /></div>
-      </section>
-
-      <section aria-labelledby="partners-heading" className="mx-auto max-w-6xl px-4 sm:px-6 pb-20">
-        <div className="grid items-center gap-8 md:grid-cols-2">
-          <div>
-            <p className="text-[13px] font-semibold uppercase tracking-wider text-[var(--brand)]">Channel partners</p>
-            <h2 id="partners-heading" className="mt-2 text-[30px] sm:text-[36px] font-bold tracking-tight leading-tight">Share a link. See when the buyer opens it.</h2>
-            <p className="mt-3 text-[15px] text-[var(--foreground-muted)]">Partners share project links with buyers and get a timestamped receipt. Buyers need no login.</p>
-          </div>
-          <PartnerReceipt />
+        <div className="mt-8">
+          <HomeTour tabs={[
+            { id: 'rio', label: 'Rio assistant', icon: <Sparkles />, eyebrow: 'Rio assistant', title: 'Your team sells. Rio handles the typing.', body: 'Rio reads a buyer message, pulls out what the buyer wants and drafts the reply and the rep brief.', node: <RioShowcase /> },
+            { id: 'inventory', label: 'Inventory and cost sheets', icon: <Building2 />, eyebrow: 'Inventory and cost sheets', title: 'Every unit and its price, at a glance', body: 'Apartments or villa plots: open, on hold or booked, with a cost sheet one tap away.', href: { label: 'Inventory management', to: '/inventory-management' }, node: <InventoryCostBento /> },
+            { id: 'partners', label: 'Channel partners', icon: <Handshake />, eyebrow: 'Channel partners', title: 'Share a link. See when the buyer opens it.', body: 'Partners share project links with buyers and get a timestamped receipt. Buyers need no login.', href: { label: 'Channel partner management', to: '/channel-partner-management' }, node: <PartnerReceipt /> },
+            { id: 'phone', label: 'On the phone', icon: <Smartphone />, eyebrow: 'On the phone', title: 'Your entire sales day on one phone', body: 'From the first call of the morning to the plot link sent after a site visit.', node: <div className="ceramic p-5 sm:p-8"><FieldSalesPreview /></div> },
+          ]} />
         </div>
       </section>
 
-      <section aria-labelledby="phone-heading" className="mx-auto max-w-6xl px-4 sm:px-6 pb-20">
-        <div className="max-w-2xl">
-          <p className="text-[13px] font-semibold uppercase tracking-wider text-[var(--brand)]">On the phone</p>
-          <h2 id="phone-heading" className="mt-2 text-[30px] sm:text-[36px] font-bold tracking-tight leading-tight">Your entire sales day on one phone</h2>
-          <p className="mt-3 text-[15px] text-[var(--foreground-muted)]">From the first call of the morning to the plot link sent after a site visit.</p>
-        </div>
-        <div className="ceramic mt-8 p-5 sm:p-8"><FieldSalesPreview /></div>
-      </section>
-
-      <section aria-labelledby="compare-heading" className="mx-auto max-w-6xl px-4 sm:px-6 pb-20">
+      <section id="compare" aria-labelledby="compare-heading" className="mx-auto max-w-6xl scroll-mt-20 px-4 sm:px-6 pb-20">
         <div className="max-w-2xl">
           <p className="text-[13px] font-semibold uppercase tracking-wider text-[var(--brand)]">RE and a general-purpose CRM</p>
           <h2 id="compare-heading" className="mt-2 text-[30px] sm:text-[36px] font-bold tracking-tight leading-tight">Built for selling property, not adapted to it</h2>
@@ -311,7 +292,7 @@ export default async function HomePage() {
 
       {/* Plans */}
       {finalCta.visible && (
-        <section aria-labelledby="price-heading" className="mx-auto max-w-6xl px-4 sm:px-6 py-20">
+        <section id="plans" aria-labelledby="price-heading" className="mx-auto max-w-6xl scroll-mt-20 px-4 sm:px-6 py-20">
           <div className="rounded-3xl band-ink text-[#fff] p-8 md:p-12 grid gap-8 md:grid-cols-[1.3fr_1fr] items-center">
             <div>
               <h2 id="price-heading" className="text-[28px] sm:text-[34px] font-bold tracking-tight leading-tight">{finalCta.headline}</h2>
@@ -334,7 +315,7 @@ export default async function HomePage() {
       )}
 
       {/* FAQ */}
-      <section aria-labelledby="faq-heading" className="mx-auto max-w-3xl px-4 sm:px-6 pb-20">
+      <section id="faq" aria-labelledby="faq-heading" className="mx-auto max-w-3xl scroll-mt-20 px-4 sm:px-6 pb-28">
         {faq.visible && (
           <>
             <h2 id="faq-heading" className="text-[28px] font-bold tracking-tight text-center">{faq.headline}</h2>
@@ -355,6 +336,7 @@ export default async function HomePage() {
           <Lock className="w-4 h-4" aria-hidden="true" /> Already a customer? <Link href="/login" prefetch={false} className="font-semibold text-[var(--brand)] hover:underline">Sign in</Link>
         </p>
       </section>
+      <HomeDock items={[{ id: 'tour', label: 'Tour' }, { id: 'compare', label: 'Compare' }, { id: 'features', label: 'Features' }, { id: 'plans', label: 'Plans' }, { id: 'faq', label: 'FAQ' }]} />
     </MarketingShell>
   )
 }

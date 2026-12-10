@@ -1,9 +1,11 @@
 // app/features/page.tsx — Platform overview: the hub that links every product area (topical map for search and AI).
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ArrowRight, CheckCircle2, CircleDashed, Plug } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { PRODUCT_DESCRIPTOR, PRODUCT_NAME } from '@/lib/brand'
-import { CAPABILITIES, statusLabel, type CapabilityStatus } from '@/lib/marketing/capabilities'
+import { CAPABILITIES, type CapabilityStatus } from '@/lib/marketing/capabilities'
+import { CAPABILITY_GROUPS } from '@/lib/marketing/capability-groups'
+import { CapabilityExplorer, type ExplorerGroup } from '@/components/marketing/CapabilityExplorer'
 import { pagesIn } from '@/lib/marketing/site-pages'
 import { MarketingShell } from '@/components/marketing/MarketingShell'
 import { JsonLd, breadcrumbJsonLd, webPageJsonLd } from '@/components/marketing/JsonLd'
@@ -19,7 +21,13 @@ export const metadata: Metadata = {
 const SHOWN: CapabilityStatus[] = ['in_production', 'available', 'needs_setup', 'partial']
 
 export default function FeaturesPage() {
-  const caps = Object.values(CAPABILITIES).filter((c) => SHOWN.includes(c.status))
+  const groups: ExplorerGroup[] = CAPABILITY_GROUPS.map((g) => ({
+    id: g.id, label: g.label, blurb: g.blurb, page: g.page,
+    items: g.ids.map((id) => CAPABILITIES[id]).filter((c) => SHOWN.includes(c.status)).map((c) => ({
+      id: c.id, name: c.name, summary: c.summary, note: 'publicNote' in c ? c.publicNote : undefined,
+      needs: c.status === 'needs_setup' ? 'connect' as const : c.status === 'partial' ? 'partial' as const : 'ready' as const,
+    })),
+  }))
   return (
     <MarketingShell>
       <JsonLd data={[webPageJsonLd({ path: '/features', name: TITLE, description: DESCRIPTION }), breadcrumbJsonLd([{ name: 'Home', path: '/' }, { name: 'Platform overview', path: '/features' }])]} />
@@ -50,34 +58,7 @@ export default function FeaturesPage() {
         <div className="mx-auto max-w-6xl px-4 sm:px-6 py-16">
           <h2 id="all-heading" className="text-[26px] font-bold tracking-tight">Every capability, and what it needs</h2>
           <p className="mt-3 max-w-2xl text-[15px] text-muted">Most features work from day one. Ones marked “Connect your account” start once you sign in with your own Meta, Google, WhatsApp or portal account — we set it up with you. “Partial” means only the part described is available.</p>
-          <div className="mt-6 flex flex-wrap gap-2 text-[12px]" aria-hidden="true">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-success/20 bg-success-bg px-2.5 py-1 font-medium text-success"><CheckCircle2 className="size-3.5" /> Ready to use — no label</span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-warning/25 bg-warning-bg px-2.5 py-1 font-medium text-warning"><Plug className="size-3.5" /> Connect your account</span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-default bg-surface px-2.5 py-1 font-medium text-muted"><CircleDashed className="size-3.5" /> Partial</span>
-          </div>
-          <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {caps.map((cap) => {
-              const label = statusLabel(cap.status)
-              const tone = cap.status === 'needs_setup'
-                ? { icon: Plug, cls: 'border-warning/25 bg-warning-bg text-warning', text: 'Connect your account' }
-                : label ? { icon: CircleDashed, cls: 'border-default bg-surface-muted text-muted', text: label }
-                : null
-              return (
-                <li key={cap.id} className="ceramic lift flex flex-col p-5">
-                  <div className="flex flex-col items-start gap-2">
-                    <h3 className="text-[15px] font-semibold leading-snug text-foreground">{cap.name}</h3>
-                    {tone && (
-                      <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${tone.cls}`}>
-                        <tone.icon className="size-3" aria-hidden="true" />{tone.text}
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-2 text-[14px] leading-relaxed text-muted">{cap.summary}</p>
-                  {'publicNote' in cap && cap.publicNote ? <p className="mt-auto pt-3 text-[12px] leading-relaxed text-subtle">{cap.publicNote}</p> : null}
-                </li>
-              )
-            })}
-          </ul>
+          <CapabilityExplorer groups={groups} />
           <p className="mt-10 text-[14px] text-muted">Not available today: single sign-on, native iOS and Android apps (RE is an installable web app), and a built-in dialer.</p>
         </div>
       </section>
