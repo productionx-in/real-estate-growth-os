@@ -114,7 +114,7 @@ async function teamsOf(orgId: string, profileId: string): Promise<string[]> {
   return ((data ?? []) as { team_id: string }[]).map((r) => r.team_id)
 }
 
-export interface TargetProgress { id: string; metric: Metric; period: Period; amount: number; done: number; pct: number; ends: string; scope: TargetRow['scope'] }
+export interface TargetProgress { id: string; metric: Metric; period: Period; amount: number; done: number; pct: number; starts: string; ends: string; scope: TargetRow['scope'] }
 
 async function progressFor(orgId: string, profileId: string, targets: TargetRow[], now: Date, tz: string): Promise<TargetProgress[]> {
   const out: TargetProgress[] = []
@@ -122,7 +122,7 @@ async function progressFor(orgId: string, profileId: string, targets: TargetRow[
     const w = targetWindow(t, now, tz)
     const totals = tally(await events(orgId, w.from, w.to, profileId)).get(profileId) ?? empty()
     const done = totals[t.metric]
-    out.push({ id: t.id, metric: t.metric, period: t.period, amount: t.amount, done, pct: Math.min(100, Math.round((done / t.amount) * 100)), ends: w.to.toISOString(), scope: t.scope })
+    out.push({ id: t.id, metric: t.metric, period: t.period, amount: t.amount, done, pct: Math.min(100, Math.round((done / t.amount) * 100)), starts: w.from.toISOString(), ends: w.to.toISOString(), scope: t.scope })
   }
   return out.sort((a, b) => b.pct - a.pct)
 }
