@@ -9,7 +9,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { LIMITS } from '@/lib/plots/files'
 import { DrawingError } from '@/lib/plots/trace/drawing'
 import { renderRaster, type RenderedPage } from '@/lib/plots/trace/render'
-import { cleanLayout, groupBlocks } from '@/lib/plots/layout'
+import { blockTiles, cleanLayout, groupBlocks } from '@/lib/plots/layout'
 import { detectCells, plotBlockBox, recropCells, type CellResult } from '@/lib/plots/cells'
 import { MAP_REQUEST_BUCKET, getMapRequest, persistDraft, type EngineReport } from '@/lib/plots/map-requests'
 import { PRE_PROMPT, PRE_SCHEMA, TILE_SCHEMA, VISION_TILE_EDGE, assignLabels, chooseOrder, mapRead, parsePreAnswer, parseTileAnswer, tileGrid, tilePrompt, tilesFor, visionConfig, type DocStyle, type RawRead, type Tile } from '@/lib/plots/vision'
@@ -163,7 +163,7 @@ export async function runVisionExtract(db: Db, args: { id: string; staffUserId: 
   const cleaned = cleanLayout(found.plots)
   found = { ...found, plots: cleaned.plots, cells: found.cells.filter((c) => c.kind !== 'plot').concat(cleaned.plots) }
   const blocks = groupBlocks(cleaned.plots)
-  const layout = { textRemoved: found.textRemoved ?? 0, rectified: cleaned.report.rectified, snapped: cleaned.report.snapped, overlapDropped: cleaned.report.overlapDropped, blocks: blocks.sizes.length, blockSizes: blocks.sizes.slice(0, 60) }
+  const layout = { readBy: 'grid' as 'grid' | 'blocks', textRemoved: found.textRemoved ?? 0, rectified: cleaned.report.rectified, snapped: cleaned.report.snapped, overlapDropped: cleaned.report.overlapDropped, blocks: blocks.sizes.length, blockSizes: blocks.sizes.slice(0, 60) }
   if (layoutOnly || !cfg) {
     const shapes = cleaned.plots.map((c, i) => ({ label: `Unnumbered ${i + 1}`, points: c.points }))
     const report: EngineReport = { source: r.file_kind, mode: 'vision', phase: 'layout', ranAt: new Date().toISOString(), ...(args.page ? { page: args.page } : {}), plots: shapes.length, numbered: 0, unnumbered: shapes.map((s) => s.label).slice(0, 100), duplicates: [], overlaps: [], closedOutlines: found.counts.plot, layout }
@@ -171,7 +171,9 @@ export async function runVisionExtract(db: Db, args: { id: string; staffUserId: 
   }
 
   // 3. Read the numbers, tile by tile.
-  const tiles = tileGrid(tilesFor(found.plots.length))
+  // One tile per block of plots (numbers stay inside their block); an even grid only when the page has no clear blocks.
+  const byBlock = blockTiles(cleaned.plots, blocks.block)
+  const tiles = byBlock ?? tileGrid(tilesFor(found.plots.length))
   const { reads, failed } = await readTiles(cfg, rendered.page, tiles, style, args.fetchImpl)
   if (failed > tiles.length / 2 || !reads.length) return fail(502, 'The AI service could not be reached or refused the request. Try again in a minute, or draw the plot numbers by hand.')
 
@@ -187,7 +189,7 @@ export async function runVisionExtract(db: Db, args: { id: string; staffUserId: 
     plots: vr.plots, numbered: vr.numbered, unnumbered: vr.unnumbered.slice(0, 100), duplicates: vr.duplicates.slice(0, 100),
     overlaps: vr.overlaps, closedOutlines: vr.cells,
     vision: { model: cfg.model, cells: vr.cells, tiles: vr.tiles.n, tilesFailed: vr.tiles.failed, skippedByAi: vr.skippedByAi, unplaced: vr.unplaced, conflicts: vr.conflicts.slice(0, 50), cropped, read: vr.read, placed: vr.placed, swapped: order.swap, numbering: style?.numbering ?? null, style: style?.notes ?? '', zones: style ? style.nonPlot.map((n) => n.kind) : [] },
-    visionDropped: vr.dropped, layout,
+    visionDropped: vr.dropped, layout: { ...layout, readBy: byBlock ? 'blocks' as const : 'grid' as const },
   }
   return persistDraft(db, { r, staffUserId: args.staffUserId, rendered, shapes: shapes.map((s) => ({ label: s.label, points: s.points })), report })
 }

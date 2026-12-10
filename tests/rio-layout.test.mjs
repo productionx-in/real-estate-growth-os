@@ -49,3 +49,27 @@ test('detectCells: printed text over plots does not break them into pieces', () 
   const raw = detectCells({ data, width: W, height: H, channels: 3 }, { minPixels: 50, stripText: false })
   assert.ok(raw.cells.length > withText.cells.length, 'without the text step each digit counter becomes an extra cell')
 })
+
+test('blockTiles: one tile per block, covering its plots; a page with one block gets none', () => {
+  const { blockTiles } = jiti(path.join(root, 'lib/plots/layout.ts'))
+  const left = [0, 1, 2].map((i) => mk(i, 0.1 + i * 0.05, 0.1, 0.15 + i * 0.05, 0.15))
+  const right = [0, 1, 2].map((i) => mk(10 + i, 0.6 + i * 0.05, 0.1, 0.65 + i * 0.05, 0.15))
+  const plots = [...left, ...right]
+  const { block } = groupBlocks(plots)
+  const tiles = blockTiles(plots, block)
+  assert.equal(tiles.length, 2)
+  for (const [i, p] of plots.entries()) {
+    const t = tiles[block[i]]
+    assert.ok(p.bbox[0] >= t.x && p.bbox[2] <= t.x + t.w + 1e-9 && p.bbox[1] >= t.y && p.bbox[3] <= t.y + t.h + 1e-9, `plot ${i} inside its tile`)
+  }
+  assert.equal(blockTiles(left, left.map(() => 0)), null)
+})
+test('blockTiles: a big block is split in two; too many blocks falls back to the grid', () => {
+  const { blockTiles } = jiti(path.join(root, 'lib/plots/layout.ts'))
+  const row = Array.from({ length: 70 }, (_, i) => mk(i, 0.05 + i * 0.012, 0.1, 0.06 + i * 0.012, 0.15))
+  const other = [mk(100, 0.2, 0.7, 0.25, 0.75)]
+  const plots = [...row, ...other]
+  const block = [...row.map(() => 0), 1]
+  assert.equal(blockTiles(plots, block).length, 3)
+  assert.equal(blockTiles(plots, block, { maxTiles: 2 }), null)
+})

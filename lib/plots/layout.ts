@@ -75,3 +75,29 @@ export function groupBlocks(plots: Pick<Cell, 'bbox'>[]): { block: number[]; siz
   for (const b of block) sizes[b]++
   return { block, sizes }
 }
+
+export interface BlockTile { x: number; y: number; w: number; h: number }
+/** One reading tile per block of plots (so the AI sees a block at a time and its numbers stay inside it). A block of more than `maxPlots` is split in two
+ *  along its longer side (with a small overlap); more than `maxTiles` tiles means the page is too fragmented and the caller should use an even grid. */
+export function blockTiles(plots: Pick<Cell, 'bbox'>[], block: number[], opts: { margin?: number; maxPlots?: number; maxTiles?: number } = {}): BlockTile[] | null {
+  const margin = opts.margin ?? 0.01, maxPlots = opts.maxPlots ?? 60, maxTiles = opts.maxTiles ?? 24
+  const n = block.length ? Math.max(...block) + 1 : 0
+  if (n < 2) return null
+  const tiles: BlockTile[] = []
+  for (let b = 0; b < n; b++) {
+    const idx = block.map((v, i) => (v === b ? i : -1)).filter((i) => i >= 0)
+    let x0 = 1, y0 = 1, x1 = 0, y1 = 0
+    for (const i of idx) { const q = plots[i].bbox; x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[2]); y1 = Math.max(y1, q[3]) }
+    const box = { x: Math.max(0, x0 - margin), y: Math.max(0, y0 - margin), x2: Math.min(1, x1 + margin), y2: Math.min(1, y1 + margin) }
+    const parts = idx.length > maxPlots ? 2 : 1
+    const wide = box.x2 - box.x > box.y2 - box.y
+    for (let p = 0; p < parts; p++) {
+      const ov = 0.06
+      if (wide) { const w = (box.x2 - box.x) / parts; tiles.push({ x: Math.max(0, box.x + (parts === 1 ? 0 : p * w - (p ? ov * w : 0))), y: box.y, w: Math.min(1, w * (parts === 1 ? 1 : 1 + ov)), h: box.y2 - box.y }) }
+      else { const h = (box.y2 - box.y) / parts; tiles.push({ x: box.x, y: Math.max(0, box.y + (parts === 1 ? 0 : p * h - (p ? ov * h : 0))), w: box.x2 - box.x, h: Math.min(1, h * (parts === 1 ? 1 : 1 + ov)) }) }
+    }
+  }
+  if (tiles.length > maxTiles) return null
+  return tiles.map((t) => ({ x: round6(t.x), y: round6(t.y), w: round6(Math.min(t.w, 1 - t.x)), h: round6(Math.min(t.h, 1 - t.y)) }))
+}
+const round6 = (v: number) => Math.round(v * 1e6) / 1e6
