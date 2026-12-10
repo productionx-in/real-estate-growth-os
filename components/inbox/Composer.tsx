@@ -9,14 +9,16 @@ import { fillTemplate, MAX_TEXT, type ReplyMode } from '@/lib/integrations/whats
 
 export interface TemplateChoice { name: string; language: string; body: string; params: number }
 
-export function Composer({ orgId, conversationId, reply, templates }: {
+export function Composer({ orgId, conversationId, reply, templates, initialText = '' }: {
   orgId: string
   conversationId: string
   reply: ReplyMode
   templates: TemplateChoice[]
+  /** A draft to start from (Rio's); the rep edits it and sends it themselves. */
+  initialText?: string
 }) {
   const router = useRouter()
-  const [text, setText] = useState('')
+  const [text, setText] = useState(initialText)
   const [useTemplate, setUseTemplate] = useState(reply.mode === 'template')
   const [tplKey, setTplKey] = useState(templates[0] ? `${templates[0].name}|${templates[0].language}` : '')
   const [params, setParams] = useState<string[]>([])
