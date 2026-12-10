@@ -1,6 +1,7 @@
 // lib/payments/monitoring.ts — payment alerts. Runs with the health-check job (every 5 minutes): each condition below
 // opens an alert (payment_alerts), which is emailed to the Platform Owner and finance staff when it opens and daily while
 // it stays open, and resolves itself when the condition clears. Shown in Platform Admin → Payments.
+import { alertRecipients } from '@/lib/email/alert-recipients'
 import type { EmailAdapter } from '@/lib/email/adapter'
 import type { Db } from './registry'
 
@@ -79,11 +80,12 @@ export async function runAlerts(db: Db, email: EmailAdapter | null = null): Prom
 
 async function emailStaff(db: Db, email: EmailAdapter | null, alerts: Condition[]) {
   const { data: staff } = await db.from('platform_users').select('user_id').in('role', ['super_admin', 'finance_admin']).eq('is_active', true)
-  const to: string[] = []
+  const owners: string[] = []
   for (const s of staff ?? []) {
     const { data } = await db.auth.admin.getUserById(s.user_id)
-    if (data?.user?.email) to.push(data.user.email)
+    if (data?.user?.email) owners.push(data.user.email)
   }
+  const to = alertRecipients(owners)
   if (!to.length) { console.error('[payments] alerts open but no Platform Owner or finance staff to notify:', alerts.map((a) => a.kind).join(', ')); return }
   const payload = { alerts: alerts.map((a) => ({ kind: a.kind, scope: a.scope ?? null, detail: a.detail })) }
   if (email) { // tests pass a mailer

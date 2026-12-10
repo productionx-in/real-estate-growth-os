@@ -26,6 +26,7 @@ or chat. `NEXT_PUBLIC_*` values are public by design (they are built into the br
 | `EMAIL_PROVIDER` | | recommended | `resend` (production), `mock` (tests/local) or `none`. Default: `resend` when `RESEND_API_KEY` is set |
 | `EMAIL_FROM_ADDRESS` | | yes | Sender address on a domain verified with the provider (e.g. `noreply@yourdomain`) |
 | `EMAIL_FROM_NAME` | | no | Sender display name (default `RE`) |
+| `ALERT_EMAIL` | | no | Where Platform Owner alerts (e-mail health, payments) are delivered, e.g. a shared alias; comma-separate several. Unset → each owner's sign-in address |
 | `EMAIL_REPLY_TO` | | no | Where replies to application e-mails go (e.g. your support address) |
 | `EMAIL_PROVIDER_TIMEOUT_MS` | | no | How long to wait for the provider before retrying (default 10000) |
 | `RESEND_API_KEY` | secret | with Resend | Provider credential. Mark Sensitive |
