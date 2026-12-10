@@ -31,17 +31,18 @@ export async function POST(request: NextRequest, { params }: Ctx) {
   if (file !== null && !(file instanceof File)) return NextResponse.json({ error: 'Invalid request.' }, { status: 400 })
   if (file && file.size > 4 * 1024 * 1024) return NextResponse.json({ error: 'The rendered page is too large. Try again.' }, { status: 413 })
   const crop = parseCrop(form.get('crop'))
+  const phase = form.get('phase') === 'layout' ? 'layout' as const : 'numbers' as const
   const db = createServiceClient()
   const r = await getMapRequest(db, requestId)
   if (!r) return NextResponse.json({ error: 'Request not found.' }, { status: 404 })
   const image = file ? new Uint8Array(await file.arrayBuffer()) : null
-  const x = await runVisionExtract(db, { id: requestId, staffUserId: a.auth.user.id, image, page, crop })
+  const x = await runVisionExtract(db, { id: requestId, staffUserId: a.auth.user.id, image, page, crop, phase })
   if (!x.ok) return NextResponse.json({ error: x.error }, { status: x.status })
   await auditEngineRun(db, { id: requestId, orgId: r.org_id, staffLabel: a.auth.profile.full_name || 'Staff', versionId: x.versionId, plots: x.report.plots ?? 0 })
   await logPlatformAction({
     actorUserId: a.auth.user.id, actorRole: a.auth.platformUser.role, action: 'plot_map.request_vision_run',
     targetEntityType: 'plot_map_setup_request', targetEntityId: requestId,
-    metadata: { org_id: r.org_id, version_id: x.versionId, model: x.report.vision?.model ?? null, plots: x.report.plots ?? 0, cells: x.report.vision?.cells ?? 0, cropped: x.report.vision?.cropped ?? 'none', page: page ?? null },
+    metadata: { phase, org_id: r.org_id, version_id: x.versionId, model: x.report.vision?.model ?? null, plots: x.report.plots ?? 0, cells: x.report.vision?.cells ?? 0, cropped: x.report.vision?.cropped ?? 'none', page: page ?? null },
   })
   return NextResponse.json({ ok: true, versionId: x.versionId, report: x.report })
 }

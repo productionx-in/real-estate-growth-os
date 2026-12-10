@@ -35,6 +35,8 @@ export interface CellOptions {
   lineTol?: number
   /** Fill colours the pre-pass named as parks, roads or amenities. A cell whose average colour matches one is not a plot. */
   nonPlot?: { rgb: [number, number, number]; kind: string }[]
+  /** Erase printed text (plot numbers, sizes, road names): small separate pieces of linework that are not part of the boundary network. Default on. */
+  stripText?: boolean
 }
 export interface CellResult {
   cells: Cell[]
@@ -43,6 +45,8 @@ export interface CellResult {
   height: number
   medianArea: number
   counts: { plot: number; park: number; road: number; oversize: number; outside: number; noise: number }
+  /** Pieces of linework erased as text before the cells were found. */
+  textRemoved?: number
 }
 
 const DEFAULTS = { lineLuma: 170, grow: 1, minPixels: 80, maxCells: 4000 }
@@ -114,11 +118,41 @@ function traceOuter(labels: Int32Array, W: number, H: number, label: number, sx:
   return out
 }
 
+/** Erase printed text from the linework: 8-connected pieces of line that are small in both directions are glyphs (digits, letters, a dimension mark), never a boundary, which is a long connected network. */
+export function stripText(m: Uint8Array, W: number, H: number): number {
+  const seen = new Uint8Array(W * H)
+  const stack = new Int32Array(W * H)
+  const maxDim = Math.max(24, 0.022 * Math.max(W, H))
+  let removed = 0
+  for (let s0 = 0; s0 < W * H; s0++) {
+    if (!m[s0] || seen[s0]) continue
+    let sp = 0, minX = W, minY = H, maxX = 0, maxY = 0
+    stack[sp++] = s0; seen[s0] = 1
+    const members: number[] = []
+    while (sp) {
+      const p = stack[--sp], x = p % W, y = (p - x) / W
+      members.push(p)
+      if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue
+        const nx = x + dx, ny = y + dy
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue
+        const q = ny * W + nx
+        if (m[q] && !seen[q]) { seen[q] = 1; stack[sp++] = q }
+      }
+    }
+    if (maxX - minX + 1 < maxDim && maxY - minY + 1 < maxDim) { for (const p of members) m[p] = 0; removed++ }
+  }
+  return removed
+}
+
 /** Find the plot cells of a layout picture. */
 export function detectCells(r: Raster, opts: CellOptions = {}): CellResult {
   const o = { ...DEFAULTS, ...opts }
   const { width: W, height: H, data, channels: C } = r
-  const lines = grow(lineMask(r, o.lineLuma, o.lineRgb, o.lineTol ?? 60), W, H, o.grow)
+  const rawLines = lineMask(r, o.lineLuma, o.lineRgb, o.lineTol ?? 60)
+  const textRemoved = opts.stripText === false ? 0 : stripText(rawLines, W, H)
+  const lines = grow(rawLines, W, H, o.grow)
   const labels = new Int32Array(W * H) // 0 = line or unlabelled
   const stack = new Int32Array(W * H)
   type Raw = { id: number; pixels: number; minX: number; minY: number; maxX: number; maxY: number; sx: number; sy: number; sumX: number; sumY: number; r: number; g: number; b: number; edge: boolean }
@@ -186,7 +220,7 @@ export function detectCells(r: Raster, opts: CellOptions = {}): CellResult {
   }
   const plots = cells.filter((c) => c.kind === 'plot' && c.points.length >= 3)
   counts.plot = plots.length
-  return { cells, plots, width: W, height: H, medianArea: medianPx / total, counts }
+  return { cells, plots, width: W, height: H, medianArea: medianPx / total, counts, textRemoved }
 }
 
 const round = (v: number) => Math.round(v * 1e6) / 1e6

@@ -63,7 +63,7 @@ export function MapRequestActions({ requestId, status, kind, hasDraft, pages, fi
     } catch { setError('The page could not be drawn in this browser. Run without a crop; Rio will find the plots.') } finally { setBusy(null) }
   }
 
-  async function vision() {
+  async function vision(phase: 'layout' | 'numbers' = 'numbers') {
     setBusy('vision'); setError(null); setDone(null)
     try {
       const form = new FormData()
@@ -75,10 +75,13 @@ export function MapRequestActions({ requestId, status, kind, hasDraft, pages, fi
         form.append('page', String(visionPage))
       }
       if (crop) form.append('crop', JSON.stringify(crop))
+      form.append('phase', phase)
       const res = await fetch(`/api/admin/plot-map-requests/${requestId}/vision`, { method: 'POST', body: form })
       const out = await res.json().catch(() => ({}))
       if (!res.ok) { setError(out.error ?? 'Could not read the picture.'); return }
-      setDone(`Rio found ${out.report?.plots ?? 0} plots on the drawn lines (${out.report?.numbered ?? 0} numbered by the AI). Check the numbers in the editor before sending the draft.`)
+      const L = out.report?.layout
+      if (phase === 'layout') setDone(`Step 1 done: a clean layout of ${out.report?.plots ?? 0} plots in ${L?.blocks ?? 0} blocks (${L?.textRemoved ?? 0} pieces of printed text ignored, ${L?.overlapDropped ?? 0} overlaps removed). No numbers yet. Check the outlines in the editor, then run step 2 to read the numbers.`)
+      else setDone(`Rio found ${out.report?.plots ?? 0} plots on the drawn lines (${out.report?.numbered ?? 0} numbered by the AI). Check the numbers in the editor before sending the draft.`)
       router.refresh()
     } catch { setError('The page could not be read in this browser. Try again, or draw the plots by hand.') } finally { setBusy(null) }
   }
@@ -117,9 +120,15 @@ export function MapRequestActions({ requestId, status, kind, hasDraft, pages, fi
           </Button>
         )}
         {wantsVision && (
-          <Button variant={kind === 'pdf' || !hasDraft ? 'primary' : 'secondary'} onClick={vision} disabled={!!busy || !visionOn}
-            title={visionOn ? 'Finds the plots on the drawn lines and sends pieces of the picture to Google Gemini to read the numbers. The result is a draft to check.' : 'Needs GEMINI_API_KEY and REGROW_MODEL_GEMINI in the hosting settings.'}>
-            {busy === 'vision' ? <Loader2 className="animate-spin" aria-hidden /> : <Eye aria-hidden />} Run Rio Vision Extract (AI)
+          <Button variant={kind === 'pdf' || !hasDraft ? 'primary' : 'secondary'} onClick={() => vision('layout')} disabled={!!busy}
+            title="Finds the drawn plots and cleans the layout: no text, no overlaps, grouped into blocks. No AI, no cost.">
+            {busy === 'vision' ? <Loader2 className="animate-spin" aria-hidden /> : <Play aria-hidden />} Step 1: clean layout (no AI)
+          </Button>
+        )}
+        {wantsVision && (
+          <Button variant="secondary" onClick={() => vision('numbers')} disabled={!!busy || !visionOn}
+            title={visionOn ? 'Reads the plot numbers with Google Gemini, block by block, onto the clean layout. The result is a draft to check.' : 'Needs GEMINI_API_KEY and REGROW_MODEL_GEMINI in the hosting settings.'}>
+            {busy === 'vision' ? <Loader2 className="animate-spin" aria-hidden /> : <Eye aria-hidden />} Step 2: Run Rio Vision Extract (AI) to read numbers
           </Button>
         )}
         {status === 'pending_review' && hasDraft && (

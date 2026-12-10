@@ -9,6 +9,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { LIMITS } from '@/lib/plots/files'
 import { DrawingError } from '@/lib/plots/trace/drawing'
 import { renderRaster, type RenderedPage } from '@/lib/plots/trace/render'
+import { cleanLayout, groupBlocks } from '@/lib/plots/layout'
 import { detectCells, plotBlockBox, recropCells, type CellResult } from '@/lib/plots/cells'
 import { MAP_REQUEST_BUCKET, getMapRequest, persistDraft, type EngineReport } from '@/lib/plots/map-requests'
 import { PRE_PROMPT, PRE_SCHEMA, TILE_SCHEMA, VISION_TILE_EDGE, assignLabels, chooseOrder, mapRead, parsePreAnswer, parseTileAnswer, tileGrid, tilePrompt, tilesFor, visionConfig, type DocStyle, type RawRead, type Tile } from '@/lib/plots/vision'
@@ -99,10 +100,11 @@ async function readTiles(cfg: { key: string; model: string }, page: Uint8Array, 
 }
 
 /** `image` is the page the browser rendered, already cropped (a PDF page); for a PNG/JPG request it is omitted and the stored file is used (cropped here to `crop`). */
-export async function runVisionExtract(db: Db, args: { id: string; staffUserId: string; image?: Uint8Array | null; page?: number | null; crop?: CropBox | null; env?: Record<string, string | undefined>; fetchImpl?: typeof fetch }):
+export async function runVisionExtract(db: Db, args: { id: string; staffUserId: string; image?: Uint8Array | null; page?: number | null; crop?: CropBox | null; /** 'layout' stops after the clean outline layout (no AI, no key needed); default reads the numbers too. */ phase?: 'layout' | 'numbers'; env?: Record<string, string | undefined>; fetchImpl?: typeof fetch }):
   Promise<{ ok: true; versionId: string; report: EngineReport } | Fail> {
+  const layoutOnly = args.phase === 'layout'
   const cfg = visionConfig(args.env)
-  if (!cfg) return fail(503, 'Vision Extract is not switched on. It needs GEMINI_API_KEY and REGROW_MODEL_GEMINI in the hosting settings.')
+  if (!cfg && !layoutOnly) return fail(503, 'Vision Extract is not switched on. It needs GEMINI_API_KEY and REGROW_MODEL_GEMINI in the hosting settings.')
   const r = await getMapRequest(db, args.id)
   if (!r) return fail(404, 'Request not found.')
   if (r.status !== 'pending_review' && r.status !== 'processing') return fail(409, 'Only a new request, or one in progress, can be run.')
@@ -133,7 +135,7 @@ export async function runVisionExtract(db: Db, args: { id: string; staffUserId: 
   try {
     rendered = await renderRaster(source)
     const raw = await sharp(rendered.page).resize({ width: 3600, height: 3600, fit: 'inside', withoutEnlargement: true }).removeAlpha().raw().toBuffer({ resolveWithObject: true })
-    style = await readStyle(cfg, rendered.page, args.fetchImpl)
+    style = cfg ? await readStyle(cfg, rendered.page, args.fetchImpl) : null
     found = detectCells({ data: raw.data, width: raw.info.width, height: raw.info.height, channels: 3 }, { ...(style?.borderRgb ? { lineRgb: style.borderRgb } : {}), ...(style?.nonPlot.length ? { nonPlot: style.nonPlot } : {}) })
   } catch (e) {
     return fail(422, e instanceof DrawingError ? e.message : 'The picture could not be read. Ask the client for a PNG or JPG export.')
@@ -157,6 +159,17 @@ export async function runVisionExtract(db: Db, args: { id: string; staffUserId: 
   }
   if (rendered.page.length > LIMITS.renderMaxBytes) return fail(422, 'The picture is too large once converted.')
 
+  // 2b. Clean the layout: exact rectangles, shared edges, no overlaps. Then group the plots into blocks.
+  const cleaned = cleanLayout(found.plots)
+  found = { ...found, plots: cleaned.plots, cells: found.cells.filter((c) => c.kind !== 'plot').concat(cleaned.plots) }
+  const blocks = groupBlocks(cleaned.plots)
+  const layout = { textRemoved: found.textRemoved ?? 0, rectified: cleaned.report.rectified, snapped: cleaned.report.snapped, overlapDropped: cleaned.report.overlapDropped, blocks: blocks.sizes.length, blockSizes: blocks.sizes.slice(0, 60) }
+  if (layoutOnly || !cfg) {
+    const shapes = cleaned.plots.map((c, i) => ({ label: `Unnumbered ${i + 1}`, points: c.points }))
+    const report: EngineReport = { source: r.file_kind, mode: 'vision', phase: 'layout', ranAt: new Date().toISOString(), ...(args.page ? { page: args.page } : {}), plots: shapes.length, numbered: 0, unnumbered: shapes.map((s) => s.label).slice(0, 100), duplicates: [], overlaps: [], closedOutlines: found.counts.plot, layout }
+    return persistDraft(db, { r, staffUserId: args.staffUserId, rendered, shapes, report })
+  }
+
   // 3. Read the numbers, tile by tile.
   const tiles = tileGrid(tilesFor(found.plots.length))
   const { reads, failed } = await readTiles(cfg, rendered.page, tiles, style, args.fetchImpl)
@@ -174,7 +187,7 @@ export async function runVisionExtract(db: Db, args: { id: string; staffUserId: 
     plots: vr.plots, numbered: vr.numbered, unnumbered: vr.unnumbered.slice(0, 100), duplicates: vr.duplicates.slice(0, 100),
     overlaps: vr.overlaps, closedOutlines: vr.cells,
     vision: { model: cfg.model, cells: vr.cells, tiles: vr.tiles.n, tilesFailed: vr.tiles.failed, skippedByAi: vr.skippedByAi, unplaced: vr.unplaced, conflicts: vr.conflicts.slice(0, 50), cropped, read: vr.read, placed: vr.placed, swapped: order.swap, numbering: style?.numbering ?? null, style: style?.notes ?? '', zones: style ? style.nonPlot.map((n) => n.kind) : [] },
-    visionDropped: vr.dropped,
+    visionDropped: vr.dropped, layout,
   }
   return persistDraft(db, { r, staffUserId: args.staffUserId, rendered, shapes: shapes.map((s) => ({ label: s.label, points: s.points })), report })
 }
