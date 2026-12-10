@@ -6,6 +6,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
+import { rioExpress } from '@/lib/rio/bus'
 
 type Tone = 'success' | 'error' | 'info'
 export interface ToastItem { id: number; tone: Tone; title: string; description?: string; action?: { label: string; onClick: () => void }; leaving?: boolean; ms: number }
@@ -24,6 +25,8 @@ function push(tone: Tone, title: string, o: Options = {}): number {
   const id = nextId++
   items = [...items.slice(-3), { id, tone, title, ...o, ms: tone === 'error' ? 8000 : 5000 }]
   emit()
+  // Rio reacts where people already look: pleased by a success, gently concerned by an error (a no-op when no Rio is mounted).
+  if (tone === 'success') rioExpress('happy'); else if (tone === 'error') rioExpress('concerned')
   return id
 }
 

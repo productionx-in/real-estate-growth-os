@@ -13,6 +13,7 @@ import { BellRing, CalendarClock, Phone, Trophy, UserPlus, X } from 'lucide-reac
 import { loudest, soundFor, type AlertSoundKind, type LeadAlertSettings } from '@/lib/notifications/lead-alerts'
 import { playSound, unlockSoundOnInteraction } from '@/lib/notifications/sounds'
 import { cn } from '@/lib/utils/cn'
+import { rioExpress } from '@/lib/rio/bus'
 
 interface Alert { id: string; kind: AlertSoundKind; link?: string | null; title: string; body: string; leadId: string | null; phone: string | null; createdAt: string }
 type Shown = Alert & { leaving?: boolean }
@@ -78,6 +79,7 @@ export function LiveAlerts({ orgId, orgSlug, settings }: { orgId: string; orgSlu
       const kind = loudest(fresh.map((a) => a.kind))
       const sound = kind ? soundFor(kind, settings) : null
       if (sound) playSound(sound)
+      if (fresh.some((a) => a.kind === 'win')) rioExpress('celebrate') // Rio celebrates achievements, rewards and wins
       if (typeof Notification !== 'undefined' && Notification.permission === 'default') setPushHint(true)
     } catch { /* offline for a moment: the next check catches up */ }
   }, [orgId, schedule, settings])

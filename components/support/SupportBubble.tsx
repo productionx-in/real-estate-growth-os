@@ -8,7 +8,10 @@ import * as React from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { CalendarCheck, LifeBuoy, Mail, MessageCircle, Phone, SendHorizontal, ThumbsDown, ThumbsUp, X, type LucideIcon } from 'lucide-react'
-import { Parrot } from '@/components/support/Parrot'
+import { RioExpression } from '@/components/rio/RioExpression'
+import { RioScope, useRio } from '@/components/rio/RioProvider'
+import { RioSupportBubble } from '@/components/rio/RioSupportBubble'
+import { RIO_OPEN_EVENT } from '@/lib/rio/expression'
 import { handoffOptions, type HandoffKind, type HandoffOption } from '@/lib/support/contact'
 import { answer, answerChip, suggestions, type GuideContext, type GuideLink } from '@/lib/support/guide'
 import { cn } from '@/lib/utils/cn'
@@ -29,7 +32,19 @@ const HELLO: Record<GuideContext, string> = {
   workspace: 'Hi, I’m Rio, your RE by PX assistant 👋 Tell me what you’re trying to do — I’ll show you where it is and walk you through it.',
 }
 
-export function SupportBubble({ context, orgSlug, orgName, role, contacts }: Props) {
+function subscribeOpacity(cb: () => void) {
+  window.addEventListener(RIO_OPACITY_EVENT, cb)
+  window.addEventListener('storage', cb)
+  return () => { window.removeEventListener(RIO_OPACITY_EVENT, cb); window.removeEventListener('storage', cb) }
+}
+
+/** The assistant. It shares one Rio (expression controller) with the rest of the workspace; outside a workspace it brings its own. */
+export function SupportBubble(props: Props) {
+  return <RioScope><SupportBubbleInner {...props} /></RioScope>
+}
+
+function SupportBubbleInner({ context, orgSlug, orgName, role, contacts }: Props) {
+  const rio = useRio()
   const pathname = usePathname() ?? '/'
   const storeKey = `repx-rio-chat:${context}:${orgSlug ?? ''}`
   // One random id per browser session and context: groups the turns of a conversation for research. No identity.
@@ -40,13 +55,7 @@ export function SupportBubble({ context, orgSlug, orgName, role, contacts }: Pro
   })
   const [open, setOpen] = React.useState(false)
   // How visible the bubble is when closed (Settings → Profile → Rio); hover, focus and opening make it solid.
-  const [opacity, setOpacity] = React.useState(100)
-  React.useEffect(() => {
-    setOpacity(readRioOpacity())
-    const on = (e: Event) => setOpacity(Number((e as CustomEvent).detail))
-    window.addEventListener(RIO_OPACITY_EVENT, on)
-    return () => window.removeEventListener(RIO_OPACITY_EVENT, on)
-  }, [])
+  const opacity = React.useSyncExternalStore(subscribeOpacity, readRioOpacity, () => 100)
   const [greet, setGreet] = React.useState(false)
   const [typing, setTyping] = React.useState(false)
   const [input, setInput] = React.useState('')
@@ -75,6 +84,16 @@ export function SupportBubble({ context, orgSlug, orgName, role, contacts }: Pro
     return () => clearTimeout(t)
   }, [context])
   const dismissGreeting = () => { setGreet(false); try { sessionStorage.setItem(GREETING_KEY, '1') } catch { /* ignore */ } }
+
+  // Anything in the workspace (a welcome card, a Moment) can ask for the assistant to open.
+  React.useEffect(() => {
+    const on = () => setOpen(true)
+    window.addEventListener(RIO_OPEN_EVENT, on)
+    return () => window.removeEventListener(RIO_OPEN_EVENT, on)
+  }, [])
+  // Rio listens while the panel is open, thinks while an answer is coming, and rests when the panel closes.
+  const { setMode } = rio
+  React.useEffect(() => { setMode(!open ? 'idle' : typing ? 'thinking' : 'listening') }, [open, typing, setMode])
 
   React.useEffect(() => {
     if (!open) return
@@ -114,6 +133,7 @@ export function SupportBubble({ context, orgSlug, orgName, role, contacts }: Pro
     }
     setTyping(false)
     setMsgs((m) => [...m, reply])
+    rio.express(reply.handoff || (reply.links?.length ?? 0) > 0 ? 'present' : 'happy', 1800)
   }
 
   async function rate(index: number, rating: 1 | -1) {
@@ -153,7 +173,7 @@ export function SupportBubble({ context, orgSlug, orgName, role, contacts }: Pro
           className="flex h-[min(680px,calc(100dvh-2rem-env(safe-area-inset-bottom)))] w-[min(420px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-3xl border border-default bg-surface text-foreground shadow-lg">
           {/* header */}
           <div className="flex items-center gap-3 bg-chat-action px-4 py-3 text-chat-action-foreground">
-            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-surface"><Parrot className="size-9" animated /></span>
+            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-surface"><RioExpression variant="head" expression={rio.expression} paused={rio.paused} className="size-9" /></span>
             <div className="min-w-0 flex-1">
               <p className="text-[15px] font-semibold leading-tight">Rio</p>
               <p className="flex items-center gap-1.5 text-[12px] opacity-90"><span className="size-2 rounded-full bg-[var(--parrot-body)]" aria-hidden="true" />RE by PX product assistant</p>
@@ -228,14 +248,7 @@ export function SupportBubble({ context, orgSlug, orgName, role, contacts }: Pro
       )}
 
       {/* The launcher steps aside while the chat is open (the panel has its own close), so it never covers the panel. */}
-      {!open && (
-        <button ref={buttonRef} type="button" onClick={() => { dismissGreeting(); setOpen(true) }}
-          aria-expanded={false} aria-haspopup="dialog" aria-label="Ask Rio, the RE by PX assistant"
-          className="group relative grid size-14 place-items-center rounded-full bg-surface shadow-lg ring-1 ring-[var(--border)] transition-transform duration-200 hover:-translate-y-0.5 hover:scale-105 md:size-16">
-          <span className="rio-bob"><Parrot className="size-[44px] md:size-[52px]" animated /></span>
-          <span className="absolute right-1 top-1 size-3.5 rounded-full border-2 border-[var(--surface)] bg-[var(--parrot-body)]" aria-hidden="true" />
-        </button>
-      )}
+      {!open && <RioSupportBubble ref={buttonRef} onOpen={() => { dismissGreeting(); setOpen(true) }} />}
     </div>
   )
 }

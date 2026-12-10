@@ -8,6 +8,8 @@ import { Header } from '@/components/layout/Header'
 import { BottomNav } from '@/components/layout/BottomNav'
 import { CommandPalette } from '@/components/layout/CommandPalette'
 import { SupportBubble } from '@/components/support/SupportBubble'
+import { RioProvider } from '@/components/rio/RioProvider'
+import { RioMomentsHost } from '@/components/rio/RioMomentsHost'
 import { WorkspaceStateBanner } from '@/components/layout/WorkspaceStateBanner'
 import { BillingBanner } from '@/components/billing/BillingBanner'
 import { billingHoldStatus } from '@/lib/billing/access'
@@ -110,11 +112,15 @@ export default async function OrgLayout({ children, params }: OrgLayoutProps) {
         </main>
       </div>
       <div className="contents print:hidden">
+      <RioProvider welcome>
       <Toaster />
       <LiveAlerts orgId={workspace.org.id} orgSlug={workspace.org.slug} settings={alerts} />
       <BottomNav orgSlug={workspace.org.slug} role={workspace.role} orgType={workspace.org.type} disabledModules={navDisabled} />
       <SupportBubble context="workspace" orgSlug={workspace.org.slug} orgName={workspace.org.name} role={workspace.role} />
+      {/* Rio's welcome and daily greeting: workspace only, never on the website or sign-in pages. */}
+      <RioMomentsHost orgId={workspace.org.id} orgSlug={workspace.org.slug} />
       <CommandPalette orgId={workspace.org.id} orgSlug={workspace.org.slug} role={workspace.role} orgType={workspace.org.type} disabledModules={navDisabled} />
+      </RioProvider>
       </div>
     </div>
   )
