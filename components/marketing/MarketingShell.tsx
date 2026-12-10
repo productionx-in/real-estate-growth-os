@@ -5,6 +5,7 @@ import { MarketingHeader } from './MarketingHeader'
 import { MarketingFooter } from './MarketingFooter'
 import { SiteBeacon } from './SiteBeacon'
 import { SiteLink } from './SiteLink'
+import { DemoModalHost } from './DemoModal'
 import { SupportBubble } from '@/components/support/SupportBubble'
 import { JsonLd, organizationJsonLd, softwareApplicationJsonLd, websiteJsonLd } from './JsonLd'
 import { siteContent } from '@/lib/site-content/load'
@@ -31,6 +32,7 @@ export async function MarketingShell({ children }: { children: React.ReactNode }
       <MarketingFooter blurb={g.footer.blurb} extraLinks={g.footer.links} />
       <SupportBubble context="website" contacts={contacts} />
       <SiteBeacon />
+      <DemoModalHost />
     </div>
   )
 }
