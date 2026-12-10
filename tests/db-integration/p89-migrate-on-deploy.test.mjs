@@ -37,8 +37,8 @@ async function main() {
       const applied = await M.applyPending(c, dir, quiet)
       assert.deepEqual(applied.map((f) => f.name), [okName])
       assert.ok(await one(`SELECT to_regclass($1) t`, [table]).then((r) => r.t))
-      const row = await one('SELECT version, created_by FROM supabase_migrations.schema_migrations WHERE name = $1', [okName])
-      assert.equal(row.created_by, 'vercel-build'); assert.match(row.version, /^\d{14}$/)
+      const row = await one('SELECT version, statements FROM supabase_migrations.schema_migrations WHERE name = $1', [okName])
+      assert.match(row.statements[0], /applied by the production build/); assert.match(row.version, /^\d{14}$/)
       assert.deepEqual(await M.applyPending(c, dir, quiet), [])
     })
 

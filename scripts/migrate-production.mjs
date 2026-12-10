@@ -38,7 +38,7 @@ export function wrapMigration(sql, name, version) {
   const code = sql.replace(/--.*$/gm, '')
   if (/\bCONCURRENTLY\b/i.test(code)) throw new Error(`${version}_${name}: uses CONCURRENTLY, which cannot run in a transaction. Apply it by hand, then redeploy.`)
   const body = sql.split('\n').filter((l) => !/^\s*(BEGIN|COMMIT)\s*;\s*$/i.test(l)).join('\n')
-  return `BEGIN;\nSET LOCAL lock_timeout = '15s';\nSET LOCAL statement_timeout = '5min';\n${body}\n;\nINSERT INTO supabase_migrations.schema_migrations (version, name, statements, created_by)\nVALUES (to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYYMMDDHH24MISS'), $name$${name}$name$, ARRAY[$sql$${version}_${name}.sql (applied by the production build)$sql$], 'vercel-build');\nCOMMIT;`
+  return `BEGIN;\nSET LOCAL lock_timeout = '15s';\nSET LOCAL statement_timeout = '5min';\n${body}\n;\nINSERT INTO supabase_migrations.schema_migrations (version, name, statements)\nVALUES (to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYYMMDDHH24MISS'), $name$${name}$name$, ARRAY[$sql$${version}_${name}.sql (applied by the production build)$sql$]);\nCOMMIT;`
 }
 
 /** What to do without a connection string: fail only when the repo has migrations newer than APPLIED_THROUGH. */
