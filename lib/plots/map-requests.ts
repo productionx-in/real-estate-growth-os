@@ -52,10 +52,10 @@ const COLUMNS = 'id, org_id, project_id, layout_id, file_kind, file_name, file_b
 export interface EngineReport extends Partial<TraceReport> {
   source: MapFileKind
   mode: 'traced' | 'image' | 'vision'
-  /** Vision Extract (AI) only: the model that read the picture, and how many outlines it proposed before checks. */
-  vision?: { model: string; found: number }
-  /** Vision Extract: outlines the checks dropped (corners off the page, boundary-sized, tiny, over the limit). */
-  visionDropped?: { invalid: number; tooLarge: number; tooSmall: number; overLimit: number }
+  /** Vision Extract: outlines come from the drawn lines; the model only read numbers. `cropped`: who set the layout area. */
+  vision?: { model: string; cells: number; tiles: number; tilesFailed: number; skippedByAi: number; unplaced: number; conflicts: string[]; cropped: 'staff' | 'auto' | 'none' }
+  /** Vision Extract: cells set aside (green parks, roads/outside, boundary-sized or tiny shapes), unusable shapes, over the limit. */
+  visionDropped?: { parks: number; roads: number; oversize: number; invalid: number; overLimit: number }
   /** PDF: the page the engine used, and how many closed outlines each page had. */
   page?: number
   pages?: { page: number; closed: number }[]

@@ -10,10 +10,11 @@
 // or press Enter; Backspace removes the last corner, Esc cancels. Mouse wheel zooms.
 import { useStatusLabels } from '@/components/settings/WorkspacePrefs'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Copy, Hand, Hexagon, Link2, Link2Off, Minus, MousePointer2, Plus, Redo2, Save, Search, Square, Trash2, Undo2, Maximize } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, Hand, Hexagon, Link2, Link2Off, Minus, MousePointer2, Plus, Redo2, Save, Search, Square, Trash2, Undo2, Maximize } from 'lucide-react'
 import { Alert, Badge, Button, Field, Input } from '@/components/ui'
 import { centroid, isSubmittable, labelKey, validateShapes, type Pt } from '@/lib/plots/geometry'
 import { normaliseKey } from '@/lib/plots/svg'
+import { nudgeShapes } from '@/lib/plots/nudge'
 import { cn } from '@/lib/utils/cn'
 
 type Tool = 'select' | 'polygon' | 'rect' | 'pan'
@@ -109,6 +110,16 @@ export function ShapeEditor({ orgId, versionId, width, height, imageUrl, initial
     if (!future.length) return
     setPast([...past, shapes].slice(-HISTORY)); setShapes(future[0]); setFuture(future.slice(1)); setDirty(true)
   }, [past, future, shapes])
+  // Move & scale the whole block (undoable): the quick fix when a draft sits a hair off its picture.
+  const [step, setStep] = useState('0.1')
+  const [scaleX, setScaleX] = useState('100')
+  const [scaleY, setScaleY] = useState('100')
+  const move = (ux: number, uy: number) => { const d = Number(step) / 100; commit(nudgeShapes(shapes, { dx: ux * d, dy: uy * d })) }
+  const applyScale = () => {
+    const sx = Number(scaleX) / 100, sy = Number(scaleY) / 100
+    if (!Number.isFinite(sx) || !Number.isFinite(sy) || sx <= 0 || sy <= 0) return
+    commit(nudgeShapes(shapes, { sx, sy })); setScaleX('100'); setScaleY('100')
+  }
   const update = (key: string, patch: Partial<Shape>) => commit(shapes.map((s) => (s.key === key ? { ...s, ...patch } : s)))
 
   // ── coordinates ──
@@ -463,6 +474,32 @@ export function ShapeEditor({ orgId, versionId, width, height, imageUrl, initial
               </div>
             )}
           </section>
+
+          {shapes.length > 0 && (
+            <section className="space-y-2 rounded-lg border border-default bg-surface p-3" aria-labelledby="nudge">
+              <h3 id="nudge" className="text-[13px] font-semibold text-foreground">Move and scale all plots</h3>
+              <p className="text-[12px] text-muted">If the whole block sits slightly off the picture, nudge it into place. Each press can be undone.</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="grid grid-cols-3 gap-1" role="group" aria-label="Move all plots">
+                  <span /><Button size="sm" variant="secondary" aria-label="Move all plots up" onClick={() => move(0, -1)}><ArrowUp aria-hidden /></Button><span />
+                  <Button size="sm" variant="secondary" aria-label="Move all plots left" onClick={() => move(-1, 0)}><ArrowLeft aria-hidden /></Button>
+                  <span />
+                  <Button size="sm" variant="secondary" aria-label="Move all plots right" onClick={() => move(1, 0)}><ArrowRight aria-hidden /></Button>
+                  <span /><Button size="sm" variant="secondary" aria-label="Move all plots down" onClick={() => move(0, 1)}><ArrowDown aria-hidden /></Button><span />
+                </div>
+                <Field label="Step (% of page)">
+                  <select value={step} onChange={(e) => setStep(e.target.value)} className="h-9 rounded-md border border-default bg-surface px-2 text-[13px] text-foreground">
+                    <option value="0.05">0.05</option><option value="0.1">0.1</option><option value="0.5">0.5</option><option value="1">1</option><option value="2">2</option>
+                  </select>
+                </Field>
+              </div>
+              <div className="flex flex-wrap items-end gap-2">
+                <Field label="Scale X %"><Input type="number" inputMode="decimal" min={50} max={200} step={0.1} value={scaleX} onChange={(e) => setScaleX(e.target.value)} className="w-24 tabular-nums" /></Field>
+                <Field label="Scale Y %"><Input type="number" inputMode="decimal" min={50} max={200} step={0.1} value={scaleY} onChange={(e) => setScaleY(e.target.value)} className="w-24 tabular-nums" /></Field>
+                <Button size="sm" variant="secondary" onClick={applyScale} disabled={Number(scaleX) === 100 && Number(scaleY) === 100}>Apply scale</Button>
+              </div>
+            </section>
+          )}
 
           <section className="space-y-2 rounded-lg border border-default bg-surface p-3" aria-labelledby="plots">
             <h3 id="plots" className="text-[13px] font-semibold text-foreground">Plots ({shapes.length})</h3>

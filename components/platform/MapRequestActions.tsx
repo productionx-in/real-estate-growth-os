@@ -4,24 +4,28 @@
 // draft after the workspace asked for changes, send the preview, take it back, or return the request with a reason.
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Eye, Loader2, Play, RotateCcw, Send, Undo2 } from 'lucide-react'
+import { Crop, Eye, Loader2, Play, RotateCcw, Send, Undo2 } from 'lucide-react'
 import { Alert, Button, Field, Select, Textarea } from '@/components/ui'
+import { CropBox, type CropValue } from '@/components/platform/CropBox'
 
 type Action = 'run' | 'vision' | 'resume' | 'send' | 'recall' | 'reject'
 
 export function MapRequestActions({ requestId, status, kind, hasDraft, pages, fileUrl, visionOn }: {
   requestId: string; status: string; kind: string; hasDraft: boolean; pages: { page: number; closed: number }[] | null
-  /** A short-lived link to the file (PDF only: the browser draws the page for Vision Extract). */
+  /** A short-lived link to the file (the browser draws a PDF page for Vision Extract and for the crop preview). */
   fileUrl?: string | null
   /** GEMINI_API_KEY and a model are set on the server. */
   visionOn?: boolean
 }) {
   const router = useRouter()
-  const [busy, setBusy] = useState<Action | null>(null)
+  const [busy, setBusy] = useState<Action | 'crop' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState<string | null>(null)
   const [message, setMessage] = useState('')
   const [page, setPage] = useState('')
+  const [crop, setCrop] = useState<CropValue | null>(null)
+  const [cropSrc, setCropSrc] = useState<string | null>(null)
+  const [cropOpen, setCropOpen] = useState(false)
 
   async function act(action: Action) {
     setBusy(action); setError(null); setDone(null)
@@ -43,6 +47,22 @@ export function MapRequestActions({ requestId, status, kind, hasDraft, pages, fi
   // Offered for pictures, and for a PDF page with nothing to trace (scanned or flattened). Vector files use the free engine.
   const wantsVision = canRun && (kind === 'png' || kind === 'jpeg' || (kind === 'pdf' && pageClosed < 3))
 
+  /** The picture the crop box is drawn on: the file itself for a PNG/JPG, a browser-drawn preview for a PDF page. */
+  async function openCrop() {
+    setError(null)
+    if (cropOpen) { setCropOpen(false); return }
+    if (!fileUrl) { setError('The file link has expired. Reload the page and try again.'); return }
+    try {
+      if (kind === 'pdf') {
+        setBusy('crop')
+        const { openPdf, previewPage } = await import('@/lib/plots/browser-render')
+        const doc = await openPdf(fileUrl)
+        try { setCropSrc(await previewPage({ kind: 'pdf', doc }, visionPage, 0, 1400)) } finally { await doc.destroy() }
+      } else setCropSrc(fileUrl)
+      setCropOpen(true)
+    } catch { setError('The page could not be drawn in this browser. Run without a crop; Rio will find the plots.') } finally { setBusy(null) }
+  }
+
   async function vision() {
     setBusy('vision'); setError(null); setDone(null)
     try {
@@ -51,13 +71,14 @@ export function MapRequestActions({ requestId, status, kind, hasDraft, pages, fi
         if (!fileUrl) { setError('The file link has expired. Reload the page and try again.'); return }
         const { openPdf, renderPageJpeg } = await import('@/lib/plots/browser-render')
         const doc = await openPdf(fileUrl)
-        try { form.append('image', await renderPageJpeg(doc, visionPage), 'page.jpg') } finally { await doc.destroy() }
+        try { form.append('image', await renderPageJpeg(doc, visionPage, crop), 'page.jpg') } finally { await doc.destroy() }
         form.append('page', String(visionPage))
       }
+      if (crop) form.append('crop', JSON.stringify(crop))
       const res = await fetch(`/api/admin/plot-map-requests/${requestId}/vision`, { method: 'POST', body: form })
       const out = await res.json().catch(() => ({}))
       if (!res.ok) { setError(out.error ?? 'Could not read the picture.'); return }
-      setDone(`The AI proposed ${out.report?.vision?.found ?? out.report?.plots ?? 0} outlines; ${out.report?.plots ?? 0} kept. Check every one in the editor before sending the draft.`)
+      setDone(`Rio found ${out.report?.plots ?? 0} plots on the drawn lines (${out.report?.numbered ?? 0} numbered by the AI). Check the numbers in the editor before sending the draft.`)
       router.refresh()
     } catch { setError('The page could not be read in this browser. Try again, or draw the plots by hand.') } finally { setBusy(null) }
   }
@@ -74,6 +95,18 @@ export function MapRequestActions({ requestId, status, kind, hasDraft, pages, fi
           </Select>
         </Field>
       )}
+      {wantsVision && visionOn && (
+        <div className="space-y-2 rounded-lg border border-default p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-[13px] font-medium">Layout area (optional)</p>
+              <p className="text-[12px] text-muted">{crop ? `Reading only the box you drew (${Math.round(crop.w * 100)}% × ${Math.round(crop.h * 100)}% of the page).` : 'Without a box Rio finds the block of plots itself and leaves out the title block and margins.'}</p>
+            </div>
+            <Button variant="secondary" onClick={openCrop} disabled={!!busy}>{busy === 'crop' ? <Loader2 className="animate-spin" aria-hidden /> : <Crop aria-hidden />} {cropOpen ? 'Hide the plan' : crop ? 'Change the box' : 'Set the layout box'}</Button>
+          </div>
+          {cropOpen && cropSrc && <CropBox src={cropSrc} value={crop} onChange={setCrop} />}
+        </div>
+      )}
       <Field label="Message to the workspace" hint="Shown with the preview, or as the reason when you return the request.">
         <Textarea rows={2} maxLength={1000} value={message} onChange={(e) => setMessage(e.target.value)} />
       </Field>
@@ -85,7 +118,7 @@ export function MapRequestActions({ requestId, status, kind, hasDraft, pages, fi
         )}
         {wantsVision && (
           <Button variant={kind === 'pdf' || !hasDraft ? 'primary' : 'secondary'} onClick={vision} disabled={!!busy || !visionOn}
-            title={visionOn ? 'Sends the picture to Google Gemini to find plot outlines and numbers. The result is a draft to check.' : 'Needs GEMINI_API_KEY and REGROW_MODEL_GEMINI in the hosting settings.'}>
+            title={visionOn ? 'Finds the plots on the drawn lines and sends pieces of the picture to Google Gemini to read the numbers. The result is a draft to check.' : 'Needs GEMINI_API_KEY and REGROW_MODEL_GEMINI in the hosting settings.'}>
             {busy === 'vision' ? <Loader2 className="animate-spin" aria-hidden /> : <Eye aria-hidden />} Run Rio Vision Extract (AI)
           </Button>
         )}
@@ -96,7 +129,7 @@ export function MapRequestActions({ requestId, status, kind, hasDraft, pages, fi
           <Button onClick={() => act('send')} disabled={!!busy}>{spin('send') ?? <Send aria-hidden />} Send Draft to Client for Approval</Button>
         )}
         {wantsVision && !visionOn && <p className="text-[12px] text-muted">Vision Extract is off until the AI key and model are set in the hosting settings.</p>}
-      {wantsVision && visionOn && <p className="text-[12px] text-muted">The picture is sent to Google Gemini. The AI’s outlines are rough: check, fix and number every plot in the editor, then send the draft. The workspace still approves it.</p>}
+      {wantsVision && visionOn && <p className="text-[12px] text-muted">Plot outlines are taken from the drawn lines. Pieces of the picture are sent to Google Gemini only to read the plot numbers. Check the numbers in the editor, then send the draft. The workspace still approves it.</p>}
       {status === 'preview_sent' && (
           <Button variant="secondary" onClick={() => act('recall')} disabled={!!busy}>{spin('recall') ?? <RotateCcw aria-hidden />} Take the preview back</Button>
         )}

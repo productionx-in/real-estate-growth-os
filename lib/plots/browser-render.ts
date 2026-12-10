@@ -100,10 +100,32 @@ export function plannedSize(page: { width: number; height: number }, rotation: R
   return { width, height }
 }
 
-/** One PDF page as a JPEG for Rio Vision Extract (AI): long edge at most `longEdge`, white background, no rotation change. */
-export async function renderPageJpeg(doc: PdfDoc, pageNo: number, longEdge = 2560, quality = 0.85): Promise<Blob> {
-  const { c } = await draw({ kind: 'pdf', doc }, pageNo, 0, null, longEdge)
-  const blob = await new Promise<Blob>((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not encode the image.'))), 'image/jpeg', quality))
+/** One PDF page as a JPEG for Rio Vision Extract: only the crop box (fractions of the page, or the whole page), drawn so the
+ * cropped part is about `longEdge` px (the page is drawn larger first, within the browser's canvas limits). The JPEG stays under
+ * `maxBytes` (the server accepts 4 MB), so the quality steps down on a big layout rather than the crop being shrunk blindly. */
+export async function renderPageJpeg(doc: PdfDoc, pageNo: number, crop: { x: number; y: number; w: number; h: number } | null = null, longEdge = 4000, maxBytes = 3_800_000): Promise<Blob> {
+  const box = crop ?? { x: 0, y: 0, w: 1, h: 1 }
+  const p = await doc.getPage(pageNo)
+  const base = p.getViewport({ scale: 1, rotation: p.rotate % 360 })
+  p.cleanup()
+  const part = Math.max(box.w * base.width, box.h * base.height) / Math.max(base.width, base.height) // the crop's long side, as a fraction of the page's long side
+  let full = Math.min(longEdge / Math.max(part, 0.05), 9000)
+  const ratio = base.width / base.height
+  const fw = ratio >= 1 ? full : full * ratio, fh = ratio >= 1 ? full / ratio : full
+  if (fw * fh > 50_000_000) full = Math.sqrt(50_000_000 / (ratio >= 1 ? ratio : 1 / ratio))
+  const { c } = await draw({ kind: 'pdf', doc }, pageNo, 0, null, full)
+  const sx = Math.round(box.x * c.width), sy = Math.round(box.y * c.height)
+  const sw = Math.max(1, Math.min(c.width - sx, Math.round(box.w * c.width))), sh = Math.max(1, Math.min(c.height - sy, Math.round(box.h * c.height)))
+  const k = Math.min(1, longEdge / Math.max(sw, sh))
+  const { c: out, ctx } = canvas(Math.max(1, Math.round(sw * k)), Math.max(1, Math.round(sh * k)))
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(c, sx, sy, sw, sh, 0, 0, out.width, out.height)
   c.width = 0; c.height = 0
-  return blob
+  try {
+    for (const q of [0.88, 0.78, 0.68, 0.55]) {
+      const blob = await new Promise<Blob>((resolve, reject) => out.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not encode the image.'))), 'image/jpeg', q))
+      if (blob.size <= maxBytes || q === 0.55) return blob
+    }
+    throw new Error('Could not encode the image.')
+  } finally { out.width = 0; out.height = 0 }
 }
