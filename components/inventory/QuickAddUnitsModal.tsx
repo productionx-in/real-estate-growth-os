@@ -8,9 +8,9 @@ import { Alert, Button, Field, Input, Select } from '@/components/ui'
 import { validateImportRows, type ValidationSummary } from '@/lib/import/validator'
 import { MAX_QUICK_ADD, buildRows, defaultSpec, generateUnits, previewNumbers, type NumberingSpec, type SharedDetails } from '@/lib/inventory/quick-add'
 import type { ProjectCategory } from '@/types/database'
+import { FACINGS, applyFacings, fillFacings, type FacingName } from '@/lib/inventory/facing'
 import { ModalShell } from '@/components/ui/modal-shell'
 
-const FACINGS = ['East', 'West', 'North', 'South', 'North-East', 'North-West', 'South-East', 'South-West']
 const UNITS = [['sqft', 'sq ft'], ['sqyd', 'sq yd'], ['acres', 'acres'], ['guntas', 'guntas'], ['cents', 'cents']] as const
 const KIND: Record<string, { one: string; many: string }> = {
   apartments: { one: 'flat', many: 'flats' }, plotted_developments: { one: 'plot', many: 'plots' },
@@ -27,6 +27,10 @@ export function QuickAddUnitsModal({ projectId, projectCategory, onClose, onSucc
     ...(projectCategory === 'mixed_use' ? { category: 'apartments' } : {}),
   }))
   const [check, setCheck] = useState<ValidationSummary | null>(null)
+  /** Facing for each new unit (by unit number) when they do not all face the same way. */
+  const [eachFacing, setEachFacing] = useState(false)
+  const [perUnit, setPerUnit] = useState<Record<string, string>>({})
+  const [pattern, setPattern] = useState<{ a: FacingName; b: FacingName; run: number }>({ a: 'East', b: 'West', run: 10 })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState<string | null>(null)
@@ -44,7 +48,7 @@ export function QuickAddUnitsModal({ projectId, projectCategory, onClose, onSucc
     const res = await fetch(`/api/inventory?projectId=${projectId}`)
     const json = await res.json().catch(() => ({}))
     const existing = new Set<string>(((json.items ?? []) as { unit_number: string }[]).map((i) => i.unit_number.toLowerCase()))
-    const result = validateImportRows({ rawRows: buildRows(generated.units, shared), columnMapping: IDENTITY, projectCategory, projectId, existingUnitNumbers: existing })
+    const result = validateImportRows({ rawRows: eachFacing ? applyFacings(buildRows(generated.units, { ...shared, facing: '' }), perUnit) : buildRows(generated.units, shared), columnMapping: IDENTITY, projectCategory, projectId, existingUnitNumbers: existing })
     setCheck(result)
     return result
   }
@@ -164,10 +168,14 @@ export function QuickAddUnitsModal({ projectId, projectCategory, onClose, onSucc
                     </Select>
                   </Field>
                 )}
-                <Field label="Facing">
-                  <Select value={shared.facing ?? ''} onChange={(e) => set('facing', e.target.value)}>
-                    <option value="">Not set (varies)</option>
-                    {FACINGS.map((f) => <option key={f}>{f}</option>)}
+                <Field label="Facing" hint={eachFacing ? 'Set each one below.' : undefined}>
+                  <Select value={eachFacing ? '__each' : shared.facing ?? ''} onChange={(e) => {
+                    if (e.target.value === '__each') { setEachFacing(true); setCheck(null); return }
+                    setEachFacing(false); set('facing', e.target.value)
+                  }}>
+                    <option value="">Not set</option>
+                    {FACINGS.map((f) => <option key={f} value={f}>All {f}</option>)}
+                    <option value="__each">Different for each unit…</option>
                   </Select>
                 </Field>
                 <Field label={`Rate (₹ per ${shared.area_unit === 'sqyd' ? 'sq yd' : shared.area_unit === 'sqm' ? 'sq m' : shared.area_unit || 'sq ft'})`} hint="Optional. Fills the price below from the area.">
@@ -182,6 +190,34 @@ export function QuickAddUnitsModal({ projectId, projectCategory, onClose, onSucc
                 </Field>
               </div>
             </fieldset>
+
+            {eachFacing && !generated.error && generated.units.length > 0 && (
+              <fieldset className="space-y-3">
+                <legend className="text-[13px] font-semibold">Facing of each {kind.one}</legend>
+                <div className="flex flex-wrap items-end gap-2 rounded-lg bg-surface-muted p-3">
+                  <Field label="First"><Select value={pattern.a} onChange={(e) => setPattern({ ...pattern, a: e.target.value as FacingName })}>{FACINGS.map((f) => <option key={f}>{f}</option>)}</Select></Field>
+                  <Field label="Then"><Select value={pattern.b} onChange={(e) => setPattern({ ...pattern, b: e.target.value as FacingName })}>{FACINGS.map((f) => <option key={f}>{f}</option>)}</Select></Field>
+                  <Button size="sm" variant="secondary" onClick={() => { const f = fillFacings(generated.units.length, { kind: 'alternate', a: pattern.a, b: pattern.b }); setPerUnit(Object.fromEntries(generated.units.map((u, i) => [u.unit_number, f[i]]))); setCheck(null) }}>Alternate one by one</Button>
+                  <Field label="Per row"><Input type="number" inputMode="numeric" min={1} max={500} className="w-20" value={pattern.run} onChange={(e) => setPattern({ ...pattern, run: Math.max(1, Number(e.target.value) || 1) })} /></Field>
+                  <Button size="sm" variant="secondary" onClick={() => { const f = fillFacings(generated.units.length, { kind: 'rows', a: pattern.a, b: pattern.b, run: pattern.run }); setPerUnit(Object.fromEntries(generated.units.map((u, i) => [u.unit_number, f[i]]))); setCheck(null) }}>Alternate by row</Button>
+                  <Button size="sm" variant="ghost" onClick={() => { setPerUnit({}); setCheck(null) }}>Clear all</Button>
+                </div>
+                <p className="text-[12px] text-muted">{Object.values(perUnit).filter(Boolean).length} of {generated.units.length} set. Any left empty are added without a facing.</p>
+                <ul className="grid max-h-72 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3">
+                  {generated.units.map((u) => (
+                    <li key={u.unit_number}>
+                      <label className="flex items-center gap-2 text-[13px]">
+                        <span className="w-20 shrink-0 truncate font-medium" title={u.unit_number}>{u.unit_number}</span>
+                        <Select aria-label={`Facing of ${u.unit_number}`} value={perUnit[u.unit_number] ?? ''} onChange={(e) => { setPerUnit((p) => ({ ...p, [u.unit_number]: e.target.value })); setCheck(null) }}>
+                          <option value="">—</option>
+                          {FACINGS.map((f) => <option key={f}>{f}</option>)}
+                        </Select>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </fieldset>
+            )}
 
             {check && invalid.length > 0 && (
               <Alert tone="warning" title={`${invalid.length} of ${check.totalRows} cannot be added`}>

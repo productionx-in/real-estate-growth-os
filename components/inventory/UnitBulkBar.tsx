@@ -1,7 +1,7 @@
 'use client'
 // components/inventory/UnitBulkBar.tsx — actions on the units ticked in the inventory table. Delete (owners and admins):
 // units still in use are skipped with the reason and a link to the booking; plot-map shapes linked to a deleted unit
-// stay on the map, unlinked. Change category or type (owners, admins, managers). The server checks every rule again.
+// stay on the map, unlinked. Change category, type or facing (owners, admins, managers). The server checks every rule again.
 import { useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
@@ -10,6 +10,7 @@ import { Button, Field, Input, Select } from '@/components/ui'
 import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { toast } from '@/components/ui/toast'
 import { PROJECT_CATEGORY_LABELS } from '@/types/inventory'
+import { FACINGS } from '@/lib/inventory/facing'
 
 type Skipped = { id: string; unit: string; message: string; bookingId?: string }
 
@@ -24,6 +25,8 @@ export function UnitBulkBar({ orgId, ids, canDelete, canEdit, onClear, onDone }:
   const [category, setCategory] = useState('')
   const [bhk, setBhk] = useState('')
   const [assetType, setAssetType] = useState('')
+  /** '' keeps each unit's facing; '-' clears it. */
+  const [facing, setFacing] = useState('')
   if (!ids.length) return null
 
   async function run(body: Record<string, unknown>) {
@@ -51,7 +54,7 @@ export function UnitBulkBar({ orgId, ids, canDelete, canEdit, onClear, onDone }:
         className="sticky bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 mx-auto mt-3 flex w-full max-w-2xl flex-wrap items-center gap-2 rounded-2xl border border-default bg-surface p-2 pl-4 [box-shadow:var(--shadow-xl)]">
         <span className="text-[13px] font-semibold text-foreground">{ids.length} selected</span>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          {canEdit && <Button size="sm" variant="secondary" onClick={() => { setSkipped(null); setMode('edit') }}><Tags aria-hidden />Change category / type</Button>}
+          {canEdit && <Button size="sm" variant="secondary" onClick={() => { setSkipped(null); setMode('edit') }}><Tags aria-hidden />Change category, type or facing</Button>}
           {canDelete && <Button size="sm" variant="danger" onClick={() => { setSkipped(null); setMode('delete') }}><Trash2 aria-hidden />Delete</Button>}
           <Button size="icon" variant="ghost" aria-label="Clear selection" onClick={onClear}><X aria-hidden /></Button>
         </div>
@@ -81,13 +84,20 @@ export function UnitBulkBar({ orgId, ids, canDelete, canEdit, onClear, onDone }:
                 </Field>
                 <Field label="Configuration (e.g. 2 BHK)"><Input value={bhk} maxLength={50} onChange={(e) => setBhk(e.target.value)} /></Field>
                 <Field label="Commercial type (e.g. Office, Shop)"><Input value={assetType} maxLength={80} onChange={(e) => setAssetType(e.target.value)} /></Field>
+                <Field label="Facing" hint="Tick the units that share a facing (for example one row of plots), then set it here.">
+                  <Select value={facing} onChange={(e) => setFacing(e.target.value)}>
+                    <option value="">Keep as it is</option>
+                    {FACINGS.map((f) => <option key={f} value={f}>{f} facing</option>)}
+                    <option value="-">Clear the facing</option>
+                  </Select>
+                </Field>
               </div>
             )}
             <DialogFooter>
               <DialogClose asChild><Button variant="secondary">{skipped ? 'Close' : 'Cancel'}</Button></DialogClose>
               {!skipped && (
-                <Button disabled={busy || (!category && !bhk.trim() && !assetType.trim())}
-                  onClick={() => run({ action: 'edit', ...(category ? { category } : {}), ...(bhk.trim() ? { bhk_config: bhk.trim() } : {}), ...(assetType.trim() ? { commercial_asset_type: assetType.trim() } : {}) })}>
+                <Button disabled={busy || (!category && !bhk.trim() && !assetType.trim() && !facing)}
+                  onClick={() => run({ action: 'edit', ...(category ? { category } : {}), ...(bhk.trim() ? { bhk_config: bhk.trim() } : {}), ...(assetType.trim() ? { commercial_asset_type: assetType.trim() } : {}), ...(facing ? { facing: facing === '-' ? null : facing } : {}) })}>
                   {busy ? 'Saving…' : 'Apply'}
                 </Button>
               )}
