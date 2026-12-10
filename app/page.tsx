@@ -21,6 +21,7 @@ import { InventoryCostBento } from '@/components/marketing/motion/InventoryCostB
 import { StepsRail } from '@/components/marketing/motion/StepsRail'
 import { ImportFlow } from '@/components/marketing/motion/ImportFlow'
 import { PartnerReceipt } from '@/components/marketing/motion/PartnerReceipt'
+import { FieldSalesPreview } from '@/components/marketing/FieldSalesPreview'
 import { JsonLd, faqJsonLd, howToJsonLd, serviceJsonLd } from '@/components/marketing/JsonLd'
 
 // Copy comes from Console → Website content (lib/site-content), with the approved built-in copy as the fallback;
@@ -189,6 +190,15 @@ export default async function HomePage() {
           </div>
           <PartnerReceipt />
         </div>
+      </section>
+
+      <section aria-labelledby="phone-heading" className="mx-auto max-w-6xl px-4 sm:px-6 pb-20">
+        <div className="max-w-2xl">
+          <p className="text-[13px] font-semibold uppercase tracking-wider text-[var(--brand)]">On the phone</p>
+          <h2 id="phone-heading" className="mt-2 text-[30px] sm:text-[36px] font-bold tracking-tight leading-tight">Your entire sales day on one phone</h2>
+          <p className="mt-3 text-[15px] text-[var(--foreground-muted)]">From the first call of the morning to the plot link sent after a site visit.</p>
+        </div>
+        <div className="ceramic mt-8 p-5 sm:p-8"><FieldSalesPreview /></div>
       </section>
 
       {/* Product areas */}
