@@ -2,7 +2,7 @@
 // outcome and by person, with last-30-day counts that show where leads fall through (nobody available, no rule).
 // Same access as the routing settings (canManageRouting).
 import type { Metadata } from 'next'
-import { Select } from '@/components/ui'
+import { EmptyState, Select } from '@/components/ui'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { PageShell } from '@/components/layout/PageShell'
@@ -94,7 +94,7 @@ export default async function AssignmentLogPage({ params, searchParams }: { para
                   </tr>
                 )
               })}
-              {!rows.length && <tr><td colSpan={5} className="px-4 py-6 text-center text-muted">Nothing here yet.</td></tr>}
+              {!rows.length && <tr><td colSpan={5}><EmptyState compact title="No routing decisions yet" description="Each lead that is routed, and the rule or rotation that chose its owner, is logged here." /></td></tr>}
             </tbody>
           </table>
         </div>

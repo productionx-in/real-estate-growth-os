@@ -242,7 +242,7 @@ export function RoutingSettingsClient({ orgId, orgSlug, data, loadError }: {
           <Link href={`/${orgSlug}/routing/log`} className="text-[12px] font-medium text-brand hover:underline">Full assignment log</Link>
         </div>
         {data.decisions.length === 0 ? (
-          <p className="text-[12px] text-[var(--foreground-muted)]">Nothing routed by rules yet.</p>
+          <EmptyState compact icon={History} title="Nothing routed by rules yet" description="Decisions appear here as leads arrive." />
         ) : (
           <div className="overflow-x-auto">
             <table className="data-table w-full text-[12px]">
