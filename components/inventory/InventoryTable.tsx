@@ -222,6 +222,9 @@ export function InventoryTable({
                 <th scope="col" className="px-4 py-3 font-medium text-[12px] text-[var(--foreground-muted)]">
                   Config / Typology
                 </th>
+                <th scope="col" className="px-4 py-3 font-medium text-[12px] text-[var(--foreground-muted)]">
+                  Facing
+                </th>
                 {renderSortHeader('Area', 'area_value')}
                 {renderSortHeader('Price · rate', 'total_price')}
                 {renderSortHeader('Status', 'status')}
@@ -289,6 +292,11 @@ export function InventoryTable({
                   {/* Config */}
                   <td className="px-4 py-3 text-[var(--foreground)] font-medium">
                     {item.bhk_config || item.commercial_asset_type || (item.plot_dimensions ? `Plot ${item.plot_dimensions}` : '—')}
+                  </td>
+
+                  {/* Facing */}
+                  <td className="px-4 py-3 whitespace-nowrap text-[var(--foreground)]">
+                    {item.facing || <span className="text-[var(--foreground-subtle)]">—</span>}
                   </td>
 
                   {/* Area */}

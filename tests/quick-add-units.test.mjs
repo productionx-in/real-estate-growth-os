@@ -81,4 +81,28 @@ test('wiring: managers get "Add many", generated imports are recorded, a new pro
   assert.match(read('components/inventory/QuickAddUnitsModal.tsx'), /\/api\/inventory\/import/)
 })
 
+const F = await jiti.import(path.join(root, 'lib/inventory/facing.ts'))
+test('facing patterns: all the same, one by one, and by row', () => {
+  assert.deepEqual(F.fillFacings(3, { kind: 'all', facing: 'North' }), ['North', 'North', 'North'])
+  assert.deepEqual(F.fillFacings(4, { kind: 'alternate', a: 'East', b: 'West' }), ['East', 'West', 'East', 'West'])
+  assert.deepEqual(F.fillFacings(5, { kind: 'rows', a: 'East', b: 'West', run: 2 }), ['East', 'East', 'West', 'West', 'East'])
+  assert.deepEqual(F.fillFacings(2, { kind: 'rows', a: 'East', b: 'West', run: 0 }), ['East', 'West'], 'a row of 0 counts as 1')
+})
+test('each unit keeps its own facing in the import rows; unknown values and units are ignored', () => {
+  const units = Q.generateUnits({ mode: 'range', prefix: 'Plot ', start: 1, end: 3, pad: false }).units
+  const rows = F.applyFacings(Q.buildRows(units, { area_value: '200', area_unit: 'sqyd', facing: '' }), { 'Plot 1': 'East', 'Plot 2': 'Upward', 'Plot 9': 'West' })
+  assert.equal(rows[0].facing, 'East'); assert.equal(rows[1].facing, undefined); assert.equal(rows[2].facing, undefined)
+  const v = V.validateImportRows({ rawRows: rows, columnMapping: IDENTITY, projectCategory: 'plotted_developments', projectId: '00000000-0000-0000-0000-000000000001', existingUnitNumbers: new Set() })
+  assert.equal(v.validRowsCount, 3); assert.equal(v.rows[0].data.facing, 'East')
+})
+test('facing in the screens: per-unit choice in Add many, bulk set on ticked units, a column, no silent "East" default', () => {
+  const modal = read('components/inventory/QuickAddUnitsModal.tsx')
+  assert.match(modal, /Different for each unit/); assert.match(modal, /applyFacings\(/)
+  const bar = read('components/inventory/UnitBulkBar.tsx'), route = read('app/api/inventory/bulk/route.ts')
+  assert.match(bar, /facing: facing === '-' \? null : facing/); assert.match(route, /facing: z\.enum\(FACINGS\)\.nullable\(\)\.optional\(\)/)
+  assert.match(route, /authorizeOrgAccess\(b\.orgId, b\.action === 'delete' \? \['owner', 'admin'\] : \['owner', 'admin', 'manager'\]\)/)
+  assert.match(read('components/inventory/InventoryTable.tsx'), /\{\/\* Facing \*\/\}/)
+  assert.doesNotMatch(read('components/inventory/InventoryForm.tsx'), /facing \?\? 'East'/)
+})
+
 console.log(`\nQuick-add units: ${passed} checks passed.`)

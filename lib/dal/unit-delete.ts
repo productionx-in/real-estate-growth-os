@@ -60,6 +60,8 @@ export interface BulkEdit {
   category?: 'apartments' | 'plotted_developments' | 'commercial_sale' | 'villas_gated_communities' | 'mixed_use'
   bhk_config?: string | null
   commercial_asset_type?: string | null
+  /** One of the eight facings, or null to clear it. */
+  facing?: string | null
 }
 
 export interface BulkEditSummary { updated: number; skipped: { id: string; unit: string; message: string }[] }
@@ -72,10 +74,11 @@ export async function bulkEditUnits(orgId: string, unitIds: string[], edit: Bulk
   const ids = [...new Set(unitIds)]
   const { data: units } = await db.from('inventory_items').select('id, unit_number, project_id, projects(category)').eq('org_id', orgId).in('id', ids)
   const found = new Map((units ?? []).map((u) => [u.id, u]))
-  const patch: { category?: NonNullable<BulkEdit['category']>; bhk_config?: string | null; commercial_asset_type?: string | null } = {}
+  const patch: { category?: NonNullable<BulkEdit['category']>; bhk_config?: string | null; commercial_asset_type?: string | null; facing?: string | null } = {}
   if (edit.category !== undefined) patch.category = edit.category
   if (edit.bhk_config !== undefined) patch.bhk_config = edit.bhk_config?.trim() || null
   if (edit.commercial_asset_type !== undefined) patch.commercial_asset_type = edit.commercial_asset_type?.trim() || null
+  if (edit.facing !== undefined) patch.facing = edit.facing || null
   const ok: string[] = []
   for (const id of ids) {
     const u = found.get(id)

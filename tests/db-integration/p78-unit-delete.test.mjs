@@ -145,6 +145,18 @@ async function main() {
       assert.deepEqual({ ...(await one('SELECT category, commercial_asset_type FROM public.inventory_items WHERE id=$1', [m])) }, { category: 'commercial_sale', commercial_asset_type: 'Office' })
     })
 
+    await test('bulk edit: facing is set on the ticked units only, can be cleared, and never crosses workspaces', async () => {
+      const a = await unit('F-1'), b = await unit('F-2'), c = await unit('F-3')
+      const r = await U.bulkEditUnits(org, [a, b], { facing: 'West' })
+      assert.equal(r.updated, 2)
+      const f = async (id) => (await one('SELECT facing FROM public.inventory_items WHERE id=$1', [id])).facing
+      assert.equal(await f(a), 'West'); assert.equal(await f(b), 'West'); assert.notEqual(await f(c), 'West')
+      assert.equal((await U.bulkEditUnits(org, [b], { facing: null })).updated, 1)
+      assert.equal(await f(b), null)
+      const x = await U.bulkEditUnits(other, [a], { facing: 'North' })
+      assert.equal(x.updated, 0); assert.equal(await f(a), 'West')
+    })
+
     await test('the delete functions run only on the server', async () => {
       for (const role of ['anon', 'authenticated']) {
         for (const fn of ['delete_inventory_unit(uuid,uuid,uuid)', 'inventory_unit_delete_blocker(uuid)']) {

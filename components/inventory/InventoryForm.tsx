@@ -97,7 +97,7 @@ export function InventoryForm({
 
   // Basic Information
   const [unitNumber, setUnitNumber] = useState(initialItem?.unit_number ?? '')
-  const [facing, setFacing] = useState(initialItem?.facing ?? 'East')
+  const [facing, setFacing] = useState(initialItem?.facing ?? '')
   const [furnishingStatus, setFurnishingStatus] = useState(
     initialItem?.furnishing_status ?? 'unfurnished'
   )
@@ -521,6 +521,7 @@ export function InventoryForm({
                   <Select
                     value={facing}
                     onChange={(e) => setFacing(e.target.value)}>
+                    <option value="">Not set</option>
                     {FACING_OPTIONS.map((f) => (
                       <option key={f} value={f}>
                         {f} Facing
