@@ -1,6 +1,8 @@
 // components/partners/RegistrationReceipts.tsx — Partners → Registration links: every registration from a partner's
 // link, newest first, with its receipt number and time. A conflict shows when the earlier credit was made, so a
 // "who registered first" dispute is settled from the record. Server component; the page reads the rows.
+import { EmptyState } from '@/components/ui/empty-state'
+import { ClipboardList } from 'lucide-react'
 import Link from 'next/link'
 import { formatIst, type ClaimOutcome } from '@/lib/partners/registration'
 import type { RegistrationReceipt } from '@/lib/dal/partner-settings'
@@ -20,7 +22,7 @@ export function RegistrationReceipts({ orgSlug, rows, days }: { orgSlug: string;
       </div>
       <div className="surface-raised overflow-hidden rounded-2xl border border-default bg-surface">
         {rows.length === 0 ? (
-          <p className="p-8 text-center text-[13px] text-subtle">No registrations yet. Share a partner’s link and their registrations appear here.</p>
+          <EmptyState compact icon={ClipboardList} title="No registrations yet" description="Share a partner’s link and their registrations appear here." />
         ) : (
           <ul className="divide-y divide-default">
             {rows.map((r) => (

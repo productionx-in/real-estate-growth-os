@@ -2,6 +2,7 @@
 // components/billing/BillingClient.tsx — the billing page's interactive parts: start a trial, choose a plan,
 // add seats, renew, and pay an invoice with the primary payment provider's checkout (Razorpay or Cashfree). Every
 // action is checked again on the server; a payment counts only after the server has confirmed it with the provider.
+import { EmptyState } from '@/components/ui/empty-state'
 import * as React from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -272,7 +273,7 @@ export function BillingClient({ orgId, orgSlug, orgName, overview, payOnline }: 
       <section aria-labelledby="inv-h" className="space-y-3">
         <h2 id="inv-h" className="text-[15px] font-semibold">Invoices</h2>
         {overview.invoices.length === 0 ? (
-          <p className="surface-raised rounded-2xl border border-dashed border-default bg-surface p-6 text-center text-[13px] text-muted">No invoices yet.</p>
+          <div className="surface-raised rounded-2xl border border-dashed border-default bg-surface"><EmptyState compact icon={FileText} title="No invoices yet" description="Invoices appear here after your first payment." /></div>
         ) : (
           <div className="surface-raised overflow-x-auto rounded-2xl border border-default bg-surface">
             <table className="data-table w-full text-[13px]">

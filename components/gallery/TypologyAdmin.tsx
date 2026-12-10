@@ -2,6 +2,7 @@
 // components/gallery/TypologyAdmin.tsx — owners, admins and managers build the typology packs of a project once:
 // a unit type (e.g. "3 BHK · Type A"), its floor tabs with a plan picture each, the Room Specifications, and which
 // units use it. Plans go straight to private storage on a one-time signed URL; the server checks and resizes them.
+import { EmptyState } from '@/components/ui/empty-state'
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ImagePlus, Plus, Trash2 } from 'lucide-react'
@@ -57,7 +58,7 @@ export function TypologyAdmin({ orgId, projectId, packs, units }: { orgId: strin
         <Button type="submit" size="sm" loading={busy === 'create'} disabled={busy !== null || !name.trim()}><Plus aria-hidden /> Add unit type</Button>
       </form>
       {error && <Alert tone="danger">{error}</Alert>}
-      {packs.length === 0 && <p className="text-[13px] text-muted">No unit types yet. Add one to upload its floor plans.</p>}
+      {packs.length === 0 && <EmptyState compact icon={ImagePlus} title="No unit types yet" description="Add one to upload its floor plans." />}
       {packs.map((p) => (
         <PackEditor key={p.id} pack={p} units={units} busy={busy} onRun={run} onUpload={uploadPlan} />
       ))}

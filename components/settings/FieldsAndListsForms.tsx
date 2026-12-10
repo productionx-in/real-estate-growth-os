@@ -1,9 +1,10 @@
 'use client'
 // components/settings/FieldsAndListsForms.tsx — Settings → Fields on leads (the workspace's own fields) and
 // Settings → Locations. Owners and admins; the server validates and authorises (app/api/settings/workspace).
+import { EmptyState } from '@/components/ui/empty-state'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowDown, ArrowUp, Plus, RotateCcw, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ListPlus, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { Alert, Badge, Button, Field, Input, Select, Textarea } from '@/components/ui'
 import { FIELD_LIMITS, FIELD_TYPES, SUGGESTED_FIELDS, type FieldDef, type FieldType } from '@/lib/settings/fields'
 import { LIMITS } from '@/lib/settings/workspace'
@@ -57,7 +58,7 @@ export function FieldsSettingsForm({ orgId, initial }: { orgId: string; initial:
 
   return (
     <div className="space-y-5">
-      {active.length === 0 && <p className="rounded-lg border border-dashed border-default p-4 text-[13px] text-muted">No fields yet. Start from a suggestion below or add your own.</p>}
+      {active.length === 0 && <div className="rounded-lg border border-dashed border-default"><EmptyState compact icon={ListPlus} title="No fields yet" description="Start from a suggestion below or add your own." /></div>}
       <ol className="space-y-3">
         {active.map((f, i) => (
           <li key={f.key} className="rounded-lg border border-default p-3">

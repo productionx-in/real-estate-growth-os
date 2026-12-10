@@ -1,5 +1,7 @@
 'use client'
 // components/help/HelpClient.tsx — the customer's support cases: list, open a new one, read and reply.
+import { EmptyState } from '@/components/ui/empty-state'
+import { LifeBuoy } from 'lucide-react'
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -37,7 +39,7 @@ export function HelpClient({ orgId, orgSlug, cases, open }: { orgId: string; org
       <Card>
         <CardHeader><CardTitle>Your cases</CardTitle></CardHeader>
         <CardContent>
-          {cases.length === 0 ? <p className="text-[14px] text-muted">No cases yet.</p> : (
+          {cases.length === 0 ? <EmptyState compact icon={LifeBuoy} title="No cases yet" description="Anything you send to support shows up here with its status." /> : (
             <ul className="divide-y divide-[var(--border)]">
               {cases.map((c) => (
                 <li key={c.id} className="py-2.5">
