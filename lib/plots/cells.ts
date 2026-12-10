@@ -345,7 +345,9 @@ function detectCore(r: Raster, opts: CellOptions, pad: number): CellResult {
     if (kind === 'plot') {
       const ring = traceOuter(labels, W, H, c.id, c.sx, c.sy)
       cell.contour = ring
-      cell.points = ringToPoints(ring, W, H, Math.max(1.2, 0.0006 * Math.max(W, H)))
+      // A curved or hand-drawn edge is a pixel staircase: the tolerance grows with the plot so a big curve becomes a handful of
+      // corners, not dozens, while small plots keep the fine tolerance.
+      cell.points = ringToPoints(ring, W, H, Math.max(1.2, 0.0006 * Math.max(W, H), 0.015 * Math.sqrt(c.pixels)))
     }
     cells.push(cell)
     if (cells.length >= o.maxCells) break
