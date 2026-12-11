@@ -113,7 +113,8 @@ async function main() {
       assert.ok(!list.some((m) => m.kind === 'achievement' || m.kind === 'reminder'))
     })
   } finally {
-    await c.query('DELETE FROM public.organisations WHERE slug LIKE $1', [`p91%-${RUN}`])
+    await c.query('DELETE FROM public.organisations WHERE slug LIKE $1', [`p91%-${RUN}`]).catch(() => {})
+    await c.query('DELETE FROM auth.users WHERE email LIKE $1', [`p91-%-${RUN}@repx.test`]).catch(() => {})
     await c.end()
   }
   console.log(`\nP91 passed: ${passed}`)
