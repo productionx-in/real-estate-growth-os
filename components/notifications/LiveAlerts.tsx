@@ -3,7 +3,7 @@
 // contacted, a follow-up coming up. They drop in at the top like a phone notification, with the workspace's sound.
 // The alerts themselves are made on the server (20260093 and the minute job), so they also arrive as phone or desktop
 // push with RE closed; this only shows the ones that land while someone is looking.
-//   * Checks every 15 s while the tab is visible, and at once when the person comes back to it.
+//   * Checks every 2 min while the tab is visible (no timer runs while it is hidden), and at once when the person comes back to it.
 //   * Each alert is shown once, in one tab; several at once make one sound (the most important kind).
 //   * Opening one marks it read and goes to the lead; "Call" dials from a phone.
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -18,7 +18,7 @@ import { rioExpress } from '@/lib/rio/bus'
 interface Alert { id: string; kind: AlertSoundKind; link?: string | null; title: string; body: string; leadId: string | null; phone: string | null; createdAt: string }
 type Shown = Alert & { leaving?: boolean }
 
-const POLL_MS = 15_000
+const POLL_MS = 120_000 // Vercel Hobby active-CPU budget: alerts also arrive as push, this is only the in-app banner
 const STAY_MS: Record<AlertSoundKind, number> = { newLead: 12_000, reminder: 15_000, followUp: 12_000, win: 9_000, update: 10_000 }
 const MAX_VISIBLE = 3
 const SEEN_KEY = 'repx.alerts.seen'
@@ -88,12 +88,16 @@ export function LiveAlerts({ orgId, orgSlug, settings }: { orgId: string; orgSlu
     if (!settings.enabled) return
     const stopUnlock = unlockSoundOnInteraction()
     const first = setTimeout(check, 2000)
-    const every = setInterval(check, POLL_MS)
-    const onVisible = () => { if (document.visibilityState === 'visible') check() }
+    let every: ReturnType<typeof setInterval> | null = null
+    const stop = () => { if (every) { clearInterval(every); every = null } }
+    const start = () => { stop(); every = setInterval(check, POLL_MS) }
+    if (!document.hidden) start()
+    // Hidden tab: no timer at all. Coming back: one check now, then the interval again.
+    const onVisible = () => { if (document.hidden) stop(); else { check(); start() } }
     document.addEventListener('visibilitychange', onVisible)
     const pending = timers.current
     return () => {
-      stopUnlock(); clearTimeout(first); clearInterval(every)
+      stopUnlock(); clearTimeout(first); stop()
       document.removeEventListener('visibilitychange', onVisible)
       pending.forEach(clearTimeout)
     }
