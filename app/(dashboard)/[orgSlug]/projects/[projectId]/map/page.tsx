@@ -203,7 +203,7 @@ export default async function ProjectMapPage({ params, searchParams }: {
         )}
         {showGallery && live ? (
           <>
-            <AutoRefresh seconds={30} />
+            <AutoRefresh seconds={120} />
             {isManager && <GalleryAdmin orgId={org.id} projectId={projectId} enabled={gallery.enabled} hasAerial={!!gallery.aerial} />}
             {!aerial && !live.image && (
               <Alert tone="info" title="No aerial yet">{isManager ? 'Upload a 3D aerial above, or the gallery shows your plot map as it is.' : 'The aerial for this project has not been added yet.'}</Alert>
@@ -219,7 +219,7 @@ export default async function ProjectMapPage({ params, searchParams }: {
             {isManager && tour && <TourAdmin orgId={org.id} projectId={projectId} scenes={tour.scenes.map((t) => ({ id: t.id, name: t.name }))} isPublic={tour.isPublic} publicUrl={tourSlug ? `/p/${tourSlug}/tour` : null} />}
           </>
         ) : live ? (
-          <><AutoRefresh seconds={30} /><PlotMap mode="team" viewBox={live.viewBox} geometry={live.geometry} plots={live.plots} showPrices unitHref={back.href} actions={canAct} image={live.image} northDeg={live.northDeg} />
+          <><AutoRefresh seconds={120} /><PlotMap mode="team" viewBox={live.viewBox} geometry={live.geometry} plots={live.plots} showPrices unitHref={back.href} actions={canAct} image={live.image} northDeg={live.northDeg} />
             {isManager && !hasGallery && (
               <details className="rounded-xl border border-default px-3 py-2 text-[13px]">
                 <summary className="flex min-h-9 cursor-pointer items-center font-medium">Virtual Sales Gallery (optional)</summary>

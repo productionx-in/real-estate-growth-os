@@ -33,7 +33,7 @@ export default async function SharedPlotMapPage({ params, searchParams }: { para
   const [calc, site] = await Promise.all([mapCostSettings(map), mapSiteLocation(map)])
   return (
     <main className={embed ? 'bg-background p-2' : 'min-h-dvh bg-background px-4 py-6 sm:px-6'}>
-      <AutoRefresh seconds={30} />
+      <AutoRefresh seconds={120} />
       {v && <MapViewBeacon token={token} v={v} />}
       <div className="mx-auto max-w-6xl space-y-4">
         <header className={embed ? 'sr-only' : undefined}>
