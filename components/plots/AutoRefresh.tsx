@@ -5,13 +5,17 @@
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 
-export function AutoRefresh({ seconds = 30 }: { seconds?: number }) {
+export function AutoRefresh({ seconds = 120 }: { seconds?: number }) {
   const router = useRouter()
   useEffect(() => {
-    const tick = () => { if (document.visibilityState === 'visible') router.refresh() }
-    const t = setInterval(tick, seconds * 1000)
-    document.addEventListener('visibilitychange', tick)
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick) }
+    let t: ReturnType<typeof setInterval> | null = null
+    const stop = () => { if (t) { clearInterval(t); t = null } }
+    const start = () => { stop(); t = setInterval(() => { if (document.visibilityState === 'visible') router.refresh() }, seconds * 1000) }
+    if (!document.hidden) start()
+    // Hidden tab: no timer. Back in view: refresh once, then on the interval again.
+    const onVisible = () => { if (document.hidden) stop(); else { router.refresh(); start() } }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { stop(); document.removeEventListener('visibilitychange', onVisible) }
   }, [router, seconds])
   return null
 }
