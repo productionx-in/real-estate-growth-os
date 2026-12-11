@@ -91,8 +91,8 @@ test('enquiries and site-visit requests: server-resolved project, strict body, h
 test('maps refresh themselves while visible; the public page can be embedded in a compact mode', () => {
   const ar = read('components/plots/AutoRefresh.tsx')
   assert.match(ar, /document\.visibilityState === 'visible'/)
-  assert.match(read('app/m/[token]/page.tsx'), /<AutoRefresh seconds=\{30\} \/>/)
-  assert.match(read('app/(dashboard)/[orgSlug]/projects/[projectId]/map/page.tsx'), /<AutoRefresh seconds=\{30\} \/>/)
+  assert.match(read('app/m/[token]/page.tsx'), /<AutoRefresh seconds=\{120\} \/>/)
+  assert.match(read('app/(dashboard)/[orgSlug]/projects/[projectId]/map/page.tsx'), /<AutoRefresh seconds=\{120\} \/>/)
   assert.match(read('app/m/[token]/page.tsx'), /const sp = await searchParams[\s\S]*const embed = sp\.embed === '1'/)
 })
 
