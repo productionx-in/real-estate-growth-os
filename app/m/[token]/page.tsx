@@ -7,6 +7,8 @@ import { openSharedLayout } from '@/lib/dal/plot-layouts'
 import { AutoRefresh } from '@/components/plots/AutoRefresh'
 import { cleanPartnerCode, cleanShareToken, mapCostSettings, mapSiteLocation } from '@/lib/dal/spatial'
 import { SiteLocation } from '@/components/plots/SiteLocation'
+import { NearbyDrawer } from '@/components/nearby/NearbyDrawer'
+import { publicLandmarksFor } from '@/lib/dal/landmarks'
 import { PublicSatellite } from '@/components/plots/PublicSatellite'
 import { MapViewBeacon } from '@/components/plots/MapViewBeacon'
 
@@ -30,7 +32,7 @@ export default async function SharedPlotMapPage({ params, searchParams }: { para
   // A broker's tagged link (?cp=) and a rep's link for one buyer (?v=: the first open alerts the rep).
   const cp = cleanPartnerCode(sp.cp) ?? undefined
   const v = cleanShareToken(sp.v) ?? undefined
-  const [calc, site] = await Promise.all([mapCostSettings(map), mapSiteLocation(map)])
+  const [calc, site, nearby] = await Promise.all([mapCostSettings(map), mapSiteLocation(map), embed ? Promise.resolve([]) : publicLandmarksFor(map)])
   return (
     <main className={embed ? 'bg-background p-2' : 'min-h-dvh bg-background px-4 py-6 sm:px-6'}>
       <AutoRefresh seconds={120} />
@@ -45,6 +47,7 @@ export default async function SharedPlotMapPage({ params, searchParams }: { para
           contact={{ phone: map.contactPhone, projectName: map.projectName, orgName: map.orgName }} image={map.image} enquiryToken={token} northDeg={map.northDeg}
           tracking={{ cp, v }} costSettings={calc ?? undefined} />
         {map.geoCorners && !embed && <PublicSatellite viewBox={map.viewBox} shapes={map.geometry.shapes} plots={map.plots} corners={map.geoCorners} />}
+        {!embed && <NearbyDrawer places={nearby} project={site} projectName={map.projectName} />}
         {site && !embed && <SiteLocation lat={site.lat} lng={site.lng} name={map.projectName} />}
         <p className="text-[11px] text-subtle">Availability is shown for information and can change at any time. A plot is yours only once the developer confirms your booking.</p>
       </div>

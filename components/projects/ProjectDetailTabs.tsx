@@ -11,6 +11,7 @@ import {
   ExternalLink,
   Sparkles,
   FolderTree,
+  Compass,
 } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
 import {
@@ -21,6 +22,7 @@ import {
 import type { MemberRole } from '@/types/database'
 import { InventoryViewManager } from '@/components/inventory/InventoryViewManager'
 import { HierarchyManager } from '@/components/projects/HierarchyManager'
+import { NearbyPanel } from '@/components/nearby/NearbyPanel'
 import { LeadsTable } from '@/components/leads/LeadsTable'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { formatDate } from '@/lib/utils/format'
@@ -56,7 +58,7 @@ interface ProjectDetailTabsProps {
   isManager: boolean
 }
 
-type TabType = 'inventory' | 'hierarchy' | 'leads' | 'overview'
+type TabType = 'inventory' | 'hierarchy' | 'leads' | 'nearby' | 'overview'
 
 export function ProjectDetailTabs({
   project,
@@ -72,7 +74,7 @@ export function ProjectDetailTabs({
     <div className="space-y-6">
       {/* Tab Navigation */}
       <div className="border-b border-[var(--border)]">
-        <nav className="flex space-x-6">
+        <nav className="flex space-x-6 overflow-x-auto whitespace-nowrap" aria-label="Project sections">
           <button
             onClick={() => setActiveTab('inventory')}
             className={cn(
@@ -110,6 +112,19 @@ export function ProjectDetailTabs({
           >
             <Users className="w-4 h-4" />
             Leads ({leads.length})
+          </button>
+
+          <button
+            onClick={() => setActiveTab('nearby')}
+            className={cn(
+              'pb-3 text-[13px] font-medium border-b-2 flex items-center gap-2 transition-colors',
+              activeTab === 'nearby'
+                ? 'border-[var(--brand)] text-[var(--brand)] font-semibold'
+                : 'border-transparent text-[var(--foreground-muted)] hover:text-[var(--foreground)]'
+            )}
+          >
+            <Compass className="w-4 h-4" />
+            Nearby & Connectivity
           </button>
 
           <button
@@ -173,6 +188,9 @@ export function ProjectDetailTabs({
           )}
         </div>
       )}
+
+      {/* Nearby & Connectivity: distances and directions; owners and admins edit */}
+      {activeTab === 'nearby' && <NearbyPanel projectId={project.id} orgSlug={orgSlug} />}
 
       {/* Tab 3: Project Specifications & Overview */}
       {activeTab === 'overview' && (
