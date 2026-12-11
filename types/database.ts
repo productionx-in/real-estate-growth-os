@@ -742,6 +742,8 @@ export interface Database {
           updated_at: string
           latitude: number | null
           longitude: number | null
+          geofence_radius_m: number
+          landmarks_fetched_at: string | null
         }
         Insert: {
           id?: string
@@ -769,6 +771,8 @@ export interface Database {
           updated_at?: string
           latitude?: number | null
           longitude?: number | null
+          geofence_radius_m?: number
+          landmarks_fetched_at?: string | null
         }
         Update: {
           id?: string
@@ -796,6 +800,8 @@ export interface Database {
           updated_at?: string
           latitude?: number | null
           longitude?: number | null
+          geofence_radius_m?: number
+          landmarks_fetched_at?: string | null
         }
         Relationships: [
           {

@@ -139,3 +139,8 @@ export const canBulkExportLeads = (role: MemberRole | null | undefined) => !!rol
 
 /** The full workspace backup (every record, Settings → Data export): the owner only. */
 export const canExportWorkspace = (role: MemberRole | null | undefined) => role === 'owner'
+
+/** Nearby & Connectivity: who may add, edit, hide, reorder and remove the places listed around a project (and press
+ *  Auto-fetch, which costs money). Everyone with access to the project can see them. */
+export const LANDMARK_ADMIN_ROLES: readonly MemberRole[] = ['owner', 'admin']
+export const canManageLandmarks = (role: MemberRole | null | undefined) => !!role && LANDMARK_ADMIN_ROLES.includes(role)
