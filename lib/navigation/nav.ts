@@ -7,7 +7,7 @@ import { canCreateLeads } from '@/lib/auth/permissions'
 
 export type NavKey =
   | 'home' | 'today' | 'leads' | 'visits' | 'inbox' | 'sales' | 'routing' | 'speed' | 'projects' | 'inventory'
-  | 'documents' | 'analytics' | 'integrations' | 'team' | 'settings' | 'billing' | 'audit' | 'support' | 'partners' | 'help' | 'listings' | 'campaigns' | 'performance' | 'calendar' | 'teams' | 'rewards' | 'calculators'
+  | 'documents' | 'analytics' | 'integrations' | 'team' | 'settings' | 'billing' | 'audit' | 'support' | 'partners' | 'help' | 'listings' | 'campaigns' | 'performance' | 'calendar' | 'teams' | 'rewards' | 'calculators' | 'attendance'
 
 export interface NavLink {
   key: NavKey
@@ -38,6 +38,7 @@ export const MODULE_OF_SEGMENT: Record<string, string> = {
   performance: 'performance', rewards: 'performance',
   // Not a paid module: the layout lists it as off while team structure is switched off (Settings → Sales structure).
   teams: 'teams',
+  attendance: 'projects',
 }
 
 export { ROLE_LABELS } from '@/lib/auth/permissions'
@@ -69,6 +70,8 @@ export function navGroups(orgSlug: string, role: MemberRole = 'sales_exec', orgT
   const campaigns = L('campaigns', 'Campaigns', '/campaigns')
   // Loan, cost-sheet, affordability and area calculators with the workspace's defaults (Settings → Calculators).
   const calculators = L('calculators', 'Calculators', '/calculators')
+  // Site attendance (20260150): check in at the project, approvals for managers, payroll export for admins.
+  const attendance = L('attendance', 'Site attendance', '/attendance')
   const agency = orgType === 'channel_partner'
 
   // The slim rail (revision brief P1.5): seven places for people who run the business, four for people who sell,
@@ -94,7 +97,7 @@ export function navGroups(orgSlug: string, role: MemberRole = 'sales_exec', orgT
     // Frontline: the calling desk, their leads, what's available, and today's visits.
     groups = [
       { items: [home, today, L('leads', role === 'team_lead' ? 'Team leads' : 'My leads', '/leads'), inventory, visits] },
-      more([calendar, inbox, L('sales', 'Sales', '/sales'), ...(agency ? [listings] : []), calculators, performance, ...(role === 'team_lead' ? [teams] : [])]),
+      more([calendar, inbox, L('sales', 'Sales', '/sales'), ...(agency ? [listings] : []), ...(agency ? [] : [attendance]), calculators, performance, ...(role === 'team_lead' ? [teams] : [])]),
       foot([help]),
     ]
   } else if (role === 'post_sales') {
@@ -113,7 +116,7 @@ export function navGroups(orgSlug: string, role: MemberRole = 'sales_exec', orgT
     // Owners, admins and managers of a developer.
     groups = [
       { items: [home, today, L('leads', 'Leads', '/leads'), projectsInventory, visits, partnersHub, reports] },
-      more([calendar, inbox, salesBookings, campaigns, routing, speed, documents, calculators, performance, rewards, teams, ...(isAdmin(role) ? [] : [team])]),
+      more([calendar, inbox, salesBookings, campaigns, routing, speed, documents, attendance, calculators, performance, rewards, teams, ...(isAdmin(role) ? [] : [team])]),
       foot([...(isAdmin(role) ? [settings] : []), help]),
     ]
   }
