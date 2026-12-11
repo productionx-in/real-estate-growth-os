@@ -88,8 +88,8 @@ test('muted people and switched-off workspaces see nothing; the daily switch kee
   assert.equal(M.pickMoment({ ...base, settings: { moments: false, daily: true } }), null)
   assert.equal(M.pickMoment({ ...base, settings: { moments: true, daily: false } }).key, 'first_login')
   assert.equal(M.pickMoment({ ...base, settings: { moments: true, daily: false }, delivered: [{ key: 'first_login', period: 'once', day: '2026-01-01' }] }), null)
-  assert.deepEqual(M.momentSettingsFrom(undefined), { moments: true, daily: true })
-  assert.deepEqual(M.momentSettingsFrom({ moments: false }), { moments: false, daily: true })
+  assert.deepEqual(M.momentSettingsFrom(undefined), { moments: true, daily: true, celebrations: true, nudges: true })
+  assert.deepEqual(M.momentSettingsFrom({ moments: false }), { moments: false, daily: true, celebrations: true, nudges: true })
 })
 
 test('moment copy carries no business data and no emoji', () => {
@@ -110,7 +110,7 @@ test('the server decides the period and who: routes use the verified session and
   assert.match(read('app/api/rio/moments/[key]/route.ts'), /\.strict\(\)/)
   assert.match(read('app/api/rio/moments/[key]/route.ts'), /checkDistributedRateLimit/)
   assert.match(read('app/api/rio/preferences/route.ts'), /\['owner', 'admin'\]/)
-  assert.match(read('lib/rio/moments-server.ts'), /periodFor\(/)
+  assert.match(read('lib/rio/moments-server.ts'), /period_key: eligible\.periodKey/) // the period is the server's own, never the request's
 })
 
 test('the migration is server-only, tenant-guarded and idempotent', () => {

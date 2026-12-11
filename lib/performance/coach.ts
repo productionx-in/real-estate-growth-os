@@ -50,7 +50,7 @@ export function streakDays(history: { date: string; xp: number }[]): number {
   return n
 }
 
-function fmt(metric: Metric, n: number): string {
+export function fmt(metric: Metric, n: number): string {
   const v = Math.max(0, n)
   if (metric === 'revenue') return v >= 1e7 ? `₹${+(v / 1e7).toFixed(2)} Cr` : v >= 1e5 ? `₹${+(v / 1e5).toFixed(1)} L` : `₹${Math.round(v).toLocaleString('en-IN')}`
   return `${+(+v.toFixed(1))}`

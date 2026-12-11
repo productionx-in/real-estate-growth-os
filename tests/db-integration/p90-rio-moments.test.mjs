@@ -97,10 +97,10 @@ async function main() {
     })
 
     await test('the workspace switches are stored in org_settings.rio, default on, and turn greetings off for everyone', async () => {
-      assert.deepEqual(await S.readRioSettings(sdb, orgA), { moments: true, daily: true })
-      assert.deepEqual(await S.saveRioSettings(sdb, orgA, asha, { moments: false }), { moments: false, daily: true })
+      assert.deepEqual(await S.readRioSettings(sdb, orgA), { moments: true, daily: true, celebrations: true, nudges: true })
+      assert.deepEqual(await S.saveRioSettings(sdb, orgA, asha, { moments: false }), { moments: false, daily: true, celebrations: true, nudges: true })
       assert.equal(await S.momentFor(sdb, { orgId: orgA, profileId: ravi, fullName: 'Ravi', role: 'sales_exec' }), null)
-      assert.deepEqual(await S.readRioSettings(sdb, orgB), { moments: true, daily: true }, 'another workspace is unaffected')
+      assert.deepEqual(await S.readRioSettings(sdb, orgB), { moments: true, daily: true, celebrations: true, nudges: true }, 'another workspace is unaffected')
       await S.saveRioSettings(sdb, orgA, asha, { moments: true, daily: false })
       assert.equal((await S.momentFor(sdb, { orgId: orgA, profileId: ravi, fullName: 'Ravi', role: 'sales_exec' })).key, 'first_login', 'introductions stay on when only the daily hello is off')
     })
