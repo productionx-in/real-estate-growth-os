@@ -327,6 +327,8 @@ REVOKE ALL ON public.site_attendance_audit_logs FROM PUBLIC, anon, authenticated
 GRANT SELECT, INSERT, UPDATE ON public.site_attendance_logs TO service_role;
 GRANT SELECT, INSERT ON public.site_attendance_audit_logs TO service_role;
 
+REVOKE ALL ON FUNCTION public.audit_site_attendance_log() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.audit_site_attendance_log() TO service_role;
 REVOKE ALL ON FUNCTION public.site_attendance_transition(UUID, UUID, UUID, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.site_attendance_mark_sync(UUID, UUID, UUID, TEXT) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.site_attendance_transition(UUID, UUID, UUID, TEXT, TEXT) TO service_role;
