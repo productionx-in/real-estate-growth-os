@@ -19,10 +19,10 @@ console.log('NAVIGATION')
 test('each role keeps the pages it needs; admin pages moved into Settings (revision brief P1.5)', () => {
   const sort = (a) => [...a].sort()
   // Team, Integrations, Plan & billing, Audit log and Support access live in the Settings hub, not the rail.
-  assert.deepEqual(keys('owner'), sort(['calculators', 'home', 'today', 'leads', 'calendar', 'visits', 'inbox', 'sales', 'partners', 'campaigns', 'routing', 'speed', 'projects', 'documents', 'performance', 'rewards', 'teams', 'analytics', 'settings', 'help']))
+  assert.deepEqual(keys('owner'), sort(['attendance', 'calculators', 'home', 'today', 'leads', 'calendar', 'visits', 'inbox', 'sales', 'partners', 'campaigns', 'routing', 'speed', 'projects', 'documents', 'performance', 'rewards', 'teams', 'analytics', 'settings', 'help']))
   assert.deepEqual(keys('admin'), keys('owner'))
-  assert.deepEqual(keys('manager'), sort(['calculators', 'home', 'today', 'leads', 'calendar', 'visits', 'inbox', 'sales', 'partners', 'campaigns', 'routing', 'speed', 'projects', 'documents', 'performance', 'rewards', 'teams', 'analytics', 'team', 'help']))
-  assert.deepEqual(keys('sales_exec'), sort(['calculators', 'home', 'today', 'leads', 'calendar', 'visits', 'inbox', 'performance', 'sales', 'inventory', 'help']))
+  assert.deepEqual(keys('manager'), sort(['attendance', 'calculators', 'home', 'today', 'leads', 'calendar', 'visits', 'inbox', 'sales', 'partners', 'campaigns', 'routing', 'speed', 'projects', 'documents', 'performance', 'rewards', 'teams', 'analytics', 'team', 'help']))
+  assert.deepEqual(keys('sales_exec'), sort(['attendance', 'calculators', 'home', 'today', 'leads', 'calendar', 'visits', 'inbox', 'performance', 'sales', 'inventory', 'help']))
   assert.deepEqual(keys('readonly'), sort(['home', 'projects', 'documents', 'analytics', 'help']))
   assert.deepEqual(keys('manager', 'channel_partner'), sort(['calculators', 'home', 'today', 'leads', 'calendar', 'visits', 'inbox', 'listings', 'sales', 'partners', 'campaigns', 'performance', 'rewards', 'teams', 'team', 'analytics', 'help']))
   assert.deepEqual(keys('owner', 'channel_partner'), sort(['calculators', 'home', 'today', 'leads', 'calendar', 'visits', 'inbox', 'listings', 'sales', 'partners', 'campaigns', 'performance', 'rewards', 'teams', 'analytics', 'settings', 'help']))
@@ -50,7 +50,7 @@ test('campaigns (marketing to segments) appear for owners, admins and managers o
 
 test('new roles: a team lead gets the selling pages; post-sales gets customers, bookings and documents, no pipeline tools', () => {
   const sort = (a) => [...a].sort()
-  assert.deepEqual(keys('team_lead'), sort(['calculators', 'home', 'today', 'leads', 'calendar', 'visits', 'inbox', 'performance', 'teams', 'sales', 'inventory', 'help']))
+  assert.deepEqual(keys('team_lead'), sort(['attendance', 'calculators', 'home', 'today', 'leads', 'calendar', 'visits', 'inbox', 'performance', 'teams', 'sales', 'inventory', 'help']))
   // Teams is listed as off by the layout while team structure is switched off: no link for anyone.
   for (const r of ['owner', 'manager', 'team_lead']) assert.ok(!nav.navGroups('acme', r, 'developer', ['teams']).flatMap((g) => g.items).some((i) => i.key === 'teams'))
   assert.deepEqual(keys('post_sales'), sort(['home', 'leads', 'calendar', 'inbox', 'sales', 'documents', 'projects', 'inventory', 'help']))

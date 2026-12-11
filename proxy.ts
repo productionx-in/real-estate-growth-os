@@ -162,7 +162,7 @@ export async function proxy(request: NextRequest) {
 // (Next reads `matcher` at build time, so it must stay a plain string literal.)
 export const config = {
   matcher: [
-    '/((?!$|login$|features$|real-estate-crm$|inventory-management$|sales-operations$|site-visits-and-bookings$|channel-partner-management$|sales-analytics$|integrations$|developers$|agencies$|solutions/(?:builders|plotting-developers|channel-partners)$|crm/(?:hyderabad|bengaluru|chennai|plot-and-land)$|migration$|resources(?:/[a-z0-9-]+)?$|pricing$|tour$|dev/rio$|dev/nearby$|demo$|leakage-audit$|privacy$|terms$|refund-cancellation$|data-deletion$|security$|disclaimer$|about$|privacy-policy$|terms-of-service$|refund-policy$|contact$|_next/static|_next/image|favicon\\.ico$|sw\\.js$|manifest\\.webmanifest$|brand/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!$|login$|features$|real-estate-crm$|inventory-management$|sales-operations$|site-visits-and-bookings$|channel-partner-management$|sales-analytics$|integrations$|developers$|agencies$|solutions/(?:builders|plotting-developers|channel-partners)$|crm/(?:hyderabad|bengaluru|chennai|plot-and-land)$|migration$|resources(?:/[a-z0-9-]+)?$|pricing$|tour$|dev/rio$|dev/nearby$|dev/attendance$|demo$|leakage-audit$|privacy$|terms$|refund-cancellation$|data-deletion$|security$|disclaimer$|about$|privacy-policy$|terms-of-service$|refund-policy$|contact$|_next/static|_next/image|favicon\\.ico$|sw\\.js$|manifest\\.webmanifest$|brand/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
     { source: '/', has: [{ type: 'query', key: 'code' }] },
     { source: '/', has: [{ type: 'query', key: 'error_code' }] },
   ],

@@ -8,6 +8,8 @@ export type WebhookEventType =
   | 'inventory.status_changed'
   | 'site_visit.scheduled'
   | 'booking.created'
+  | 'attendance.approved'
+  | 'attendance.reverted'
 
 export interface WebhookSubscription {
   id: string
