@@ -3,7 +3,9 @@
 // workspace, or which period a moment belongs to. Tables are not in the generated types, so the client is untyped.
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { MemberRole } from '@/types/database'
-import { firstNameOf, istDate, isMomentKey, momentSettingsFrom, MUTE_KEY, ONCE, pickMoment, DEFAULT_MOMENT_SETTINGS, type Moment, type MomentKey, type RioMomentSettings } from '@/lib/rio/moments'
+import { firstNameOf, istDate, isMomentKey, momentSettingsFrom, MUTE_KEY, MUTE_NUDGES_KEY, ONCE, DEFAULT_MOMENT_SETTINGS, type Moment, type RioMomentSettings } from '@/lib/rio/moments'
+import { dueMoments, seesPipeline } from '@/lib/rio/milestones'
+import { readPersonFacts } from '@/lib/rio/milestones-server'
 
 type Db = SupabaseClient
 
@@ -29,36 +31,50 @@ async function deliveries(db: Db, orgId: string, profileId: string): Promise<Row
   return (data ?? []) as Row[]
 }
 
-export async function isMuted(db: Db, orgId: string, profileId: string): Promise<boolean> {
+export async function isMuted(db: Db, orgId: string, profileId: string, key: typeof MUTE_KEY | typeof MUTE_NUDGES_KEY = MUTE_KEY): Promise<boolean> {
   const rows = await deliveries(db, orgId, profileId)
-  return !!rows?.some((r) => r.moment_key === MUTE_KEY)
+  return !!rows?.some((r) => r.moment_key === key)
 }
 
-export async function setMuted(db: Db, orgId: string, profileId: string, muted: boolean): Promise<boolean> {
+/** The person's own switches: every moment ('*'), or only progress and reminders ('*n'). */
+export async function setMuted(db: Db, orgId: string, profileId: string, muted: boolean, key: typeof MUTE_KEY | typeof MUTE_NUDGES_KEY = MUTE_KEY): Promise<boolean> {
   if (muted) {
-    const { error } = await db.from('rio_moment_deliveries').upsert({ org_id: orgId, profile_id: profileId, moment_key: MUTE_KEY, period_key: ONCE }, { onConflict: 'org_id,profile_id,moment_key,period_key', ignoreDuplicates: true })
+    const { error } = await db.from('rio_moment_deliveries').upsert({ org_id: orgId, profile_id: profileId, moment_key: key, period_key: ONCE }, { onConflict: 'org_id,profile_id,moment_key,period_key', ignoreDuplicates: true })
     return !error
   }
-  const { error } = await db.from('rio_moment_deliveries').delete().eq('org_id', orgId).eq('profile_id', profileId).eq('moment_key', MUTE_KEY)
+  const { error } = await db.from('rio_moment_deliveries').delete().eq('org_id', orgId).eq('profile_id', profileId).eq('moment_key', key)
   return !error
 }
 
-/** The moment to show this person now, or null. Nothing is recorded until the browser reports it was shown. */
-export async function momentFor(db: Db, a: { orgId: string; profileId: string; fullName: string; role: MemberRole; now?: Date }): Promise<Moment | null> {
+/** Every moment due for this person now, in queue order (P1 achievements, P2 introductions, P3 daily, P4 nudges). Nothing is recorded here. */
+export async function momentsFor(db: Db, a: { orgId: string; profileId: string; fullName: string; role: MemberRole; now?: Date }): Promise<Moment[]> {
   const now = a.now ?? new Date()
   const [settings, rows, member] = await Promise.all([
     readRioSettings(db, a.orgId),
     deliveries(db, a.orgId, a.profileId),
     db.from('org_members').select('joined_at').eq('org_id', a.orgId).eq('profile_id', a.profileId).maybeSingle(),
   ])
-  if (rows === null) return null // the table is not there yet: show nothing rather than guess
+  if (rows === null) return [] // the table is not there yet: show nothing rather than guess
   const muted = rows.some((r) => r.moment_key === MUTE_KEY)
-  const delivered = rows.filter((r) => r.moment_key !== MUTE_KEY).map((r) => ({ key: r.moment_key, period: r.period_key, day: istDate(new Date(r.shown_at)) }))
-  return pickMoment({ now, firstName: firstNameOf(a.fullName), role: a.role, joinedAt: (member.data as { joined_at?: string } | null)?.joined_at ?? null, delivered, settings, muted })
+  const nudgesMuted = rows.some((r) => r.moment_key === MUTE_NUDGES_KEY)
+  const real = rows.filter((r) => r.moment_key !== MUTE_KEY && r.moment_key !== MUTE_NUDGES_KEY)
+  const delivered = real.map((r) => ({ key: r.moment_key, period: r.period_key, day: istDate(new Date(r.shown_at)) }))
+  // Business rows are read only when a switch could let them show, and only for roles that see pipeline numbers.
+  const want = { achievements: !muted && settings.moments && settings.celebrations, nudges: !muted && !nudgesMuted && settings.moments && settings.nudges }
+  const facts = await readPersonFacts(db, { orgId: a.orgId, profileId: a.profileId, role: a.role, now, want })
+  const lastNudgeAt = real.find((r) => /^(prog_|due_|visit_)/.test(r.moment_key))?.shown_at ?? null
+  return dueMoments({
+    now, firstName: firstNameOf(a.fullName), role: a.role, joinedAt: (member.data as { joined_at?: string } | null)?.joined_at ?? null,
+    delivered, settings, muted, pipeline: seesPipeline(a.role), gamificationOn: facts.gamificationOn, unlocks: facts.unlocks, targets: facts.targets,
+    due: facts.due, nudgesMuted, lastNudgeAt,
+  })
 }
 
-/** The period a moment belongs to, decided here: an introduction is once, a daily greeting is today (India time). */
-export const periodFor = (key: MomentKey, now = new Date()) => (key === 'daily_greeting' ? istDate(now) : ONCE)
+/** The one moment to show now, or null. */
+export async function momentFor(db: Db, a: { orgId: string; profileId: string; fullName: string; role: MemberRole; now?: Date }): Promise<Moment | null> {
+  return (await momentsFor(db, a))[0] ?? null
+}
+
 
 /**
  * Records that a moment was shown. Returns `fresh: true` only for the call that created the row, so a second tab or a
@@ -68,8 +84,10 @@ export const periodFor = (key: MomentKey, now = new Date()) => (key === 'daily_g
 export async function recordShown(db: Db, a: { orgId: string; profileId: string; fullName: string; role: MemberRole; key: string; now?: Date }): Promise<{ ok: boolean; fresh: boolean }> {
   if (!isMomentKey(a.key)) return { ok: false, fresh: false }
   const now = a.now ?? new Date()
-  const eligible = await momentFor(db, { ...a, now })
-  if (!eligible || eligible.key !== a.key) return { ok: true, fresh: false }
+  // Eligible means due right now by the same rules as the check; the browser may have deferred it while someone was typing, so
+  // it need not still be first in the queue, but it must still be due (not delivered, not switched off, not muted).
+  const eligible = (await momentsFor(db, { ...a, now })).find((m) => m.key === a.key)
+  if (!eligible) return { ok: true, fresh: false }
   const { data, error } = await db.from('rio_moment_deliveries')
     .upsert({ org_id: a.orgId, profile_id: a.profileId, moment_key: a.key, period_key: eligible.periodKey, shown_at: now.toISOString() }, { onConflict: 'org_id,profile_id,moment_key,period_key', ignoreDuplicates: true })
     .select('id')
@@ -77,12 +95,12 @@ export async function recordShown(db: Db, a: { orgId: string; profileId: string;
   return { ok: true, fresh: (data?.length ?? 0) > 0 }
 }
 
-/** Marks the person's own delivery dismissed or acted on. Only the caller's row can match. */
+/** Marks the person's own recent delivery of this moment dismissed or acted on (the period is not needed: the row is the caller's, for this key, shown in the last few days). */
 export async function recordOutcome(db: Db, a: { orgId: string; profileId: string; key: string; action: 'dismissed' | 'acted'; now?: Date }): Promise<boolean> {
   if (!isMomentKey(a.key)) return false
   const now = a.now ?? new Date()
   const col = a.action === 'dismissed' ? 'dismissed_at' : 'acted_at'
   const { error } = await db.from('rio_moment_deliveries').update({ [col]: now.toISOString() })
-    .eq('org_id', a.orgId).eq('profile_id', a.profileId).eq('moment_key', a.key).eq('period_key', periodFor(a.key, now)).is(col, null)
+    .eq('org_id', a.orgId).eq('profile_id', a.profileId).eq('moment_key', a.key).gte('shown_at', new Date(now.getTime() - 4 * 86_400_000).toISOString()).is(col, null)
   return !error
 }

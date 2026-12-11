@@ -925,3 +925,24 @@ svg[data-animated] .rio-wing { transform-box: fill-box; transform-origin: 10% 20
 /* a still placement (the small avatar) or a hidden tab: no loops */
 .rio[data-static="true"] *, .rio[data-static="true"] { animation: none !important; }
 .rio[data-paused="true"] * { animation-play-state: paused !important; }
+
+/* Rio celebrations (an achievement dialog): a light burst of confetti behind the dialog's top. Pure CSS, token colours,
+   transform and opacity only, 22 pieces that fall once and stay gone. Reduced motion removes the confetti entirely
+   (the dialog, Rio's celebrate expression and the text carry the moment without it). */
+@keyframes rio-confetti-fall {
+  0% { transform: translate3d(0, -12px, 0) rotate(0deg); opacity: 0; }
+  12% { opacity: 1; }
+  100% { transform: translate3d(var(--dx), 220px, 0) rotate(var(--rot)); opacity: 0; }
+}
+.rio-confetti { pointer-events: none; position: absolute; inset: 0 0 auto 0; height: 0; overflow: visible; }
+.rio-confetti > span {
+  /* Per-piece values arrive as inline custom properties from RioCelebration; these are the defaults. */
+  --x: 50%;
+  --d: 0s;
+  --c: var(--brand);
+  --dx: 0px;
+  --rot: 360deg;
+  position: absolute; top: 0; left: var(--x); width: 7px; height: 11px; border-radius: 2px; opacity: 0;
+  background: var(--c); animation: rio-confetti-fall 1.9s ease-out var(--d) 1 both;
+}
+@media (prefers-reduced-motion: reduce) { .rio-confetti { display: none; } }

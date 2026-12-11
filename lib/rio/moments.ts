@@ -8,21 +8,26 @@ import type { MemberRole } from '@/types/database'
 import type { RioFlash } from './expression'
 
 export const MOMENT_KEYS = ['first_login', 'meet_rio', 'daily_greeting'] as const
-export type MomentKey = (typeof MOMENT_KEYS)[number]
-export const isMomentKey = (k: unknown): k is MomentKey => typeof k === 'string' && (MOMENT_KEYS as readonly string[]).includes(k)
-/** The row that records "no greetings for me". */
+export type StaticMomentKey = (typeof MOMENT_KEYS)[number]
+/** A moment's identity: a fixed key, or one built from verified data (an achievement, a target milestone, a reminder; lib/rio/milestones.ts). */
+export type MomentKey = string
+const DYNAMIC_KEY = /^(ach_[a-z0-9_]{2,40}|prog_(assigned|contacted|follow_ups|meetings|closed|revenue)_(day|week|month|custom)_(50|75|90)|due_followups|visit_[0-9a-f]{12})$/
+export const isMomentKey = (k: unknown): k is MomentKey => typeof k === 'string' && ((MOMENT_KEYS as readonly string[]).includes(k) || DYNAMIC_KEY.test(k))
+/** The row that records "no greetings for me" (every moment), and the one that mutes only progress and reminders. */
 export const MUTE_KEY = '*'
+export const MUTE_NUDGES_KEY = '*n'
 export const ONCE = 'once'
 /** A member who joined within this many days gets the first-login introduction; earlier members get "meet Rio". */
 export const NEW_MEMBER_DAYS = 14
 
-export interface RioMomentSettings { moments: boolean; daily: boolean }
-export const DEFAULT_MOMENT_SETTINGS: RioMomentSettings = { moments: true, daily: true }
+/** moments: everything; daily: the daily hello; celebrations: achievement dialogs; nudges: progress milestones and reminders. */
+export interface RioMomentSettings { moments: boolean; daily: boolean; celebrations: boolean; nudges: boolean }
+export const DEFAULT_MOMENT_SETTINGS: RioMomentSettings = { moments: true, daily: true, celebrations: true, nudges: true }
 
 /** Reads the workspace's Rio switches from org_settings.rio; anything unexpected means "on". */
 export function momentSettingsFrom(raw: unknown): RioMomentSettings {
   const o = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
-  return { moments: o.moments !== false, daily: o.daily !== false }
+  return { moments: o.moments !== false, daily: o.daily !== false, celebrations: o.celebrations !== false, nudges: o.nudges !== false }
 }
 
 export interface MomentInput {
@@ -36,8 +41,22 @@ export interface MomentInput {
   settings: RioMomentSettings
   muted: boolean
 }
+/** Queue order: lower shows first, and only one moment is shown at a time. P0 is reserved for system messages. */
+export type MomentPriority = 0 | 1 | 2 | 3 | 4
+export type MomentKind = 'achievement' | 'intro' | 'daily' | 'progress' | 'reminder'
+/** Where a moment's action goes; the browser adds the workspace prefix, so the server never builds URLs. */
+export type MomentRoute = 'performance' | 'achievements' | 'today' | 'visits'
+export interface MomentFact { label: string; value: string }
 export interface Moment {
   key: MomentKey
+  kind: MomentKind
+  priority: MomentPriority
+  /** Verified numbers behind the moment, shown as label/value rows. Only ever read from the database. */
+  facts?: MomentFact[]
+  /** The big line of a celebration (the milestone's own title). */
+  headline?: string
+  /** Light confetti behind a celebration (off for reduced motion in CSS). */
+  confetti?: boolean
   /** `once` for an introduction, the India-time date for a daily one. The server derives it; the browser never chooses it. */
   periodKey: string
   expression: RioFlash
@@ -45,7 +64,7 @@ export interface Moment {
   modal: boolean
   title: string
   body: string
-  primary: { label: string; action: 'assistant' | 'dismiss' }
+  primary: { label: string; action: 'assistant' | 'dismiss' | 'link'; to?: MomentRoute }
 }
 
 const IST_OFFSET_MS = 330 * 60_000
@@ -89,11 +108,11 @@ export function pickMoment(i: MomentInput): Moment | null {
     const joined = i.joinedAt ? Date.parse(i.joinedAt) : NaN
     const recent = Number.isFinite(joined) && i.now.getTime() - joined <= NEW_MEMBER_DAYS * 86_400_000
     return recent
-      ? { key: 'first_login', periodKey: ONCE, expression: 'wave', modal: true,
+      ? { key: 'first_login', kind: 'intro', priority: 2, periodKey: ONCE, expression: 'wave', modal: true,
           title: `Welcome, ${name}`,
           body: `I am Rio, your guide to RE by PX. I will point you to the right place whenever you ask. ${roleLine(i.role)}`,
           primary: { label: 'Ask Rio something', action: 'assistant' } }
-      : { key: 'meet_rio', periodKey: ONCE, expression: 'present', modal: true,
+      : { key: 'meet_rio', kind: 'intro', priority: 2, periodKey: ONCE, expression: 'present', modal: true,
           title: 'Meet the new Rio',
           body: `Hi ${name}, I have a new look. I still answer questions about RE by PX and point you to the right page. ${roleLine(i.role)}`,
           primary: { label: 'Ask Rio something', action: 'assistant' } }
@@ -102,6 +121,6 @@ export function pickMoment(i: MomentInput): Moment | null {
   if (!i.settings.daily) return null
   // Not on the day someone was introduced, and once per day.
   if (i.delivered.some((d) => d.day === today && (d.key === 'first_login' || d.key === 'meet_rio' || d.key === 'daily_greeting'))) return null
-  return { key: 'daily_greeting', periodKey: today, expression: 'wave', modal: false,
+  return { key: 'daily_greeting', kind: 'daily', priority: 3, periodKey: today, expression: 'wave', modal: false,
     title: dailyLine(i.now, name), body: '', primary: { label: 'Ask Rio', action: 'assistant' } }
 }

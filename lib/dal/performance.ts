@@ -127,6 +127,13 @@ async function progressFor(orgId: string, profileId: string, targets: TargetRow[
   return out.sort((a, b) => b.pct - a.pct)
 }
 
+/** Only the caller's own progress towards the targets that apply to them: no leaderboard, no one else's numbers (Rio's milestone cards). */
+export async function getOwnTargetProgress(orgId: string, profileId: string, now = new Date()): Promise<{ gamificationOn: boolean; tz: string; targets: TargetProgress[] }> {
+  const [settings, tz, teamIds, all] = await Promise.all([getGamification(orgId), orgTimezone(orgId), teamsOf(orgId, profileId), listTargets(orgId)])
+  const todayKey = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(now)
+  return { gamificationOn: settings.enabled, tz, targets: await progressFor(orgId, profileId, targetsFor(all, profileId, teamIds, todayKey), now, tz) }
+}
+
 // ── A person's performance ──────────────────────────────────────────────────────────────────────────────────────
 export interface MyPerformance {
   settings: GamificationSettings
