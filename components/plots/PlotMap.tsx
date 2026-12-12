@@ -13,7 +13,10 @@ import { cn } from '@/lib/utils/cn'
 import { PlotEnquiryForm } from '@/components/plots/PlotEnquiryForm'
 import dynamic from 'next/dynamic'
 import { isPan } from '@/lib/plots/gesture'
+import type { SatCorners } from '@/lib/plots/satellite'
 // Loaded only when a team member opens a plot, so the public map does not carry the inventory dialogs.
+// Satellite (Leaflet) loads only when someone opens it: the masterplan stays instant.
+const SatelliteOverlay = dynamic(() => import('@/components/plots/SatelliteOverlay').then((m) => m.SatelliteOverlay), { ssr: false, loading: () => <div className="h-[480px] animate-pulse rounded-xl bg-surface-sunken" role="status" aria-label="Loading the satellite map" /> })
 const PlotUnitActions = dynamic(() => import('@/components/plots/PlotUnitActions').then((m) => m.PlotUnitActions), { ssr: false })
 
 type Mode = 'team' | 'public'
@@ -64,15 +67,19 @@ export interface PlotMapProps {
   tracking?: { cp?: string; v?: string }
   /** Public mode, prices shown: taxes and standard charges for the full cost on tap (the developer's calculator settings). */
   costSettings?: { gstPct: number; stampDutyPct: number; registrationPct: number; charges: Charge[] }
+  /** The layout pinned to the ground (Satellite alignment): adds a Masterplan | Satellite switch. Absent = no switch. */
+  satellite?: { corners: SatCorners; opacity: number }
 }
 
-export function PlotMap({ mode, viewBox, geometry, plots, showPrices, unitHref, actions = false, contact, image, enquiryToken, northDeg = 0, initial3d = false, tracking, costSettings, palette }: PlotMapProps) {
+export function PlotMap({ mode, viewBox, geometry, plots, showPrices, unitHref, actions = false, contact, image, enquiryToken, northDeg = 0, initial3d = false, tracking, costSettings, palette, satellite }: PlotMapProps) {
   const statusOf = (s: string) => { const b = baseStatus(s); return palette === 'gallery' ? { ...b, color: GALLERY_COLOR[s] ?? b.color } : b }
   const statusLabels = useStatusLabels()
   const labelOf = (st: string) => statusLabels[st as keyof typeof statusLabels] ?? statusOf(st).label
   const base = useMemo(() => viewBox.split(' ').map(Number) as [number, number, number, number], [viewBox])
   const [view, setView] = useState(base)
   const [selected, setSelected] = useState<string | null>(null)
+  const [surface, setSurface] = useState<'masterplan' | 'satellite'>('masterplan')
+  const onSatellite = !!satellite && surface === 'satellite'
   const [hidden, setHidden] = useState<Set<string>>(new Set())
   const [query, setQuery] = useState('')
   // 3D view: the layout tilted, each plot a raised block (selected ones lift further); drag turns it.
@@ -207,6 +214,21 @@ export function PlotMap({ mode, viewBox, geometry, plots, showPrices, unitHref, 
           </div>
         </div>
 
+        {satellite && (
+          <div role="group" aria-label="Map view" className="inline-flex rounded-lg border border-default bg-surface p-0.5">
+            {(['masterplan', 'satellite'] as const).map((v) => (
+              <button key={v} type="button" aria-pressed={surface === v} onClick={() => setSurface(v)}
+                className={cn('min-h-11 rounded-md px-4 text-[13px] font-medium capitalize sm:min-h-9', surface === v ? 'bg-[var(--brand)] text-[#fff]' : 'text-muted hover:bg-surface-hover')}>
+                {v}
+              </button>
+            ))}
+          </div>
+        )}
+        {onSatellite && satellite ? (
+          <SatelliteOverlay viewBox={viewBox} shapes={geometry.shapes} plots={plots} corners={satellite.corners} opacity={satellite.opacity}
+            colors={Object.fromEntries([...new Set(Object.values(plots).map((p) => p.status))].map((st) => [st, statusOf(st).color]))}
+            hiddenStatuses={[...hidden]} selected={selected} onSelect={setSelected} />
+        ) : (
         <div className="relative overflow-hidden rounded-xl border border-default bg-surface-muted">
           <div style={is3d ? { perspective: '1400px' } : undefined} className={is3d ? 'py-6' : undefined}>
           <svg ref={svgRef} viewBox={view.join(' ')} role="group" aria-label="Plot layout"
@@ -268,7 +290,8 @@ export function PlotMap({ mode, viewBox, geometry, plots, showPrices, unitHref, 
             {is3d && <button type="button" aria-label="Turn the layout" onClick={() => setSpin((v) => v + 45)} className="grid size-10 place-items-center border-t border-default hover:bg-surface-hover"><RotateCw aria-hidden className="size-4" /></button>}
           </div>
         </div>
-        <p className="text-[12px] text-muted">{is3d ? 'Drag to turn the layout. Tap a plot to lift it and see its details.' : 'Drag to move, pinch or Ctrl + scroll to zoom. Tap a plot for its details. Try 3D.'}</p>
+        )}
+        <p className="text-[12px] text-muted">{onSatellite ? 'Plot positions are placed by the developer on satellite imagery and are indicative. Tap a plot for its details.' : is3d ? 'Drag to turn the layout. Tap a plot to lift it and see its details.' : 'Drag to move, pinch or Ctrl + scroll to zoom. Tap a plot for its details. Try 3D.'}</p>
       </div>
 
       {/* Phones: the details slide up as a bottom sheet over the map; larger screens: a panel beside it. */}

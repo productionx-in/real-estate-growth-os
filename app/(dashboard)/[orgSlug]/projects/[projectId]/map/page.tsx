@@ -38,6 +38,7 @@ import { FloorViewer, type ViewerFloor } from '@/components/gallery/FloorViewer'
 import { TurntableViewer } from '@/components/gallery/TurntableViewer'
 import { TourViewer } from '@/components/gallery/TourViewer'
 import { TourAdmin } from '@/components/gallery/TourAdmin'
+import { listLandmarks } from '@/lib/dal/landmarks'
 import { getTour, sceneUrls } from '@/lib/plots/tour-server'
 import { getMicrositeByProject } from '@/lib/automation/microsite'
 import { listPacks, planUrls, turntableUrls } from '@/lib/plots/typology-server'
@@ -102,6 +103,8 @@ export default async function ProjectMapPage({ params, searchParams }: {
   const paused = all.filter((l) => (l.status as string) === 'paused')
   const current = visible.find((l) => l.id === wanted) ?? visible[0] ?? null
   const live = current ? await getLiveLayout(org.id, current.id) : null
+  // Saved landmarks (free place search for the satellite alignment tool; owners and admins only).
+  const landmarkPlaces = isAdmin && current ? (await listLandmarks(org.id, projectId)).map((l) => ({ id: l.id, name: l.name, lat: l.lat, lng: l.lng })) : []
   const db = createServiceClient()
   // Virtual Sales Gallery (20260142): an optional tab beside the Interactive Plot Map, shown when the workspace switched it
   // on for this project or an aerial exists. The plot map stays the default view.
@@ -196,7 +199,8 @@ export default async function ProjectMapPage({ params, searchParams }: {
                 <summary className="flex min-h-9 cursor-pointer items-center font-medium">Pin to the satellite map</summary>
                 <div className="pt-2">
                   <SatelliteAlignment key={`sat-${current.id}`} orgId={org.id} layoutId={current.id} viewBox={live.viewBox} shapes={live.geometry.shapes} plots={live.plots}
-                    saved={current.geoCorners} site={project.latitude != null && project.longitude != null ? { lat: Number(project.latitude), lng: Number(project.longitude) } : null} />
+                    saved={current.satelliteCorners} savedOpacity={current.satelliteOpacity} landmarks={landmarkPlaces}
+                    site={project.latitude != null && project.longitude != null ? { lat: Number(project.latitude), lng: Number(project.longitude) } : null} />
                 </div>
               </details>
             ) : undefined} />
@@ -219,7 +223,8 @@ export default async function ProjectMapPage({ params, searchParams }: {
             {isManager && tour && <TourAdmin orgId={org.id} projectId={projectId} scenes={tour.scenes.map((t) => ({ id: t.id, name: t.name }))} isPublic={tour.isPublic} publicUrl={tourSlug ? `/p/${tourSlug}/tour` : null} />}
           </>
         ) : live ? (
-          <><AutoRefresh seconds={120} /><PlotMap mode="team" viewBox={live.viewBox} geometry={live.geometry} plots={live.plots} showPrices unitHref={back.href} actions={canAct} image={live.image} northDeg={live.northDeg} />
+          <><AutoRefresh seconds={120} /><PlotMap mode="team" viewBox={live.viewBox} geometry={live.geometry} plots={live.plots} showPrices unitHref={back.href} actions={canAct} image={live.image} northDeg={live.northDeg}
+            satellite={current?.satelliteCorners ? { corners: current.satelliteCorners, opacity: current.satelliteOpacity } : undefined} />
             {isManager && !hasGallery && (
               <details className="rounded-xl border border-default px-3 py-2 text-[13px]">
                 <summary className="flex min-h-9 cursor-pointer items-center font-medium">Virtual Sales Gallery (optional)</summary>

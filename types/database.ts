@@ -3649,6 +3649,8 @@ export interface Database {
           updated_at: string
           north_deg: number
           geo_corners: Json | null
+          satellite_corners: Json | null
+          satellite_opacity: number
         }
         Insert: {
           embed_domains?: string[]
@@ -3670,6 +3672,8 @@ export interface Database {
           updated_at?: string
           north_deg?: number
           geo_corners?: Json | null
+          satellite_corners?: Json | null
+          satellite_opacity?: number
         }
         Update: {
           embed_domains?: string[]
@@ -3686,6 +3690,8 @@ export interface Database {
           updated_at?: string
           north_deg?: number
           geo_corners?: Json | null
+          satellite_corners?: Json | null
+          satellite_opacity?: number
         }
         Relationships: []
       }
