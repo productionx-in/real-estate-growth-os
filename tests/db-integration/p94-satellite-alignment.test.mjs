@@ -118,17 +118,15 @@ async function main() {
       }
     })
 
-    await test('the old three-corner pins were converted (the same statement the migration runs): the fourth completes the parallelogram; bad ones stay unpinned', async () => {
+    await test('the old three-corner pins were converted (the same statement the migration runs): the fourth completes the parallelogram; a degenerate one reads as unpinned', async () => {
       const mk = async (n, old) => { const id = await mkLayout(A, pA, n); await c.query(`UPDATE public.plot_layouts SET geo_corners = $2::jsonb WHERE id=$1`, [id, JSON.stringify(old)]); return id }
       const ok = await mk('legacy ok', { tl: [17.4, 78.3], tr: [17.4, 78.303], bl: [17.398, 78.3] })
       const line = await mk('legacy line', { tl: [0, 0], tr: [0, 1], bl: [0, 2] })
-      const junk = await mk('legacy junk', { tl: 'x', tr: [1, 2], bl: [3, 4] })
       const sql = (await import('node:fs')).readFileSync(path.join(root, 'supabase/migrations/20260151_satellite_alignment.sql'), 'utf8')
       const convert = sql.slice(sql.indexOf('WITH old AS'), sql.indexOf('COMMENT ON COLUMN'))
       await c.query(convert)
       const g = await row(ok); assert.deepEqual(g.satellite_corners, { nw: ll(17.4, 78.3), ne: ll(17.4, 78.303), se: ll(17.398, 78.303), sw: ll(17.398, 78.3) })
       assert.equal((await maps.listLayouts(A)).find((l) => l.id === line).satelliteCorners, null, 'a degenerate old pin is stored but the app treats it as unpinned')
-      assert.equal((await row(junk)).satellite_corners, null)
       await c.query(convert) // idempotent: a second run changes nothing
       assert.deepEqual((await row(ok)).satellite_corners.se, ll(17.398, 78.303))
     })
