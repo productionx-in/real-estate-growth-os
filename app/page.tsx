@@ -23,6 +23,7 @@ import { ImportFlow } from '@/components/marketing/motion/ImportFlow'
 import { PartnerReceipt } from '@/components/marketing/motion/PartnerReceipt'
 import { FieldSalesPreview } from '@/components/marketing/FieldSalesPreview'
 import { ComparisonTable } from '@/components/marketing/ComparisonTable'
+import { HeroBeforeAfter } from '@/components/marketing/HeroBeforeAfter'
 import { HomeTour } from '@/components/marketing/HomeTour'
 import { HomeDock } from '@/components/marketing/HomeDock'
 import { JsonLd, faqJsonLd, howToJsonLd, serviceJsonLd } from '@/components/marketing/JsonLd'
@@ -52,7 +53,7 @@ export default async function HomePage() {
       {/* Hero */}
       <section className="relative overflow-hidden">
         <div aria-hidden="true" className="hero-mist absolute inset-0" />
-        <div className="relative mx-auto max-w-6xl px-4 sm:px-6 pt-14 pb-16 md:pt-20 md:pb-24 grid gap-12 md:grid-cols-[1.1fr_1fr] items-center">
+        <div className="relative mx-auto max-w-6xl px-4 sm:px-6 pt-14 pb-12 md:pt-20 md:pb-14 grid gap-12 md:grid-cols-[1.1fr_1fr] items-center">
           <div>
             {hero.eyebrow && (
               <p className="inline-flex items-center gap-2 text-[13px] font-medium text-[var(--brand)] bg-[var(--brand-light)] border border-brand/20 rounded-full px-3 py-1">
@@ -85,6 +86,7 @@ export default async function HomePage() {
           </div>
           <LeadFlowPreview />
         </div>
+        <div className="relative mx-auto max-w-6xl px-4 pb-16 sm:px-6 md:pb-24"><HeroBeforeAfter /></div>
       </section>
 
       {/* Sources: ready to use, and those that need the customer's own account (SOURCES / SOURCES_WITH_SETUP) */}

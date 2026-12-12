@@ -50,5 +50,5 @@ test('the drawings are keyboard-operable buttons, labelled, show status in text 
   assert.match(fp, /faces north|N<\/text>/)
   const mp = read('components/marketing/visual/PlotMasterplanSvg.tsx')
   for (const w of ['50 ft main road', '30 ft road', 'Park', 'Sq.Yds']) assert.ok(mp.includes(w), w)
-  assert.match(read('components/marketing/motion/InventoryCostBento.tsx'), /Illustration, not to scale/)
+  assert.match(read('components/marketing/visual/InventoryExplorer.tsx'), /Illustration, not to scale/)
 })

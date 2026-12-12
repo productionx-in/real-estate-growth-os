@@ -84,3 +84,7 @@ export function plotSheet(p: Plot): { rows: [string, string][]; base: number; ex
     extras: [...(isCorner(p) ? [['Corner PLC', CORNER_PLC] as [string, number]] : []), ...(p.parkSide ? [['Park-facing PLC', PARK_PLC] as [string, number]] : [])],
   }
 }
+
+export const inr = (n: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n)
+export interface Sheet { rows: [string, string][]; base: number; extras: [string, number][] }
+export const sheetTotal = (s: Sheet) => s.base + s.extras.reduce((a, [, v]) => a + v, 0)
